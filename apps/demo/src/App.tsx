@@ -125,7 +125,7 @@ export default function App() {
 
       <main data-surface="raised" data-corner="1" className="my-2 mr-2 min-w-0 flex-1">
         {/* Same plane as main: no surface, just its paint (bg-surface) so content scrolls under it. */}
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 rounded-t-(--corner-r) border-b border-edge bg-surface px-5">
+        <header className="sticky top-0 z-30 mx-px mt-px flex h-14 items-center gap-3 rounded-t-(--corner-r) border-b border-edge bg-surface px-5">
           <div className="relative w-full max-w-sm">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-faint" />
             <Input placeholder="Search deployments, projects…" className="pl-9" />
@@ -220,7 +220,7 @@ function Sidebar({ active, onSelect }: { active: string; onSelect: (label: strin
   return (
     <aside className="sticky top-0 flex h-dvh w-60 shrink-0 flex-col gap-4 p-3">
       <button data-surface="flat" data-response="hover click" data-corner="1" className="flex h-11 items-center gap-2.5 px-2.5 text-left">
-        <span data-surface="raised" data-color="accent" className="grid size-7 place-items-center">
+        <span data-surface="raised" data-corner="concentric" data-color="accent" className="grid size-7 place-items-center">
           <Box className="size-4" />
         </span>
         <span className="grid leading-tight">
@@ -270,7 +270,7 @@ function Sidebar({ active, onSelect }: { active: string; onSelect: (label: strin
           <span className="text-ink-faint">72%</span>
         </div>
         <div data-surface="sunken" data-corner="pill" className="h-1.5 overflow-hidden">
-          <div data-surface="flat" data-color="accent" className="h-full w-[72%]" />
+          <div data-surface="flat" data-corner="concentric" data-color="accent" className="h-full w-[72%]" />
         </div>
     <p data-text="caption muted">Resets in 9 days.</p>
       </div>
@@ -433,7 +433,7 @@ function Board() {
               <span data-text="caption faint" className="tabular-nums">{lane.cards.length}</span>
             </div>
             {lane.cards.map((card) => (
-              <div key={card.title} data-surface="raised" data-response="hover" className="grid gap-2.5 p-3">
+              <div key={card.title} data-surface="raised" data-response="hover" data-corner="concentric" className="grid gap-2.5 p-3">
                 <span className="font-medium">{card.title}</span>
                 <div className="flex items-center justify-between">
                   <Badge tone={card.tag === "surface" ? "info" : "neutral"}>{card.tag}</Badge>
@@ -445,7 +445,7 @@ function Board() {
                 </div>
               </div>
             ))}
-            <button data-surface="flat" data-response="hover click" data-text="caption muted" className="flex h-8 items-center justify-center gap-1">
+            <button data-surface="flat" data-response="hover click" data-corner="concentric" data-text="caption muted" className="flex h-8 items-center justify-center gap-1">
               <Plus className="size-3.5" /> Add card
             </button>
           </div>
@@ -561,14 +561,14 @@ function ElevationStack() {
           </span>
           <ToneReadout />
         </div>
-        <div data-surface="raised" className="grid gap-3 p-3">
+        <div data-surface="raised" data-corner="concentric" className="grid gap-3 p-3">
           <div data-text="caption" className="flex items-center justify-between">
             <span className="flex items-center gap-2 font-medium">
               raised <Badge tone="accent">New</Badge>
             </span>
             <ToneReadout />
           </div>
-          <div data-surface="sunken" className="grid gap-3 p-3">
+          <div data-surface="sunken" data-corner="concentric" className="grid gap-3 p-3">
             <div data-text="caption" className="flex items-center justify-between">
               <span className="flex items-center gap-2 font-medium">
                 sunken <Badge tone="accent">New</Badge>
@@ -577,7 +577,7 @@ function ElevationStack() {
             </div>
             <div className="grid grid-cols-3 gap-2">
               {(["raised", "flat", "ground"] as const).map((surface) => (
-                <div key={surface} data-surface={surface} className="grid justify-items-start gap-1.5 p-2">
+                <div key={surface} data-surface={surface} data-corner="concentric" className="grid justify-items-start gap-1.5 p-2">
                   <span data-text="caption" className="font-medium">{surface}</span>
                   <Badge tone="accent">New</Badge>
                   <ToneReadout />

@@ -221,7 +221,7 @@ test("suggestions are checked against the aspects; nothing is saved while one is
     ],
   });
   assert.equal(wrong.isError, true);
-  assert.match(wrong.text, /c1: data-surface takes one of raised, flat, sunken, ground; not "lifted"/);
+  assert.match(wrong.text, /c1: data-surface takes one of raised, flat, sunken, ground, then optionally 2, 3; not "lifted"/);
   assert.match(wrong.text, /c9: not a candidate/);
   assert.equal(server.store.annotations().length, before);
 

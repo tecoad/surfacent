@@ -1,10 +1,10 @@
 // The design settings split across three dock panels, by aspect group. A
 // group no panel names (a new aspect's) shows in the last one.
 
-import { colorFields, settingGroups, type AspectSetting, type ColorField } from "./aspects";
+import { colorFields, rangeFields, settingGroups, type AspectSetting, type ColorField, type RangeField } from "./aspects";
 
-/** A row of a panel: a setting, or a color field standing for the settings that are its channels. */
-export type PanelEntry = { setting: AspectSetting } | { color: ColorField };
+/** A row of a panel: a setting, or a color or range field standing for the settings it's made of. */
+export type PanelEntry = { setting: AspectSetting } | { color: ColorField } | { range: RangeField };
 
 export type DesignPanelId = "surface" | "corners" | "rhythm";
 
@@ -18,7 +18,7 @@ export const isDesignPanel = (id: string | null): id is DesignPanelId => DESIGN_
 
 /**
  * A panel's setting groups, in registry order. A color's channels show once,
- * as the color, where the first of them is.
+ * as the color, and a range's ends once, as the range, where the first of them is.
  */
 export function panelGroups(id: DesignPanelId): Array<{ group: string; entries: PanelEntry[] }> {
   const named = new Set(DESIGN_PANELS.flatMap((panel) => panel.groups));
@@ -30,8 +30,12 @@ export function panelGroups(id: DesignPanelId): Array<{ group: string; entries: 
       const entries: PanelEntry[] = [];
       for (const setting of settings) {
         const color = colorFields.find((field) => Object.values(field.channels).includes(setting.key));
-        if (!color) entries.push({ setting });
-        else if (!entries.some((entry) => "color" in entry && entry.color.key === color.key)) entries.push({ color });
+        const range = rangeFields.find((field) => Object.values(field.ends).includes(setting.key));
+        if (color) {
+          if (!entries.some((entry) => "color" in entry && entry.color.key === color.key)) entries.push({ color });
+        } else if (range) {
+          if (!entries.some((entry) => "range" in entry && entry.range.key === range.key)) entries.push({ range });
+        } else entries.push({ setting });
       }
       return { group, entries };
     });

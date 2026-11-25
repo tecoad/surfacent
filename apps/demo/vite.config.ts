@@ -7,10 +7,10 @@ import { defineConfig } from "vite";
 
 const page = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
-// Three pages: /demo (the default: `/` redirects there), an app UI with the
+// Four pages: /demo (the default: `/` redirects there), an app UI with the
 // toolbar running on it; /suggest, a small screen before its migration, for
-// trying suggestion mode; and /playground, every part of the toolbar's UI in
-// every state.
+// trying suggestion mode; /composer, a two-column layout; and /toolbar (the
+// playground, `src/playground/`), every part of the toolbar's UI in every state.
 // surfacent-ui is a linked workspace package, so Vite only finds the ui-sdk
 // parts it imports once its files load, and a late re-bundle can load a
 // second copy of React. Listing them bundles everything in one pass.
@@ -53,6 +53,9 @@ export default defineConfig({
       "sugar-high",
       "@ui-sdk/core/color",
       ...UI_SDK_PARTS.map((part) => `@ui-sdk/react/${part}`),
+      // The composer's Base UI parts, for the same reason.
+      "@base-ui/react/slider",
+      "@base-ui/react/switch",
     ],
   },
   build: {
@@ -61,7 +64,8 @@ export default defineConfig({
         index: page("./index.html"),
         demo: page("./demo/index.html"),
         suggest: page("./suggest/index.html"),
-        playground: page("./playground/index.html"),
+        composer: page("./composer/index.html"),
+        toolbar: page("./toolbar/index.html"),
       },
     },
   },

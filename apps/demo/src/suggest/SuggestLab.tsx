@@ -11,7 +11,7 @@ const INVOICES = [
 
 export default function SuggestLab() {
   return (
-    <div data-surface="ground" data-text="label" className="min-h-screen px-6 py-10 font-sans">
+    <div data-surface="ground" data-corner="concentric" data-text="label" className="min-h-screen px-6 py-10 font-sans">
       <header className="mx-auto mb-6 flex max-w-2xl items-center justify-between">
         <h1 data-text="display">Billing</h1>
         <button type="button" data-surface="raised" data-response="hover click" className="rounded-lg px-3 py-2 font-medium">

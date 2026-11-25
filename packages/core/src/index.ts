@@ -11,8 +11,10 @@ import type {
   AspectCssContext,
   AspectSetting,
   CssRules,
+  ModifierGroup,
   PluginOptions,
   RegisteredColorField,
+  RegisteredRangeField,
   RegisteredSetting,
   SettingValues,
 } from "./types.ts";
@@ -20,7 +22,7 @@ import type {
 export type * from "./types.ts";
 export { defineAspect } from "./define.ts";
 export { nestingChain, property } from "./chain.ts";
-export { DARK_SELECTOR, isDarkTheme } from "./theme.ts";
+export { DARK_SELECTOR, DIMMER, LIGHT_FILL_L } from "./theme.ts";
 
 /**
  * The layers of the tool, in the order they appear in the UI and in prompts.
@@ -55,6 +57,11 @@ export const colorFields: readonly RegisteredColorField[] = Object.freeze(
   aspects.flatMap((aspect) => aspect.colorFields.map((field) => ({ ...field, aspect: aspect.key }))),
 );
 
+/** Every range field of every aspect, flat: pairs of settings the toolbar edits as one range. */
+export const rangeFields: readonly RegisteredRangeField[] = Object.freeze(
+  aspects.flatMap((aspect) => aspect.rangeFields.map((field) => ({ ...field, aspect: aspect.key }))),
+);
+
 export function getSetting(key: string): RegisteredSetting | undefined {
   return settings.find((setting) => setting.key === key);
 }
@@ -71,12 +78,24 @@ export function normalizeSetting(setting: AspectSetting, value: unknown): number
   return Number(clamped.toFixed(decimals(setting.step)));
 }
 
-/** CSS value of a setting, e.g. `0.97` or `12px`. */
+/** CSS value of a setting, e.g. `0.97` or `12px`, or the chosen option's CSS. */
 export function cssValue(setting: AspectSetting, value: unknown): string {
-  return `${normalizeSetting(setting, value)}${setting.unit ?? ""}`;
+  const number = normalizeSetting(setting, value);
+  return setting.options ? (setting.options[number]?.css ?? "") : `${number}${setting.unit ?? ""}`;
 }
 
-/** `{ "tone-ground": 0.97 }` → `{ "--tone-ground": "0.97" }` */
+/** The setting's value for what its CSS variable holds: the number, or the index of the option with that CSS. */
+export function settingFromCss(setting: AspectSetting, css: string): number | undefined {
+  if (!setting.options) {
+    const number = Number.parseFloat(css);
+    return Number.isFinite(number) ? number : undefined;
+  }
+  const squash = (text: string) => text.replace(/\s+/g, "");
+  const index = setting.options.findIndex((option) => squash(option.css) === squash(css));
+  return index < 0 ? undefined : index;
+}
+
+/** `{ "tone-step": 0.03 }` → `{ "--tone-step": "0.03" }` */
 export function settingsToVars(values: SettingValues): Record<string, string> {
   const vars: Record<string, string> = {};
   for (const [key, value] of Object.entries(values)) {
@@ -86,20 +105,11 @@ export function settingsToVars(values: SettingValues): Record<string, string> {
   return vars;
 }
 
-/**
- * Resolves `@plugin` options into light and dark values. Themed settings (those
- * with a `darkDefault`) read their dark value from `<key>-dark`.
- */
-export function resolveSettings(options: PluginOptions = {}): { light: SettingValues; dark: SettingValues } {
-  const light: SettingValues = {};
-  const dark: SettingValues = {};
-  for (const setting of settings) {
-    light[setting.key] = normalizeSetting(setting, options[setting.key] ?? setting.default);
-    if (setting.darkDefault !== undefined) {
-      dark[setting.key] = normalizeSetting(setting, options[`${setting.key}-dark`] ?? setting.darkDefault);
-    }
-  }
-  return { light, dark };
+/** Resolves `@plugin` options into setting values: each option normalized, the default where it's missing. */
+export function resolveSettings(options: PluginOptions = {}): SettingValues {
+  const values: SettingValues = {};
+  for (const setting of settings) values[setting.key] = normalizeSetting(setting, options[setting.key] ?? setting.default);
+  return values;
 }
 
 /** Serializes CSS-in-JS (the shape Tailwind's addBase takes) to a stylesheet. */
@@ -126,7 +136,7 @@ export function getOption(aspect: Aspect, token: string) {
 }
 
 /** Context passed to an aspect's css functions. */
-export function cssContext(aspect: Aspect, values: SettingValues = resolveSettings().light): AspectCssContext {
+export function cssContext(aspect: Aspect, values: SettingValues = resolveSettings()): AspectCssContext {
   return {
     attribute: aspect.attribute,
     selector: `[${aspect.attribute}]`,
@@ -159,16 +169,23 @@ export function previewStylesheet(): string {
 
 /**
  * The tokens set on an element, in registry order: its values, then its
- * modifiers. Unknown tokens are dropped, and of modifiers that exclude one
- * another only the one the CSS applies stays (the last).
+ * modifiers. Unknown tokens are dropped, so are modifiers that don't go with
+ * the value, and of modifiers that exclude one another only the one the CSS
+ * applies stays (the last).
  */
 export function valueTokens(aspect: Aspect, value: string | null | undefined): string[] {
   const tokens = new Set((value ?? "").split(/\s+/).filter(Boolean));
   const kept = [...aspect.values, ...aspect.modifiers].map((option) => option.value).filter((option) => tokens.has(option));
+  const main = kept.find((token) => aspect.values.some((option) => option.value === token)) ?? null;
   return kept.filter((token) => {
     const group = aspect.modifierGroups.find((entry) => entry.values.includes(token));
-    return !group || kept.filter((other) => group.values.includes(other)).at(-1) === token;
+    return !group || (groupApplies(group, main) && kept.filter((other) => group.values.includes(other)).at(-1) === token);
   });
+}
+
+/** Whether a group's modifiers go with `value`, the element's one value. */
+export function groupApplies(group: ModifierGroup, value: string | null): boolean {
+  return !group.appliesTo || (value !== null && group.appliesTo.includes(value));
 }
 
 /** One instruction per aspect change on an element. */
@@ -251,6 +268,9 @@ export function intentError(key: string, value: string | null): string | null {
   for (const group of aspect.modifierGroups) {
     const picked = rest.filter((token) => group.values.includes(token));
     if (picked.length > 1) return `${aspect.attribute}: ${picked.join(" and ")} exclude one another (${group.label}).`;
+    if (picked.length && !groupApplies(group, first!)) {
+      return `${aspect.attribute}: ${group.label.toLowerCase()} (${picked.join(", ")}) only go with ${group.appliesTo!.join(" or ")}; not ${first}.`;
+    }
   }
   return null;
 }

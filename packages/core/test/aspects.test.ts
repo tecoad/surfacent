@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agentGuide, aspects, intentError, migrationPrompt, suggestGuide } from "../src/index.ts";
+import { agentGuide, aspects, getAspect, intentError, migrationPrompt, suggestGuide, valueTokens } from "../src/index.ts";
 
 test("every aspect says why it exists, and every value and modifier when it fits", () => {
   for (const aspect of aspects) {
@@ -30,6 +30,10 @@ test("intents are checked the way the attributes take them", () => {
   assert.equal(intentError("color", "red tint"), null);
   assert.equal(intentError("text", "label muted"), null);
   assert.match(String(intentError("surface", "raised flat")), /modifiers/);
+  assert.equal(intentError("surface", "sunken 2"), null);
+  assert.match(String(intentError("surface", "flat 2")), /only go with raised or sunken/);
+  // A step left on a value it doesn't go with is dropped, as the CSS ignores it.
+  assert.deepEqual(valueTokens(getAspect("surface")!, "flat 2"), ["flat"]);
   assert.match(String(intentError("text", "label muted faint")), /exclude one another/);
   assert.match(String(intentError("response", "hover press")), /not press/);
   assert.match(String(intentError("shape", "round")), /Unknown aspect "shape"/);

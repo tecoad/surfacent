@@ -153,7 +153,7 @@ export function Lab({
         data-color={STAGES[stage].color}
         className="grid divide-y divide-edge rounded-xl px-4"
         style={
-          slow ? ({ "--response-motion": "900ms" } as CSSProperties) : undefined
+          slow ? ({ "--surface-motion": "900ms ease-out" } as CSSProperties) : undefined
         }
       >
         {samples.map((sample) => (

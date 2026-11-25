@@ -1,14 +1,15 @@
 import { useLayoutEffect, useRef } from "react";
+import type { IntentAttribute } from "../../design/aspects";
 import styles from "./styles.module.scss";
 
 type HoverTooltipProps = {
   x: number;
   y: number;
-  elementName: string;
-  reactComponents?: string | null;
+  intents: IntentAttribute[];
 };
 
-export function HoverTooltip({ x, y, elementName, reactComponents }: HoverTooltipProps) {
+/** The hovered element's surfacent attributes, above the pointer, as code. */
+export function HoverTooltip({ x, y, intents }: HoverTooltipProps) {
   const ref = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -16,7 +17,7 @@ export function HoverTooltip({ x, y, elementName, reactComponents }: HoverToolti
     if (!tooltip) return;
     const position = () => {
       // Layout dimensions exclude the entrance transform, so the settled label
-      // fits too. Do not guess its width from the pointer or component count.
+      // fits too. Do not guess its width from the pointer or the attributes.
       const width = tooltip.offsetWidth;
       const height = tooltip.offsetHeight;
       tooltip.style.left = `${Math.max(8, Math.min(x, window.innerWidth - width - 8))}px`;
@@ -26,12 +27,16 @@ export function HoverTooltip({ x, y, elementName, reactComponents }: HoverToolti
     position();
     window.addEventListener("resize", position);
     return () => window.removeEventListener("resize", position);
-  }, [x, y, elementName, reactComponents]);
+  }, [x, y, intents]);
 
   return (
-    <div ref={ref} className={`${styles.hoverTooltip} ${styles.enter}`}>
-      {reactComponents && <div className={styles.hoverReactPath}>{reactComponents}</div>}
-      <div className={styles.hoverElementName}>{elementName}</div>
+    <div ref={ref} className={`${styles.hoverTooltip} ${styles.enter} font-mono`}>
+      {intents.map(({ name, value }) => (
+        <div key={name} className="truncate">
+          <span className="text-chrome-code-key">{name}</span>
+          <span className="text-chrome-soft">="{value}"</span>
+        </div>
+      ))}
     </div>
   );
 }

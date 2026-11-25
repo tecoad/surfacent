@@ -1,0 +1,5 @@
+/* A part with no paint of its own yet: outlined until it has a surface. */
+[data-blank]:not([data-surface]) {
+  outline: 1px dashed var(--surface-ink-faint);
+  outline-offset: -1px;
+}

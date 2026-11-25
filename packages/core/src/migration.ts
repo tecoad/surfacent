@@ -6,13 +6,9 @@ import { PACKAGE, agentGuide, aspects, normalizeSetting, resolveSettings, settin
 import { PHILOSOPHY } from "./philosophy.ts";
 import type { SettingValues } from "./types.ts";
 
-/** The `@plugin` block with these values, dark ones where a setting is themed. */
-function pluginBlock(values: SettingValues, dark: SettingValues): string {
-  const lines = settings.flatMap((setting) => {
-    const line = `  ${setting.key}: ${normalizeSetting(setting, values[setting.key] ?? setting.default)};`;
-    if (setting.darkDefault === undefined) return [line];
-    return [line, `  ${setting.key}-dark: ${normalizeSetting(setting, dark[setting.key] ?? setting.darkDefault)};`];
-  });
+/** The `@plugin` block with these values. */
+function pluginBlock(values: SettingValues): string {
+  const lines = settings.map((setting) => `  ${setting.key}: ${normalizeSetting(setting, values[setting.key] ?? setting.default)};`);
   return [`@import "tailwindcss";`, "", `@plugin "${PACKAGE.plugin}" {`, ...lines, "}"].join("\n");
 }
 
@@ -32,14 +28,12 @@ export interface MigrationElement {
 
 /**
  * The prompt a person gives their agent to migrate an app. `settings` are the
- * values to put in the `@plugin` block, light and dark: the toolbar passes the
- * ones on the page; without them the defaults are used. `elements` are
+ * values to put in the `@plugin` block: the toolbar passes the ones on the
+ * page; without them the defaults are used. `elements` are
  * elements already decided, by page: suggestions the person accepted.
  */
-export function migrationPrompt(options: { settings?: SettingValues; dark?: SettingValues; elements?: MigrationElement[] } = {}): string {
-  const defaults = resolveSettings();
-  const values = { ...defaults.light, ...options.settings };
-  const dark = { ...defaults.dark, ...options.dark };
+export function migrationPrompt(options: { settings?: SettingValues; elements?: MigrationElement[] } = {}): string {
+  const values = { ...resolveSettings(), ...options.settings };
   const out: string[] = [];
   const add = (...lines: string[]) => out.push(...lines);
 
@@ -64,10 +58,10 @@ export function migrationPrompt(options: { settings?: SettingValues; dark?: Sett
     "In the CSS file that imports Tailwind, add the plugin with these settings:",
     "",
     "```css",
-    pluginBlock(values, dark),
+    pluginBlock(values),
     "```",
     "",
-    "Keep the values as they are: people tune them later, live, from the toolbar's Design panel. A dark theme is a `dark` class or `data-theme=\"dark\"` on `<html>`, and changes only the `-dark` settings.",
+    "Keep the values as they are: people tune them later, live, from the toolbar's Design panel. There's no light and dark theme: the ground sits anywhere between `tone-ground-min` and `tone-ground-max`, set by `--surface-dimmer` on `<html>` (0 to 100), and every other tone follows it.",
     "",
     "## 3. What changes as soon as it's installed",
     "",

@@ -1,0 +1,87 @@
+// The dimmer: where the page sits between its darkest ground (0) and its
+// lightest (100). The dock's slider previews the control a visitor would get:
+// it writes `--surface-dimmer` on <html>, kept in this browser, never saved to
+// the @plugin block. Light and dark follow from the ground: below the ink
+// threshold the page gets the `dark` class and a dark color-scheme, so `dark:`
+// utilities and native controls stay in step.
+
+import { useEffect, useState } from "react";
+import { DIMMER, LIGHT_FILL_L } from "./aspects";
+
+const STORAGE_KEY = "surfacent-dimmer";
+
+const root = () => document.documentElement;
+
+/** Where the page's dimmer is now: its value on <html>, or where the stylesheet puts it (0 on a dark system). */
+function readDimmer(): number {
+  return Math.round(Number.parseFloat(getComputedStyle(root()).getPropertyValue(DIMMER)) || 0);
+}
+
+/** Puts the `dark` class and color-scheme in step with the ground. Changes nothing that's already right. */
+function syncPolarity() {
+  const html = root();
+  const ground = Number.parseFloat(getComputedStyle(html).getPropertyValue("--tone-ground"));
+  if (!Number.isFinite(ground)) return;
+  const dark = ground < LIGHT_FILL_L;
+  if (html.classList.contains("dark") !== dark) html.classList.toggle("dark", dark);
+  // Only with a dimmer of its own: otherwise the stylesheet's color-scheme already follows the system.
+  const scheme = html.style.getPropertyValue(DIMMER) ? (dark ? "dark" : "light") : "";
+  if (html.style.colorScheme !== scheme) html.style.colorScheme = scheme;
+}
+
+function stored(): number | null {
+  try {
+    const value = localStorage.getItem(STORAGE_KEY);
+    return value === null ? null : Number(value);
+  } catch {
+    return null;
+  }
+}
+
+function apply(value: number) {
+  root().style.setProperty(DIMMER, String(value));
+  try {
+    localStorage.setItem(STORAGE_KEY, String(value));
+  } catch {
+    // Private mode: the value lasts until the page reloads.
+  }
+  syncPolarity();
+}
+
+/**
+ * The dimmer as the dock's slider sees it: the page's value, and a setter that
+ * writes it. On mount it restores the value kept in this browser; it follows
+ * the page when something else moves it (the design panel's ground, a theme
+ * class, the system's scheme).
+ */
+export function useDimmer(): [number, (value: number) => void] {
+  const [value, setValue] = useState(readDimmer);
+
+  useEffect(() => {
+    const kept = stored();
+    if (kept !== null && Number.isFinite(kept)) apply(kept);
+    else syncPolarity();
+    setValue(readDimmer());
+
+    const follow = () => {
+      syncPolarity();
+      setValue(readDimmer());
+    };
+    const observer = new MutationObserver(follow);
+    observer.observe(root(), { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+    const scheme = matchMedia("(prefers-color-scheme: dark)");
+    scheme.addEventListener("change", follow);
+    return () => {
+      observer.disconnect();
+      scheme.removeEventListener("change", follow);
+    };
+  }, []);
+
+  return [
+    value,
+    (next) => {
+      apply(next);
+      setValue(next);
+    },
+  ];
+}

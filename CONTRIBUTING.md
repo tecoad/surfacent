@@ -4,7 +4,7 @@
 
 ```bash
 npm install
-npm run dev             # the demo on http://localhost:5287/demo/, a small page for suggestion mode on /suggest/, the UI playground on /playground/
+npm run dev             # the demo on http://localhost:5287/demo/, a small page for suggestion mode on /suggest/, a two-column layout on /composer/, the UI playground on /toolbar/
 npm run mcp             # surfacent's server on :4848 for the toolbar, without an agent
 npm run css             # print the CSS every aspect generates
 npm run typecheck       # strict tsc for every package and the demo
@@ -40,7 +40,7 @@ The toolbar's MCP page (Settings → MCP) shows that command with this machine's
 | `packages/tool/dev.ts`, `styles.ts` | The toolbar's stylesheets, compiled to strings for its shadow root: SCSS modules, and the Tailwind UI (`src/design/ui.css`) as `virtual:surfacent-ui-css`. The demo compiles them on the fly with `surfacentSource()`; the package build compiles them once. |
 | `packages/mcp` (`surfacent-mcp`) | The MCP server: the toolbar's HTTP routes and the `surfacent_*` tools. |
 | `packages/surfacent` | The published package. tsup bundles the workspaces into `dist/`: the toolbar for the browser (`index.js`), and the Tailwind plugin, the Vite plugin and the CLI for Node. |
-| `apps/demo` | Three pages: `/demo` (where `/` goes), a full app UI with many levels of surfaces and a lab per aspect; `/suggest`, a small screen before its migration, for suggestion mode; `/playground` (`src/playground/`), every part of the toolbar's UI in every state, with its code. |
+| `apps/demo` | Four pages: `/demo` (where `/` goes), a full app UI with many levels of surfaces and a lab per aspect; `/suggest`, a small screen before its migration, for suggestion mode; `/composer` (`src/composer/`), a two-column layout; `/toolbar` (the playground, `src/playground/`), every part of the toolbar's UI in every state, with its code. |
 
 The workspace packages are private, and only `packages/surfacent` is published. The demo uses the sources: `surfacentSource()` compiles the toolbar, and its CSS points at `packages/core/src/tailwind.ts` by relative path, because Tailwind only hot-reloads plugins imported that way.
 
@@ -48,7 +48,7 @@ The workspace packages are private, and only `packages/surfacent` is published. 
 
 The toolbar renders in its own shadow root with its own stylesheet. `src/design/ui.css` is compiled with Tailwind, whether or not the app uses Tailwind, and the toolbar puts its `@property` rules in the page's head, since they don't work in a shadow root. The SCSS still used for markers, outlines and the note popup's frame (its placement, motion and the card's preview-to-edit morph) sits in a `legacy` layer, between Tailwind's preflight and its utilities.
 
-To see the UI's parts, open `/playground`, pick one in the sidebar, then a state. Code shows each state as code that compiles.
+To see the UI's parts, open `/toolbar`, pick one in the sidebar, then a state. Code shows each state as code that compiles.
 
 ## The demo's labs
 
@@ -56,9 +56,9 @@ The demo's **Color lab** (top of the page) has no controls: one row per way an e
 
 The demo's **States lab** (below the Color lab) is one column, one row per kind of element (raised button, ghost button, flat chip, list row, sunken input, raised card), each with its `data-response` set, its live height (z) and its paint (OKLCH of its fill, or of its ink when it has none). **State** above the card holds every row in hover, focus or click, the way the toolbar's picker simulates states; rows whose set doesn't include that state stay at rest. **Off** hands the rows back to the mouse. **Sits on** changes what the rows sit on (page, card, well or brand), and **Slow motion** stretches the transitions. Rise, Press and Motion only act while something is touched, so hold a state and move those sliders in the Design panel: the rows follow live.
 
-In the demo, cards, lanes, the menu, the main panel, the workspace button and the usage card have `data-corner="1"`; the switch track and the progress bar are `pill`; everything inside them is concentric by default.
+In the demo, cards, lanes, the menu, the main panel, the workspace button and the usage card have `data-corner="1"`; the switch track and the progress bar are `pill`; the shapes inside them have `data-corner="concentric"`. Only `data-corner` sets a radius: a surface or an element with `data-response` without it keeps its `rounded-*` classes.
 
-The demo's **Corners lab** nests four shapes like the elevation stack, each with the toolbar's slider, its live radius and the rule that set it: `own` (a radius of its own), `curve` (the parent's radius minus the padding), `minimum` (Minimum × the parent's radius, when the padding is too big for the curve) or `off` (passed through while Concentric corners is off). Give a middle level a radius of its own and the levels inside start over from it. Its Padding slider is only the page's: every level has a `p-(--lab-padding)` class, which the corners read like any padding class. The switch and the Radius and Minimum sliders are the design settings, the same variables the Design panel edits, so the whole page follows and the panel can save them.
+The demo's **Corners lab** nests four shapes like the elevation stack, each with a slider over its `data-corner` (Concentric, then a radius of its own from Square to Pill), its live radius and the rule that set it: `own` (a radius of its own), `curve` (the parent's radius minus the padding) or `minimum` (Minimum × the parent's radius, when the padding is too big for the curve). Give a middle level a radius of its own and the levels inside start over from it. Its Padding slider is only the page's: every level has a `p-(--lab-padding)` class, which the corners read like any padding class. The Radius and Minimum sliders are the design settings, the same variables the Design panel edits, so the whole page follows and the panel can save them.
 
 The demo's **Density lab** has three parts. **Steps** shows the same strip of UI (a field, a segmented control, a switch, a badge, buttons) in five regions, one per step, with its density, the height of its Deploy button and its text size. **Text roles** shows every text role at every step, in pixels. **Components** puts a full sheet (heading and text, fields with labels and hints, a select, a textarea, every button variant in both sizes, switches, badges and a table) at a chosen step beside Same. Its sliders are the design settings, the same variables the Design panel edits.
 ## The migration prompt
@@ -66,7 +66,7 @@ The demo's **Density lab** has three parts. **Steps** shows the same strip of UI
 The prompt is generated from the aspect registry, so it follows the code:
 - `MIGRATION.md` is the copy with the default settings. Write it again after an aspect changes, with `node packages/core/scripts/print-migration.ts > MIGRATION.md`.
 - The toolbar's **Copy migration prompt** copies it with the settings on the page.
-- From code, `migrationPrompt({ settings, dark, elements })` returns it. `elements` are the elements already decided: the toolbar passes the suggestions you accepted, by page.
+- From code, `migrationPrompt({ settings, elements })` returns it. `elements` are the elements already decided: the toolbar passes the suggestions you accepted, by page.
 
 It opens with the philosophy (`PHILOSOPHY`). Every aspect says why it exists (`why`) and every value when it fits (`when`): the same text the agent gets from `surfacent_guide` and with each suggestion request (`suggestGuide()`).
 
@@ -83,11 +83,14 @@ Each aspect brings its part through `agent`:
    - `modifiers`: tokens after the one value, like `tint`.
    - `swatch`: on values that are colors.
    - `ordered`: the values form a scale, so the picker shows a slider.
+   - `switchValue`: a value that stands apart, like corners' `concentric`. The picker shows it as a switch, and the other values only while it's off.
+   - `switchOffValue`: with a switch value, what turning the switch off picks, like corners' `1`.
    - `defaultValue`: what an element is without the attribute.
-   - `modifierGroups`: modifiers that exclude one another, like the text's ink. The picker shows chips, one on at most.
+   - `modifierGroups`: modifiers that exclude one another, like the text's ink. The picker shows chips, one on at most. With `appliesTo`, they only go with those values, and the picker shows them only then, like the surface's steps with `raised` and `sunken`. With `ordered`, they form a scale after none (`noneLabel` names it), and the picker steps through it with − and +.
    - `toggle`: on settings that are on or off. The panel shows a switch.
    - `colorFields`: settings that are one color's OKLCH channels. The panel shows them as one hex field.
-   - `utilityHooks`: Tailwind classes that also publish their value, like `p-*` and `rounded-*` for corners.
+   - `rangeFields`: two settings that are a range's low and high end, like the ground's darkest and lightest tone. The panel shows them as one slider with two thumbs.
+   - `utilityHooks`: Tailwind classes that also publish their value, like `p-*` for corners.
    - `inspect`: what the toolbar should tell the agent about the element's context.
 2. Add it to `aspects` in `packages/core/src/index.ts`.
 

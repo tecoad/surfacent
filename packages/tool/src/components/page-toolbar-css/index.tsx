@@ -56,6 +56,7 @@ import { subscribeSessionResolutions } from "../../utils/session-resolutions";
 import { AnnotationCard } from "./annotation-card";
 import { css as annotationCardCss } from "./annotation-card/styles.module.scss";
 import { AnnotationMarker } from "./annotation-marker";
+import { DimmerControl } from "../../design/dimmer-control";
 import { SettingsPanel } from "../../design/settings-panel";
 import { MCP_INDICATOR, MCP_LABEL, type McpState } from "../../design/mcp-state";
 import { useMcpSetup } from "../../design/mcp-setup";
@@ -82,7 +83,7 @@ import {
   type LucideProps,
 } from "lucide-react";
 import { cx, Dock, type DockItem } from "surfacent-ui";
-import { hasChanges, type AspectChanges } from "../../design/aspects";
+import { hasChanges, intentAttributes, type AspectChanges, type IntentAttribute } from "../../design/aspects";
 import { findElement, previewChanges, previewTry, revertPreview, settlePreview } from "../../design/preview";
 import { fromServerAnnotation, serverFields } from "../../design/prompt";
 import { findCandidates } from "../../design/suggest";
@@ -105,8 +106,8 @@ const shadowCss = [
 // =============================================================================
 
 type HoverInfo = {
-  element: string;
-  elementPath: string;
+  /** The surfacent attributes on the hovered element: its label, when it has any. */
+  intents: IntentAttribute[];
   rect: DOMRect | null;
   isPiercing?: boolean;
 };
@@ -894,8 +895,7 @@ function PageFeedbackToolbarForRoute({
         setHoverInfo(null);
         return;
       }
-      const { name, path } = identifyElement(elementUnder, attributeNames);
-      setHoverInfo({ element: name, elementPath: path,
+      setHoverInfo({ intents: intentAttributes(elementUnder),
         rect: viewportRect(elementUnder),
         isPiercing: piercing && elementUnder !== normalElement });
       setHoverPosition({ x, y });
@@ -929,7 +929,7 @@ function PageFeedbackToolbarForRoute({
       pageEvents.removeEventListener("mouseleave", clearHover);
       window.removeEventListener("blur", clearHover);
     };
-  }, [isActive, pendingAnnotation, editingAnnotation, attributeNames]);
+  }, [isActive, pendingAnnotation, editingAnnotation]);
 
   // React 19 only knows where an element was created in the module the dev
   // server transformed: map that back to the file's own line, then fill it in.
@@ -1112,6 +1112,22 @@ function PageFeedbackToolbarForRoute({
     startEditAnnotation,
     refineSource,
   ]);
+
+  // Picking blocks the page's presses too, not only its clicks: a widget that
+  // acts on press (a slider jumps to the pointer, a menu opens, a field takes
+  // focus) would otherwise move what's being picked before the click lands.
+  useEffect(() => {
+    if (!isActive) return;
+    const block = (e: Event) => {
+      const target = (e.composedPath()[0] || e.target) as HTMLElement;
+      if (closestCrossingShadow(target, "[data-feedback-toolbar], [data-annotation-popup], [data-annotation-marker]")) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const presses = ["pointerdown", "mousedown"] as const;
+    presses.forEach((type) => pageEvents.addEventListener(type, block, true));
+    return () => presses.forEach((type) => pageEvents.removeEventListener(type, block, true));
+  }, [isActive, pageEvents]);
 
   // Add annotation
   const addAnnotation = useCallback(
@@ -1936,6 +1952,7 @@ function PageFeedbackToolbarForRoute({
               // The MCP state, seen with the toolbar closed: sending to an agent beats copying.
               indicator={mcpAvailable ? MCP_INDICATOR[mcpState] : undefined}
               items={dockItems}
+              trailing={<DimmerControl />}
               attached={
                 <SuggestBar
                   state={suggesting}
@@ -2013,12 +2030,13 @@ function PageFeedbackToolbarForRoute({
                 ))}
           </div>
 
-          {/* Labels sit above saved markers, independently of the highlight layer. */}
-          {isActive && hoverInfo && !pendingAnnotation && !editingAnnotation && !isScrolling && (
+          {/* Labels sit above saved markers, independently of the highlight layer.
+              Only an element with surfacent attributes has one: they're its label. */}
+          {isActive && hoverInfo && hoverInfo.intents.length > 0 && !pendingAnnotation && !editingAnnotation && !isScrolling && (
             <HoverTooltip
               x={hoverPosition.x}
               y={hoverPosition.y}
-              elementName={hoverInfo.element}
+              intents={hoverInfo.intents}
             />
           )}
 

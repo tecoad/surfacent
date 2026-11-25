@@ -1,6 +1,5 @@
 import plugin, { type PluginAPI } from "tailwindcss/plugin";
 import { aspects, cssContext, resolveSettings, settingsToVars } from "./index.ts";
-import { DARK_SELECTOR } from "./theme.ts";
 import type { PluginOptions } from "./types.ts";
 
 type UtilityValues = NonNullable<NonNullable<Parameters<PluginAPI["matchUtilities"]>[1]>["values"]>;
@@ -36,8 +35,8 @@ function radiusValues(theme: PluginAPI["theme"]): UtilityValues {
  * ```css
  * @import "tailwindcss";
  * @plugin "surfacent/tailwind" {
- *   tone-ground: 0.97;
- *   tone-ground-dark: 0.17;
+ *   tone-ground-min: 0.17;
+ *   tone-ground-max: 0.97;
  *   tone-step: 0.03;
  * }
  * ```
@@ -48,10 +47,9 @@ function radiusValues(theme: PluginAPI["theme"]): UtilityValues {
 export default plugin.withOptions<PluginOptions>(
   (options = {}) =>
     ({ addBase, matchUtilities, theme }) => {
-      const { light, dark } = resolveSettings(options);
-      addBase({ ":root": settingsToVars(light) });
-      if (Object.keys(dark).length) addBase({ [DARK_SELECTOR]: settingsToVars(dark) });
-      for (const aspect of aspects) addBase(aspect.css(cssContext(aspect, light)));
+      const values = resolveSettings(options);
+      addBase({ ":root": settingsToVars(values) });
+      for (const aspect of aspects) addBase(aspect.css(cssContext(aspect, values)));
 
       // Classes an aspect reads (p-4 publishing its padding, rounded-xl its
       // radius) keep Tailwind's CSS and add the aspect's declarations.

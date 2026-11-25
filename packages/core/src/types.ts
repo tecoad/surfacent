@@ -29,10 +29,21 @@ export interface AspectSetting {
   default: number;
   /** Appended to the number in CSS ("px", "rem"…). Omit for plain numbers. */
   unit?: string;
-  /** Makes the setting themed: `<key>-dark` holds its dark value. */
-  darkDefault?: number;
   /** On or off (1 or 0), shown as a switch. Use min 0, max 1, step 1. */
   toggle?: boolean;
+  /**
+   * Named choices instead of a range, shown as segments. The value is the
+   * chosen one's index (min 0, max the last index, step 1), and the CSS
+   * variable holds its `css`, e.g. a duration and an easing.
+   */
+  options?: SettingOption[];
+}
+
+/** One named choice of a setting. */
+export interface SettingOption {
+  label: string;
+  /** What the setting's CSS variable holds while it's chosen. */
+  css: string;
 }
 
 /**
@@ -45,6 +56,12 @@ export interface ModifierGroup {
   label: string;
   /** Its modifiers' values, in the order they're offered. */
   values: string[];
+  /** The values they go with, like surface steps with raised and sunken. All of them when omitted; the toolbar shows the group only with those. */
+  appliesTo?: string[];
+  /** They form a scale, in this order, after none: the toolbar steps through it with − and + instead of chips. */
+  ordered?: boolean;
+  /** With `ordered`: what none reads as on the scale, like steps' "1". */
+  noneLabel?: string;
 }
 
 /** A setting together with the aspect that owns it. */
@@ -66,6 +83,26 @@ export interface AspectColorField {
   description: string;
   /** Keys of the aspect's settings holding the color's OKLCH lightness, chroma and hue. */
   channels: { lightness: string; chroma: string; hue: string };
+}
+
+/**
+ * Two settings that are a range's ends, like the ground's darkest and
+ * lightest tone. The toolbar edits them as one slider with two thumbs.
+ */
+export interface AspectRangeField {
+  /** Names the field, unique across aspects: `ground`. */
+  key: string;
+  /** Settings group, the one its settings are in. */
+  group: string;
+  label: string;
+  description: string;
+  /** Keys of the aspect's settings holding its low and high end. */
+  ends: { min: string; max: string };
+}
+
+/** A range field together with the aspect that owns it. */
+export interface RegisteredRangeField extends AspectRangeField {
+  aspect: string;
 }
 
 /** A color field together with the aspect that owns it. */
@@ -125,15 +162,18 @@ export interface AspectDefinition {
   /** Values form a scale, in this order: the picker shows a slider over them. */
   ordered?: boolean;
   /**
+   * A value that stands apart from the others, e.g. corners' `concentric`: the
+   * picker shows it as a switch, and the other values (a slider when ordered)
+   * only while it's off.
+   */
+  switchValue?: string;
+  /** With a switch value: what turning the switch off picks, e.g. corners' `1` (the base radius). */
+  switchOffValue?: string;
+  /**
    * What an element is without the attribute. The picker shows it when the
    * attribute isn't set, and picking it removes the attribute.
    */
   defaultValue?: string;
-  /**
-   * Browser only: the default for one element, when it depends on the element
-   * or on the settings. `null` when it has none, so picking any value sets it.
-   */
-  defaultOf?: (element: Element) => string | null;
   /**
    * Optional tokens that go after the one value and change how it applies,
    * e.g. `tint` in `data-color="red tint"`. Not for aspects whose values combine.
@@ -144,6 +184,8 @@ export interface AspectDefinition {
   settings?: AspectSetting[];
   /** Settings that are the channels of one color, edited together as that color. */
   colorFields?: AspectColorField[];
+  /** Settings that are a range's two ends, edited together as that range. */
+  rangeFields?: AspectRangeField[];
   /** Tailwind theme colors, e.g. `{ ink: "var(--surface-ink)" }`. */
   colors?: Record<string, string>;
   agent: AspectAgentRules;
@@ -181,6 +223,7 @@ export interface Aspect extends AspectDefinition {
   attribute: string;
   settings: AspectSetting[];
   colorFields: AspectColorField[];
+  rangeFields: AspectRangeField[];
   colors: Record<string, string>;
   modifiers: AspectValue[];
   modifierGroups: ModifierGroup[];

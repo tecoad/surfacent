@@ -92,7 +92,7 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
       className={cx("relative h-5 w-9 shrink-0 transition-colors", focusRing)}
     >
       <span
-        data-surface="raised"
+        data-surface="raised" data-corner="concentric"
         data-color="neutral"
         className={cx("absolute top-0.5 left-0.5 size-4 transition-transform", checked && "translate-x-4")}
       />
@@ -112,14 +112,14 @@ export function Segmented<T extends string>({
   label: string;
 }) {
   return (
-    <div data-surface="sunken" role="tablist" aria-label={label} className="inline-flex gap-1 p-1">
+    <div data-surface="sunken" data-corner="concentric" role="tablist" aria-label={label} className="inline-flex gap-1 p-1">
       {options.map((option) => (
         <button
           key={option}
           role="tab"
           aria-selected={option === value}
           data-surface={option === value ? "raised" : undefined}
-          data-response="hover click"
+          data-response="hover click" data-corner="concentric"
           data-text={option === value ? "caption" : "caption muted"}
           onClick={() => onChange(option)}
           className={cx("h-7 min-w-11 px-2.5 font-medium", focusRing, option !== value && "hover:text-ink")}

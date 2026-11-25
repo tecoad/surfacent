@@ -3,6 +3,7 @@
 export * from "./components/ScrollArea"
 export * from "./components/controls/Chips"
 export * from "./components/controls/InfoTip"
+export * from "./components/controls/StepperRow"
 export * from "./components/controls/ToggleRow"
 export * from "./components/controls/buttons"
 export * from "./components/dock/Dock"

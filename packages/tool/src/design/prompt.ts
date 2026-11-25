@@ -2,7 +2,7 @@
 // comment, so the comment synced to the server carries the full instruction.
 
 import type { Annotation } from "../types";
-import { agentGuide, describeChanges, hasChanges, inspectElement, settings, type AspectSetting } from "./aspects";
+import { agentGuide, describeChanges, hasChanges, inspectElement, settings } from "./aspects";
 import { findElement } from "./preview";
 
 /** Instruction + note for one annotation. */
@@ -68,15 +68,10 @@ export function guideFor(annotations: Annotation[]): string {
 }
 
 /** Prompt that asks an agent to persist settings when the dev server can't write them. */
-export function settingsPrompt(values: Record<string, number>, theme: "light" | "dark"): string {
+export function settingsPrompt(values: Record<string, number>): string {
   const lines = Object.entries(values)
-    .map(([key, value]) => {
-      const setting = settings.find((item) => item.key === key) as AspectSetting | undefined;
-      if (!setting) return null;
-      const name = theme === "dark" && setting.darkDefault !== undefined ? `${key}-dark` : key;
-      return `  ${name}: ${value};`;
-    })
-    .filter(Boolean);
+    .filter(([key]) => settings.some((setting) => setting.key === key))
+    .map(([key, value]) => `  ${key}: ${value};`);
   return [
     'Update the design settings in the CSS file that contains `@plugin "surfacent/tailwind"`.',
     "Set these options inside its block, keeping the other options as they are:",

@@ -4,7 +4,6 @@
 
 import { cssValue, getSetting } from "surfacent-core";
 import { useEffect, useState } from "react";
-import { Switch } from "./ui";
 
 function readRoot(key: string, fallback: number): number {
   const value = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--${key}`));
@@ -88,16 +87,5 @@ export function SettingSlider({ settingKey }: { settingKey: string }) {
       step={setting.step}
       onChange={set}
     />
-  );
-}
-
-export function SettingSwitch({ settingKey }: { settingKey: string }) {
-  const setting = getSetting(settingKey)!;
-  const [value, set] = useSetting(settingKey);
-  return (
-    <label data-text="caption muted" className="flex items-center gap-2 self-center" title={setting.description}>
-      {setting.label}
-      <Switch label={setting.label} checked={value === setting.max} onChange={(on) => set(on ? setting.max : setting.min)} />
-    </label>
   );
 }

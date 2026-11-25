@@ -1,20 +1,19 @@
 import { getAspect } from "surfacent-core";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { SettingSlider, SettingSwitch, Slider } from "./settings";
+import { SettingSlider, Slider } from "./settings";
 import { Badge, Card, SectionTitle } from "./ui";
 
-/** A level's slider: Concentric (no attribute, the default), then radii of its own, as the toolbar shows them. */
+/** A level's slider: Concentric, then radii of its own, Square to Pill. */
 const STOPS = getAspect("corner")!.values;
-const DEFAULT = getAspect("corner")!.defaultValue;
 
 /** The stack, alternating surfaces so each edge shows. The first has a radius of its own, so the stack starts there. */
 const SURFACES = ["sunken", "raised", "sunken", "raised"] as const;
-const START: Array<string | null> = ["1", null, null, null];
+const START = ["1", "concentric", "concentric", "concentric"];
 
-type Rule = "own" | "curve" | "minimum" | "off";
+type Rule = "own" | "curve" | "minimum";
 type Reading = { text: string; rule: Rule };
 
-const TONES = { own: "accent", curve: "info", minimum: "warning", off: "neutral" } as const;
+const TONES = { own: "accent", curve: "info", minimum: "warning" } as const;
 
 const round = (value: number, digits = 1) => String(Number(value.toFixed(digits)));
 
@@ -23,13 +22,10 @@ function read(element: HTMLElement): Reading {
   const style = getComputedStyle(element);
   const value = (name: string) => Number.parseFloat(style.getPropertyValue(name)) || 0;
   const radius = value("--corner-r");
-  const own = element.dataset.corner;
-  if (own && own !== "concentric") {
+  const own = element.dataset.corner ?? "1";
+  if (own !== "concentric") {
     const label = STOPS.find((stop) => stop.value === own)?.label ?? own;
     return { text: own === "pill" ? label : `${label} = ${round(radius)}px`, rule: "own" };
-  }
-  if (own !== "concentric" && value("--corner-concentric") !== 1) {
-    return { text: `passes ${round(radius)}px through`, rule: "off" };
   }
   const parent = value("--corner-r-parent");
   const padding = value("--corner-inset-parent");
@@ -41,9 +37,9 @@ function read(element: HTMLElement): Reading {
 }
 
 /**
- * Concentric corners, nested like the elevation stack. Each level has the
- * toolbar's slider: Concentric (the default) or a radius of its own, which the
- * levels inside start over from. The switch, Radius and Minimum are the design
+ * Concentric corners, nested like the elevation stack. Each level has a
+ * slider over its data-corner: Concentric or a radius of its own,
+ * which the levels inside start over from. Radius and Minimum are the design
  * settings; the padding of every level is only this page's.
  */
 export function CornersLab() {
@@ -64,10 +60,10 @@ export function CornersLab() {
   const level = (index: number) => {
     const surface = SURFACES[index];
     if (!surface) return null;
-    const value = corners[index] ?? null;
+    const value = corners[index] ?? "1";
     const stop = Math.max(
       0,
-      STOPS.findIndex((option) => option.value === (value ?? DEFAULT)),
+      STOPS.findIndex((option) => option.value === value),
     );
     const reading = readings[index];
     return (
@@ -76,7 +72,7 @@ export function CornersLab() {
           elements.current[index] = element;
         }}
         data-surface={surface}
-        data-corner={value ?? undefined}
+        data-corner={value}
         className="grid gap-3 p-(--lab-padding)"
       >
         <div data-text="caption" className="flex min-h-5 flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -89,8 +85,8 @@ export function CornersLab() {
               value={stop}
               aria-label={`Level ${index + 1} corners`}
               onChange={(event) => {
-                const next = STOPS[Number(event.target.value)]?.value ?? null;
-                setCorners((previous) => previous.map((item, at) => (at === index ? (next === DEFAULT ? null : next) : item)));
+                const next = STOPS[Number(event.target.value)]?.value ?? "1";
+                setCorners((previous) => previous.map((item, at) => (at === index ? next : item)));
               }}
               className="w-24 accent-accent"
             />
@@ -112,7 +108,7 @@ export function CornersLab() {
     <Card className="grid gap-4 p-5">
       <SectionTitle
         title="Corners lab"
-        description="While Concentric corners is on, a level without a radius of its own follows the curve of the one it sits in (curve), or keeps Minimum × its radius when the padding is too big for that (minimum). A level's slider gives it a radius of its own (own), and the levels inside start over from it. The switch, Radius and Minimum are the design settings, also in the Design panel; the padding is only this page's."
+        description="A concentric level follows the curve of the one it sits in (curve), or keeps Minimum × its radius when the padding is too big for that (minimum). Any other value is a radius of its own (own), and the levels inside start over from it. Radius and Minimum are the design settings, also in the Design panel; the padding is only this page's."
       />
 
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
@@ -126,7 +122,6 @@ export function CornersLab() {
           step={1}
           onChange={setPadding}
         />
-        <SettingSwitch settingKey="corner-concentric" />
         <SettingSlider settingKey="corner-radius" />
         <SettingSlider settingKey="corner-min" />
       </div>

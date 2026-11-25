@@ -209,7 +209,6 @@ export default defineAspect({
       max: 1,
       step: 0.0001,
       default: 0.58,
-      darkDefault: 0.6,
     },
     {
       key: "accent-light",
@@ -221,7 +220,6 @@ export default defineAspect({
       max: 2,
       step: 0.05,
       default: 0.5,
-      darkDefault: 0.5,
     },
     {
       key: "accent-tint",
@@ -233,7 +231,6 @@ export default defineAspect({
       max: 1,
       step: 0.01,
       default: 0.15,
-      darkDefault: 0.15,
     },
   ],
   // The accent's hue, chroma and tone, edited as one color. Their steps are fine
@@ -244,7 +241,7 @@ export default defineAspect({
       group: "Color",
       label: "Accent",
       description:
-        "The brand color. The hue colors share its chroma and tone, so they stay as vivid and as light. Its tone is themed: the dark theme keeps its own.",
+        "The brand color. The hue colors share its chroma and tone, so they stay as vivid and as light.",
       channels: { lightness: "accent-tone", chroma: "accent-chroma", hue: "accent-hue" },
     },
   ],

@@ -15,7 +15,7 @@ import {
   TokenSelectPage,
 } from "./pages/edit"
 import { TokensPage } from "./pages/foundation"
-import { ButtonsPage, ChipsPage, SwatchSelectPage, ToggleRowPage } from "./pages/toolbar"
+import { ButtonsPage, ChipsPage, StepperRowPage, SwatchSelectPage, ToggleRowPage } from "./pages/toolbar"
 import {
   BackButtonPage,
   CharacterPage,
@@ -202,6 +202,13 @@ export const PAGES: PageEntry[] = [
     title: "Toggle row",
     description: "A setting that's on or off: its label, its help behind a ?, and a switch. ui-sdk Switch and Tooltip.",
     component: ToggleRowPage,
+  },
+  {
+    id: "stepper-row",
+    group: "Toolbar",
+    title: "Stepper row",
+    description: "Steps through a short scale with − and +, like a surface's steps: its label, the value, and a button off at each end.",
+    component: StepperRowPage,
   },
   {
     id: "swatch-select",

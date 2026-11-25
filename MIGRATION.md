@@ -29,24 +29,20 @@ In the CSS file that imports Tailwind, add the plugin with these settings:
 @import "tailwindcss";
 
 @plugin "surfacent/tailwind" {
-  tone-ground: 0.97;
-  tone-ground-dark: 0.17;
+  tone-ground-min: 0.17;
+  tone-ground-max: 0.97;
   tone-step: 0.03;
   tint-chroma: 0.008;
   tint-hue: 260;
   light-highlight: 0.6;
+  surface-motion: 1;
   accent-hue: 262;
   accent-chroma: 0.19;
   accent-tone: 0.58;
-  accent-tone-dark: 0.6;
   accent-light: 0.5;
-  accent-light-dark: 0.5;
   accent-tint: 0.15;
-  accent-tint-dark: 0.15;
   response-rise: 0.6;
   response-press: 0.6;
-  response-motion: 140;
-  corner-concentric: 1;
   corner-radius: 12;
   corner-min: 0.66;
   density-base: 1;
@@ -57,12 +53,11 @@ In the CSS file that imports Tailwind, add the plugin with these settings:
 }
 ```
 
-Keep the values as they are: people tune them later, live, from the toolbar's Design panel. A dark theme is a `dark` class or `data-theme="dark"` on `<html>`, and changes only the `-dark` settings.
+Keep the values as they are: people tune them later, live, from the toolbar's Design panel. There's no light and dark theme: the ground sits anywhere between `tone-ground-min` and `tone-ground-max`, set by `--surface-dimmer` on `<html>` (0 to 100), and every other tone follows it.
 
 ## 3. What changes as soon as it's installed
 
-- **data-surface**: Paints <body> with the ground tone and its ink (background and text color) and sets color-scheme. A background or text color on <html> or <body> fights it: remove it.
-- **data-corner**: With Concentric corners on (the default), every element with data-surface or data-response gets a concentric radius, which wins over its rounded-* classes.
+- **data-surface**: Paints <body> with the ground tone and its ink (background and text color) and sets color-scheme. The ground follows a dimmer, `--surface-dimmer` on <html>: 0 is the darkest ground, 100 the lightest, anything between works. Without it a dark system starts at 0 and a light one at 100, and a `dark` class or data-theme="dark" on <html> pins it to 0. A background or text color on <html> or <body> fights it: remove it.
 - **data-density**: Redefines --spacing and Tailwind's --text-* sizes on <body> from density-base: at 1 nothing changes.
 
 Everything else applies only where an attribute is set, so the app can move screen by screen. Check that it still looks right after installing, before converting anything.
@@ -77,9 +72,15 @@ Why it exists: Fixed backgrounds and shadows (bg-white, bg-gray-50, shadow-sm) l
 - `flat`: Same plane as what it sits on: takes that tone, separated only by a hairline. Outlined groups, rows, ghost controls. When: A group on its parent's plane that still needs an edge: outlined panels, table rows, segmented controls, ghost buttons. Without a visible edge, leave the element without a surface.
 - `sunken`: Recessed into what it's on: one step darker, inner shadow. Inputs, wells, tracks, code. When: What you type into or look into: inputs, search fields, wells, code blocks, progress and slider tracks. Not the body of a card.
 - `ground`: Back to the page tone wherever it is nested. Page regions, full-bleed sections. When: Back to the page tone deep in a tree: page regions and full-bleed sections inside a raised shell. Rarely needed.
+- `2`, after a value (`raised 2`): Two steps instead of one: twice as far from what it sits on. When: A raised or sunken part that reaches the edge of an opposite surface it sits in, so one step would bring it back to the tone around that surface: a slider's fill or thumb in its track, a switch's knob, a sunken footer flush with a raised card. The toolbar notes these.
+- `3`, after a value (`raised 3`): Three steps instead of one. When: The same, inside a surface that itself takes two steps. Rarely needed.
 - Keep layout, spacing, radius and typography. It owns only the neutral material: brand colors stay unless data-color is set too.
 - Neutral text and dividers inside it inherit the material: use text-ink, text-ink-muted, text-ink-faint, border-edge, divide-edge instead of fixed grays.
 - Never repeat a surface on wrappers that are only layout: a new surface is a new material.
+- It owns no radius: corners come from data-corner. Its paint follows only its level, whatever moves it.
+- raised is one step above what it sits on and sunken one step below; a step modifier takes more (data-surface="raised 2"). One step the other way comes back to the tone around the parent: where the element reaches its parent's edge (a slider's fill or thumb in its track, a switch's knob, a sunken footer flush with a raised card), give it 2. Steps go only with raised and sunken.
+- Every value draws its edge line inside its box, except a raised surface on a dark fill, which the top-edge light alone outlines; only a raised surface's shadows fall outside. A child flush with the edge that paints its own background (a sticky header) covers the line: inset it by 1px (mx-px mt-px).
+- An element with data-response and no data-surface (ghost buttons, menu items, list rows) is part of its plane at rest; while a response moves it, it shows only a fill at its new level, never an edge or a shadow. Those need a value (flat, raised).
 
 **data-color** — What the element is made of: neutral, the accent (the brand color) or a hue color, solid or as a tint. Colors share one chroma, tone and step scale. On a surface it's the material; on anything else, only the ink, kept legible.
 Why it exists: Palette classes (bg-blue-500, text-red-600, bg-red-50) pick a value and ignore what's under it: the same badge reads differently on each surface, and every hue needs its own hand-picked shades. A material keeps one chroma, tone and step scale for every hue, so a color sits right on any level and its ink stays legible.
@@ -115,13 +116,13 @@ Why it exists: Hover and press classes (hover:bg-*, hover:shadow-*, active:scale
 - `hover`: Rises while the pointer is over it. When: Elements that react to the pointer and lead somewhere: buttons, clickable cards, list rows, links styled as surfaces. Not static content.
 - `focus`: Rises while it's in use: a field being typed in, or keyboard focus. When: Fields, and anything reached by keyboard that should rise while in use.
 - `click`: Sinks below its rest while pressed. When: Anything people press: buttons, toggles, clickable cards and rows.
-- A response only moves the element's level; tone, light and shadow come from the surface settings.
-- Without data-surface the element is invisible at rest and only shows while it moves (ghost buttons, list rows).
+- A response only moves the element's level; tone, light and shadow come from the surface rules, the same with or without data-surface. It sets no radius: corners come from data-corner.
+- Without data-surface the element is part of its plane at rest and shows only a fill while it moves: lighter risen, darker pressed, never an edge or a shadow (ghost buttons, list rows).
 - Elements without data-response don't move at all. Typical sets: buttons `hover click`, fields `focus`, cards `hover`.
 
-**data-corner** — The element's radius: concentric with the shape it sits in (the default), or its own, which the shapes inside then follow.
-Why it exists: rounded-* on every element breaks the curves: a rounded button inside a rounded card rarely lines up with it. Corners follow the shape they sit in (concentric) unless a shape takes a radius of its own, which the shapes inside then follow.
-- `concentric` (the default: what an element is without the attribute): Follows the curve of the shape it sits in: that shape's radius minus the padding between them, at least Minimum × its radius. Every surface without a radius of its own does this while Concentric corners is on. When: The default: leave it unset on surfaces. Set it only on a wrapper or a painted element that should follow the curve it sits in.
+**data-corner** — The element's radius: concentric with the shape it sits in, or its own, which the shapes inside then follow.
+Why it exists: rounded-* on every element breaks the curves: a rounded button inside a rounded card rarely lines up with it. A shape either follows the curve it sits in (concentric) or takes a radius of its own, which the shapes inside then follow.
+- `concentric`: Follows the curve of the shape it sits in: that shape's radius minus the padding between them, at least Minimum × its radius. When: A shape inside a rounded one that should follow its curve: a card in a panel, a button in a card, an image in a card. Also a wrapper that adds padding between two shapes.
 - `0`: No rounding, its own: the shapes inside start over from square. When: Shapes that meet an edge: full-bleed sections, a table flush with its card, a toolbar docked to the window.
 - `0.25`: 0.25× the base radius, its own: the shapes inside follow its curve. When: A radius of its own, smaller than the base: dense controls, tags, small thumbnails.
 - `0.5`: 0.5× the base radius, its own: the shapes inside follow its curve. When: A radius of its own, smaller than the base: dense controls, tags, small thumbnails.
@@ -132,10 +133,11 @@ Why it exists: rounded-* on every element breaks the curves: a rounded button in
 - `2`: 2× the base radius, its own: the shapes inside follow its curve. When: A radius of its own, larger than the base: hero cards, large media, marketing sections.
 - `pill`: Fully round ends, its own: concentric shapes inside stay pills. When: Chips, badges, toggles and buttons meant to be round.
 - Radius is all it owns: keep padding, layout, borders and colors.
-- While the Concentric corners setting is on, every surface (data-surface, data-response) is concentric: it follows the curve of the shape it sits in, and rounded-* classes on it have no effect. Don't add data-corner to make a surface concentric.
-- data-corner gives an element a radius of its own, and the tree starts over there: the shapes inside follow it. Remove the element's rounded-* classes.
+- Only data-corner sets a radius: data-surface and data-response never do. An element without data-corner keeps its rounded-* classes, and the shapes inside don't see it.
+- concentric follows the nearest ancestor with data-corner: its radius minus the padding between them, at least Minimum × its radius. Any other value is a radius of its own, and the shapes inside follow it.
+- data-corner wins over rounded-* classes on the same element: remove them.
 - The space between a shape and what sits in it comes from Tailwind padding classes (p-*, px-*, pt-*…): keep padding in classes, not inline styles or custom CSS.
-- Elements that are neither a surface nor data-corner don't take part: a wrapper with padding between two shapes hides that space, and an element painted by classes (a menu item with hover:bg-*) keeps its own radius. Give them data-corner="concentric"; a wrapper has no paint, so its radius never shows.
+- A wrapper without data-corner hides the padding it adds between two shapes: give it data-corner="concentric"; it has no paint, so its radius never shows.
 - A child flush with a shape's edge, like a header at its top, reads the shape's radius from `--corner-r`: rounded-t-(--corner-r).
 
 **data-density** — How much room the element and everything inside take, relative to its context: padding, gaps, control sizes and text. Set it on a region, not on each control.
@@ -179,7 +181,7 @@ Replaces neutral backgrounds (bg-white, bg-gray-*, bg-neutral-*, dark:bg-*), neu
 - Inputs, wells, tracks and code blocks, darker and recessed: `sunken`.
 - Page regions and full-bleed sections back on the page tone: `ground`. Layout-only wrappers get nothing.
 - Inside a surface: border-gray-* → border-edge, divide-gray-* → divide-edge; text colors become text roles (see data-text).
-- Dark mode comes from a `dark` class or data-theme="dark" on <html>: delete dark:bg-*, dark:text-* and dark:border-* as you go.
+- There's no dark palette to keep: every tone follows the dimmer. Delete dark:bg-*, dark:text-* and dark:border-* as you go. A theme switch sets `--surface-dimmer` on <html> (0 to 100) instead of a class; to keep `dark:` utilities and native controls in step, it also sets the `dark` class and color-scheme while the ground is below 0.645.
 
 ### data-color
 
@@ -194,16 +196,14 @@ Replaces colored fills and text on the element: brand and palette backgrounds (b
 Replaces hover, focus, active and pressed styling (hover:bg-*, focus:bg-*, active:bg-*, hover:shadow-*, active:shadow-*, hover:-translate-y-*, active:scale-* and the like).
 
 - Buttons: `hover click`. Fields: `focus`. Clickable cards: `hover`.
-- Ghost buttons, menu items and list rows (no fill at rest): data-response without data-surface; they show a fill only while they move.
+- Ghost buttons, menu items and list rows (no fill at rest): data-response without data-surface; they're part of their plane at rest and show a fill at their level only while they move, with no edge or shadow.
 - Remove hover:bg-*, active:bg-*, focus:bg-*, hover:shadow-*, active:scale-* and hover:-translate-y-*. Keep focus-visible rings.
 
 ### data-corner
 
 Replaces border-radius utilities (rounded, rounded-*, rounded-t-*, rounded-s-* and the like).
 
-- Remove rounded-* from surfaces: they're concentric with the shape they sit in.
-- A shape that starts the tree over (a card at the top of a page, a dialog, a popover): data-corner="1", or another multiple of the base radius. Pills: `pill`. Flush or attached shapes: `0`.
-- Images, avatars and items painted by classes rather than a surface that should follow the curve: data-corner="concentric".
+- Every rounded element gets data-corner instead of rounded-*: a shape that starts a tree (a card at the top of a page, a dialog, a popover) data-corner="1", or another multiple of the base radius; one inside a shape that should follow its curve (a card in a panel, a button in a card, an image) `concentric`. Pills: `pill`. Flush or attached shapes: `0`.
 - Keep paddings as Tailwind classes (p-*, px-*…): they're the distance the corners subtract. A wrapper that adds padding between two shapes gets data-corner="concentric".
 - A child flush with the top of a shape (a sticky header): rounded-t-(--corner-r).
 

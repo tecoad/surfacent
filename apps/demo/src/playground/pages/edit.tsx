@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { AddColorButton, AdjustSlider, BackButton, ColorSelect, ColorsSection, EDIT_SECTIONS, EditSectionBody, EditSections, FieldGroup, fieldRow, FONT_ROLES, FontPicker, type FontRole, FontWeights, HexRow, ICON_FAMILIES, ICON_WEIGHTS, ImportThemeButton, labelText, type Motion, MotionField, MOTIONS, PanelTitle, ScaleTable, Segmented, type Shadow, SHADOW_POSITIONS, ShadowField, SHADOWS, TokenSelect, TYPE_SCALE, TypeScaleSection, ValueField } from "surfacent-ui"
+import { AddColorButton, AdjustRange, AdjustSlider, BackButton, ColorSelect, ColorsSection, EDIT_SECTIONS, EditSectionBody, EditSections, FieldGroup, fieldRow, FONT_ROLES, FontPicker, type FontRole, FontWeights, HexRow, ICON_FAMILIES, ICON_WEIGHTS, ImportThemeButton, labelText, type Motion, MotionField, MOTIONS, PanelTitle, ScaleTable, Segmented, type Shadow, SHADOW_POSITIONS, ShadowField, SHADOWS, TokenSelect, TYPE_SCALE, TypeScaleSection, ValueField } from "surfacent-ui"
 import { Frozen, MenuRoom, PanelFrame, PopupRoom } from "../shell/frames"
 import { StatePage } from "../shell/StatePage"
 import type { PageProps } from "../shell/types"
@@ -250,6 +250,38 @@ const PERCENT = "{(v) => `${v}%`}"
 const sliderCode = (props: Record<string, PropValue>, imports: ImportLine[] = []) =>
   snippet([ui("AdjustSlider"), ...imports], jsx("AdjustSlider", props))
 
+/** A range's two ends, like the ground's darkest and lightest tone. */
+function GroundRange() {
+  const [ground, setGround] = useState<[number, number]>([0.17, 0.97])
+  return (
+    <AdjustRange
+      ariaLabels={["Darkest ground", "Lightest ground"]}
+      value={ground}
+      onValueChange={setGround}
+      min={0}
+      max={1}
+      step={0.005}
+      display={(v) => v.toFixed(2)}
+      stops={5}
+    />
+  )
+}
+
+const rangeCode = snippet(
+  [USE_STATE, ui("AdjustRange")],
+  jsx("AdjustRange", {
+    ariaLabels: '{["Darkest ground", "Lightest ground"]}',
+    value: "{ground}",
+    onValueChange: "{setGround}",
+    min: 0,
+    max: 1,
+    step: 0.005,
+    display: "{(v) => v.toFixed(2)}",
+    stops: 5,
+  }),
+  ["const [ground, setGround] = useState<[number, number]>([0.17, 0.97])"]
+)
+
 export function SliderPage(props: PageProps) {
   const size = { label: "Size", defaultValue: 100, min: 75, max: 150, step: 5, display: PERCENT, stops: 9 }
   const bounce = { label: "Bounce", defaultValue: 20, min: 0, max: 100, display: PERCENT, stops: 9 }
@@ -311,6 +343,13 @@ export function SliderPage(props: PageProps) {
           label: "Opacity · 0%",
           render: () => <AdjustSlider label="Opacity" defaultValue={0} min={0} max={100} display={percent} stops={9} />,
           code: sliderCode({ label: "Opacity", defaultValue: 0, min: 0, max: 100, display: PERCENT, stops: 9 }),
+        },
+        {
+          id: "range",
+          label: "Range · two thumbs",
+          note: "AdjustRange: a low and a high end with a faint fill between them. The thumbs never cross, and a press on the track moves the nearest one.",
+          render: () => <GroundRange />,
+          code: rangeCode,
         },
         {
           id: "focus",

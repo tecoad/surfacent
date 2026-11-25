@@ -18,7 +18,7 @@ import { copyTextToClipboard } from "../utils/clipboard";
 import { loadAllAnnotations } from "../utils/storage";
 import type { Annotation } from "../types";
 import { composeComment } from "./prompt";
-import { isDarkTheme, migrationPrompt, settings as designSettings, type AspectSetting } from "./aspects";
+import { migrationPrompt } from "./aspects";
 import { readVars } from "./setting-values";
 import type { ToolbarSettings } from "../components/page-toolbar-css";
 import { McpStart } from "./mcp-start";
@@ -53,18 +53,13 @@ function acceptedSuggestions() {
 
 /**
  * The prompt an app's agent follows to move to surfacent: install, the design
- * settings on the page (both themes' when it's dark), how its classes become
+ * settings on the page, how its classes become
  * attributes, and the suggestions accepted so far.
  */
 function MigrateButton() {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
-    const values = readVars();
-    const themed = (setting: AspectSetting) => setting.darkDefault !== undefined;
-    const pick = (keep: (setting: AspectSetting) => boolean) =>
-      Object.fromEntries(designSettings.filter(keep).map((setting) => [setting.key, values[setting.key]!]));
-    const current = isDarkTheme() ? { settings: pick((setting) => !themed(setting)), dark: pick(themed) } : { settings: values };
-    await copyTextToClipboard(migrationPrompt({ ...current, elements: acceptedSuggestions() }));
+    await copyTextToClipboard(migrationPrompt({ settings: readVars(), elements: acceptedSuggestions() }));
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };

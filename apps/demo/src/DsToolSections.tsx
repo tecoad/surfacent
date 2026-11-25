@@ -27,7 +27,7 @@ function Sheet({
   return (
     <Tag
       data-sheet=""
-      data-surface={elevation}
+      data-surface={elevation} data-corner="concentric"
       className={cx(INSET[inset], border && "border border-edge", className)}
       {...rest}
     />
@@ -441,7 +441,7 @@ function Invoice({ elevation }: { elevation: Elevation }) {
         <p data-text="caption faint" className="pt-0.5 pl-1 font-mono">
           INV-2041
         </p>
-        <span data-surface="sunken" data-text="caption" className="px-2 py-0.5 font-medium">
+        <span data-surface="sunken" data-corner="concentric" data-text="caption" className="px-2 py-0.5 font-medium">
           Unpaid
         </span>
       </div>
@@ -565,7 +565,7 @@ function Thread() {
         <p data-text="label" className="px-1.5 pt-1">
           Could we split this one into two payments?
         </p>
-        <span data-surface="sunken" data-text="caption" className="px-2 py-0.5 font-mono">
+        <span data-surface="sunken" data-corner="concentric" data-text="caption" className="px-2 py-0.5 font-mono">
           INV-2041 · €620.00 × 2
         </span>
       </Sheet>
@@ -615,7 +615,7 @@ function BreakingColour() {
                 Billed yearly. Renews on 1 March.
               </p>
             </div>
-            <span data-surface="raised" data-color="red" data-text="caption" className="px-2 py-0.5 font-medium">
+            <span data-surface="raised" data-corner="concentric" data-color="red" data-text="caption" className="px-2 py-0.5 font-medium">
               Overdue
             </span>
           </div>

@@ -1,39 +1,29 @@
 // The design settings of one group of aspects, as a dock panel: live on the
 // page, saved back to the @plugin block of the app's CSS.
 
-import { Moon, Sun } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import {
+  AdjustRange,
   AdjustSlider,
   cx,
   DockCard,
   FieldGroup,
   fieldRow,
   HexRow,
-  iconButtonClass,
   InfoTip,
   labelText,
   primaryButton,
   secondaryButton,
+  Segmented,
   ToggleRow,
   toOklch,
 } from "surfacent-ui";
 import { copyTextToClipboard } from "../utils/clipboard";
-import { cssValue, isDarkTheme, normalizeSetting, settings, type AspectSetting, type ColorField } from "./aspects";
+import { cssValue, normalizeSetting, settings, type AspectSetting, type ColorField, type RangeField } from "./aspects";
 import { DESIGN_PANELS, panelGroups, type DesignPanelId } from "./design-panels";
 import { settingsPrompt } from "./prompt";
 import { formatSetting, HUE_TRACK } from "./setting-format";
-import {
-  clearOverrides,
-  clearOverridesAfterUpdate,
-  readPersisted,
-  readVars,
-  root,
-  themedKeys,
-  type Status,
-  type Theme,
-  type Values,
-} from "./setting-values";
+import { clearOverrides, clearOverridesAfterUpdate, readPersisted, readVars, root, type Status, type Values } from "./setting-values";
 
 /** Served by `surfacent()` from `surfacent/vite` during development. */
 const ENDPOINT = "/__surfacent/settings";
@@ -71,6 +61,76 @@ function SettingSlider({
           stops={5}
           display={(next) => formatSetting(next, setting)}
           track={setting.key.endsWith("hue") ? HUE_TRACK : undefined}
+          onValueChange={onChange}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** A setting with named choices (surface motion): its options as segments, full width under the label. The label is blue while unsaved. */
+function SettingOptions({
+  setting,
+  value,
+  dirty,
+  onChange,
+}: {
+  setting: AspectSetting;
+  value: number;
+  dirty: boolean;
+  onChange: (value: number) => void;
+}) {
+  const options = setting.options ?? [];
+  return (
+    <div className="grid gap-1.5">
+      <span data-modified={dirty || undefined} className={cx(labelText, "flex min-h-6 min-w-0 items-center gap-0.5")}>
+        <span className="truncate">{setting.label}</span>
+        {setting.description && <InfoTip label={`About ${setting.label.toLowerCase()}`}>{setting.description}</InfoTip>}
+      </span>
+      <div onKeyDown={keepKeys}>
+        <Segmented
+          variant="track"
+          label={setting.label}
+          items={options.map((option, index) => ({ value: String(index), label: option.label }))}
+          value={String(value)}
+          onValueChange={(next) => onChange(Number(next))}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** The setting a range field keeps an end in. */
+const end = (field: RangeField, name: keyof RangeField["ends"]) => settings.find((setting) => setting.key === field.ends[name])!;
+
+/** A range field (the ground): its two ends on one slider, full width under the label. The label is blue while unsaved. */
+function RangeSetting({
+  field,
+  value,
+  dirty,
+  onChange,
+}: {
+  field: RangeField;
+  value: [number, number];
+  dirty: boolean;
+  onChange: (value: [number, number]) => void;
+}) {
+  const low = end(field, "min");
+  return (
+    <div className="grid gap-1.5">
+      <span data-modified={dirty || undefined} className={cx(labelText, "flex min-h-6 min-w-0 items-center gap-0.5")}>
+        <span className="truncate">{field.label}</span>
+        {field.description && <InfoTip label={`About ${field.label.toLowerCase()}`}>{field.description}</InfoTip>}
+      </span>
+      <div onKeyDown={keepKeys}>
+        <AdjustRange
+          ariaLabels={[low.label, end(field, "max").label]}
+          value={value}
+          min={low.min}
+          max={low.max}
+          step={low.step}
+          stops={5}
+          display={(next) => formatSetting(next, low)}
           onValueChange={onChange}
         />
       </div>
@@ -116,8 +176,6 @@ function ColorSetting({
 export function DesignPanel({ panel }: { panel: DesignPanelId }) {
   const groups = useMemo(() => panelGroups(panel), [panel]);
   const title = DESIGN_PANELS.find((entry) => entry.id === panel)!.title;
-  const [theme, setTheme] = useState<Theme>(() => (isDarkTheme() ? "dark" : "light"));
-  const themeRef = useRef(theme);
   const [values, setValues] = useState<Values>(readVars);
   const [persisted, setPersisted] = useState<Values>(readPersisted);
   const [source, setSource] = useState<string | null>(null);
@@ -140,21 +198,6 @@ export function DesignPanel({ panel }: { panel: DesignPanelId }) {
       cancelled = true;
     };
   }, []);
-
-  // The page can switch theme on its own. Themed settings belong to the theme
-  // they were edited in, so their overrides are dropped on a switch.
-  useEffect(() => {
-    const observer = new MutationObserver(() => {
-      const next: Theme = isDarkTheme() ? "dark" : "light";
-      if (themeRef.current === next) return;
-      themeRef.current = next;
-      clearOverrides(themedKeys);
-      setTheme(next);
-      refresh();
-    });
-    observer.observe(root(), { attributes: true, attributeFilter: ["class", "data-theme"] });
-    return () => observer.disconnect();
-  }, [refresh]);
 
   const dirty = settings.filter((setting) => values[setting.key] !== persisted[setting.key]);
 
@@ -184,13 +227,9 @@ export function DesignPanel({ panel }: { panel: DesignPanelId }) {
   const save = async () => {
     setStatus("saving");
     try {
-      // Named and normalized here, with the current registry: themed settings
-      // saved from the dark theme go to `<key>-dark`.
+      // Normalized here, with the current registry.
       const options: Record<string, string> = {};
-      for (const setting of settings) {
-        const name = theme === "dark" && setting.darkDefault !== undefined ? `${setting.key}-dark` : setting.key;
-        options[name] = String(normalizeSetting(setting, values[setting.key]));
-      }
+      for (const setting of settings) options[setting.key] = String(normalizeSetting(setting, values[setting.key]));
       const response = await fetch(ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -209,7 +248,7 @@ export function DesignPanel({ panel }: { panel: DesignPanelId }) {
 
   const copyPrompt = async () => {
     const changed = Object.fromEntries((dirty.length ? dirty : settings).map((setting) => [setting.key, values[setting.key]]));
-    await copyTextToClipboard(settingsPrompt(changed, theme));
+    await copyTextToClipboard(settingsPrompt(changed));
     setStatus("copied");
   };
 
@@ -226,25 +265,10 @@ export function DesignPanel({ panel }: { panel: DesignPanelId }) {
               ? `${source}${dirty.length ? ` · ${dirty.length} unsaved` : ""}`
               : "No dev server: copy a prompt";
 
-  const themeLabel = theme === "dark" ? "Preview the light theme" : "Preview the dark theme";
-  const ThemeIcon = theme === "dark" ? Sun : Moon;
-
   return (
     <DockCard
       title={title}
-      subtitle={`${theme} theme`}
       bodyClassName="flex flex-col gap-3 px-4 py-1.5"
-      actions={
-        <button
-          type="button"
-          aria-label={themeLabel}
-          title={themeLabel}
-          className={iconButtonClass}
-          onClick={() => root().classList.toggle("dark", theme !== "dark")}
-        >
-          <ThemeIcon aria-hidden="true" absoluteStrokeWidth strokeWidth={1.5} className="size-4" />
-        </button>
-      }
       footer={
         <div className="flex items-center gap-1.5">
           <output
@@ -287,9 +311,36 @@ export function DesignPanel({ panel }: { panel: DesignPanelId }) {
                 />
               );
             }
+            if ("range" in entry) {
+              const { range: field } = entry;
+              const ends = [end(field, "min"), end(field, "max")] as const;
+              return (
+                <RangeSetting
+                  key={field.key}
+                  field={field}
+                  value={[valueOf(ends[0]), valueOf(ends[1])]}
+                  dirty={ends.some((setting) => valueOf(setting) !== persisted[setting.key])}
+                  onChange={([low, high]) => {
+                    change(ends[0], low);
+                    change(ends[1], high);
+                  }}
+                />
+              );
+            }
             const { setting } = entry;
             const value = valueOf(setting);
             const isDirty = value !== persisted[setting.key];
+            if (setting.options) {
+              return (
+                <SettingOptions
+                  key={setting.key}
+                  setting={setting}
+                  value={value}
+                  dirty={isDirty}
+                  onChange={(next) => change(setting, next)}
+                />
+              );
+            }
             return setting.toggle ? (
               <ToggleRow
                 key={setting.key}

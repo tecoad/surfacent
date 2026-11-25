@@ -4,6 +4,7 @@ import {
   dangerButton,
   primaryButton,
   secondaryButton,
+  StepperRow,
   SwatchSelect,
   textButton,
   ToggleRow,
@@ -61,6 +62,48 @@ export function ToggleRowPage(props: PageProps) {
           note: "Changed from what's saved or in source: the label turns blue. Nothing else marks it.",
           render: () => <ToggleDemo {...modified} />,
           code: toggleCode(modified),
+        },
+      ]}
+    />
+  )
+}
+
+/* Stepper row */
+
+/** A surface's steps: one (no modifier), then 2 and 3. */
+const STEPS = ["1", "2", "3"]
+
+type StepperProps = { label: string; start: number; modified?: boolean }
+
+function StepperDemo({ label, start, modified }: StepperProps) {
+  const [index, setIndex] = useState(start)
+  return <StepperRow label={label} items={STEPS} index={index} onIndexChange={setIndex} modified={modified} />
+}
+
+const stepperCode = ({ label, start, modified }: StepperProps): Snippet => ({
+  imports: [USE_STATE, ui("StepperRow")],
+  setup: [`const [index, setIndex] = useState(${start})`],
+  jsx: jsx("StepperRow", { label, items: `{${JSON.stringify(STEPS)}}`, index: "{index}", onIndexChange: "{setIndex}", modified }),
+})
+
+export function StepperRowPage(props: PageProps) {
+  const first = { label: "Steps", start: 0 }
+  const middle = { label: "Steps", start: 1 }
+  const last = { label: "Steps", start: 2 }
+  const modified = { label: "Steps", start: 1, modified: true }
+  return (
+    <StatePage
+      {...props}
+      states={[
+        { id: "first", label: "First", note: "At the start of the scale, − is off.", render: () => <StepperDemo {...first} />, code: stepperCode(first) },
+        { id: "middle", label: "Middle", render: () => <StepperDemo {...middle} />, code: stepperCode(middle) },
+        { id: "last", label: "Last", note: "At the end, + is off.", render: () => <StepperDemo {...last} />, code: stepperCode(last) },
+        {
+          id: "modified",
+          label: "Modified",
+          note: "Changed from what's saved or in source: the label turns blue. Nothing else marks it.",
+          render: () => <StepperDemo {...modified} />,
+          code: stepperCode(modified),
         },
       ]}
     />

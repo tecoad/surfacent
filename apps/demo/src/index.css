@@ -19,23 +19,27 @@
  * source so edits to an aspect hot-reload (Tailwind caches package plugins).
  */
 @plugin "../../../packages/core/src/tailwind.ts" {
-  tone-ground: 0.855;
-  tone-ground-dark: 0.17;
-  tone-step: 0.073;
+  tone-ground-min: 0.05;
+  tone-ground-max: 0.925;
+  tone-step: 0.081;
   tint-chroma: 0.008;
   tint-hue: 99;
-  light-highlight: 0.63;
+  light-highlight: 0.68;
   response-rise: 0.6;
   response-press: 0.6;
-  response-motion: 140;
   accent-hue: 262;
   accent-chroma: 0.19;
   accent-tone: 0.58;
   accent-light: 0.5;
   accent-tint: 0.15;
-  corner-radius: 20;
+  corner-radius: 13;
   corner-min: 0.4;
-  corner-concentric: 1;
+  density-base: 1;
+  density-step: 0.25;
+  density-text: 0.5;
+  type-base: 14;
+  type-ratio: 1.2;
+  surface-motion: 2;
 }
 
 body {

@@ -258,6 +258,7 @@ export function Dock({
   container,
   layer = 1000,
   attached,
+  trailing,
   rootProps,
 }: {
   items: DockItem[]
@@ -284,6 +285,11 @@ export function Dock({
   layer?: number
   /** Rendered inside the dock's fixed box, after it: something that positions itself against the dock. */
   attached?: ReactNode
+  /**
+   * A control at the end of the toolbar, before the close button, in a group
+   * of its own (a slider). Pressing it never drags the dock.
+   */
+  trailing?: ReactNode
   /** Attributes for the dock's root, which holds its panels too: markers a host app looks for. */
   rootProps?: { [attribute: `data-${string}`]: string | boolean | undefined }
 }) {
@@ -396,7 +402,8 @@ export function Dock({
   const startDrag = (event: ReactPointerEvent) => {
     justDragged.current = false
     if (event.button !== 0) return
-    // The toolbar's buttons press; only its background, or the closed launcher, drags.
+    // The toolbar's buttons press and its trailing control slides; only its background, or the closed launcher, drags.
+    if ((event.target as HTMLElement).closest("[data-dock-trailing]")) return
     const button = (event.target as HTMLElement).closest("button")
     if (button && (button !== launcherRef.current || expanded)) return
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, from: placed, moved: false }
@@ -457,7 +464,7 @@ export function Dock({
         onPointerDown={startDrag}
         // Pressing the background keeps focus, so an open panel stays open.
         onMouseDown={(event) => {
-          if (!(event.target as HTMLElement).closest("button")) event.preventDefault()
+          if (!(event.target as HTMLElement).closest("button, [data-dock-trailing]")) event.preventDefault()
         }}
         style={{ width }}
         className={cx(
@@ -498,6 +505,14 @@ export function Dock({
               <DockButton item={item} controller={popover} tooltips={expanded && !panelOpen && !dragging} />
             </Fragment>
           ))}
+          {trailing && (
+            <>
+              <ToolbarSeparator className={separatorClass} />
+              <div data-dock-trailing="" className="flex items-center">
+                {trailing}
+              </div>
+            </>
+          )}
           <ToolbarSeparator className={separatorClass} />
           {/* The launcher sits over this spot. */}
           <span aria-hidden="true" className="size-[34px] shrink-0" />

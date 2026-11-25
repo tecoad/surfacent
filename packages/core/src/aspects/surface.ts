@@ -1,11 +1,8 @@
 import { nestingChain, property } from "../chain.ts";
 import { defineAspect } from "../define.ts";
-import { DARK_SELECTOR } from "../theme.ts";
-import type { CssRules } from "../types.ts";
+import { DARK_SELECTOR, DIMMER, LIGHT_FILL_L } from "../theme.ts";
+import type { AspectValue, CssRules } from "../types.ts";
 
-// Ariakit Tailwind's DARK_THRESHOLD_L: above this OKLCH lightness a fill reads
-// as light and takes dark ink, below it takes light ink.
-const LIGHT_FILL_L = 0.645;
 // Ariakit's LAYER_L_FLOOR: below this lightness, additive steps are hard to see
 // on real displays, so raising a near-black parent first lifts it to the floor.
 const VISIBLE_L_FLOOR = 0.13;
@@ -14,8 +11,9 @@ const INK_ON_DARK_L = 0.96;
 
 // Light comes from above and only touches the top edge, subtly: per level of
 // elevation above the ground, at Highlight 1. The closer a surface is to the
-// viewer, the brighter its top edge. It's drawn on the outer edge line, so
-// children that paint their own background (a sticky header) never cover it.
+// viewer, the brighter its top edge. It's drawn on the edge line, which every
+// surface draws inside its box: the same size and curve whatever its value. A
+// child flush with the edge that paints its own background covers it.
 const RIM_PER_LEVEL = 0.1;
 // The lower lip of a recess catches a little light too.
 const LIP = 0.03;
@@ -29,6 +27,24 @@ const CAST_SPREAD_PER_LEVEL = 1;
 const MAX_CAST_LEVELS = 6;
 
 const NO_SHADOW = "0 0 #0000";
+
+// How a surface moves to a new tone, light or shadow: three springs, the same
+// as HappyKit's motion tiers (Motion springs by duration and bounce, sampled
+// every 10ms into CSS linear()). Fast and moderate are critically damped and
+// land exactly; slow keeps a little bounce.
+const MOTIONS = [
+  { label: "Fast", css: "80ms linear(0, 0.3208, 0.6711, 0.8601, 0.9445, 0.9789, 0.9922, 0.9972, 1)" },
+  {
+    label: "Moderate",
+    css: "160ms linear(0, 0.1144, 0.3208, 0.5164, 0.6711, 0.7831, 0.8601, 0.9113, 0.9445, 0.9656, 0.9789, 0.9871, 0.9922, 0.9953, 0.9972, 0.9983, 1)",
+  },
+  {
+    label: "Slow",
+    css: "240ms linear(0, 0.0515, 0.1675, 0.3072, 0.4464, 0.5725, 0.6797, 0.7668, 0.8352, 0.887, 0.9253, 0.9527, 0.9717, 0.9846, 0.9928, 0.9979, 1.0008, 1.0023, 1.0029, 1.0029, 1.0027, 1.0023, 1.0019, 1.0015, 1)",
+  },
+];
+/** What eases: the tone and level the paint derives from, and the paint itself. */
+const MOVING = ["--surface-l", "--surface-z", "background-color", "color", "border-color", "box-shadow"];
 
 /**
  * What a surface is made of: the hue and chroma of its fill and ink, how fast
@@ -74,8 +90,76 @@ export const ELEVATED = ":is([data-surface], [data-response])";
  * Box-shadow that layers Tailwind's ring and inset utilities over the surface
  * shadow (`--tw-shadow`), so `focus-visible:ring-2` keeps the elevation.
  */
-export const SHADOW_STACK =
+const SHADOW_STACK =
   "var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)";
+
+/** `color` at `amount` (0 to 1) of its strength. */
+const fade = (color: string, amount: string) => `color-mix(in oklab, ${color} calc((${amount}) * 100%), transparent)`;
+
+/**
+ * A raised surface's shadow: top-edge light, contact and cast shadow, each at
+ * `lit`, and a dent at `dented`. The edge line only on a light fill: on a dark
+ * one it would light the whole outline, so the top-edge light alone draws it.
+ */
+const raised = (lit: string, dented: string) =>
+  [
+    `inset 0 1px 0 0 ${fade("var(--surface-rim)", lit)}`,
+    `inset 0 0 0 1px ${fade("var(--surface-edge)", "var(--surface-light)")}`,
+    `0 1px 2px -1px ${fade("var(--surface-shade)", lit)}`,
+    `0 calc(var(--surface-height) * ${CAST_OFFSET_PER_LEVEL}px) calc(var(--surface-height) * ${CAST_BLUR_PER_LEVEL}px) calc(var(--surface-height) * -${CAST_SPREAD_PER_LEVEL}px) ${fade("var(--surface-shade)", lit)}`,
+    `inset 0 1px 2px 0 ${fade("var(--surface-shade)", dented)}`,
+  ].join(", ");
+
+/** How many steps raised and sunken take: one, or the modifier's. */
+const STEPS: AspectValue[] = [
+  {
+    value: "2",
+    label: "2",
+    when: "A raised or sunken part that reaches the edge of an opposite surface it sits in, so one step would bring it back to the tone around that surface: a slider's fill or thumb in its track, a switch's knob, a sunken footer flush with a raised card. The toolbar notes these.",
+    description: "Two steps instead of one: twice as far from what it sits on.",
+  },
+  {
+    value: "3",
+    label: "3",
+    when: "The same, inside a surface that itself takes two steps. Rarely needed.",
+    description: "Three steps instead of one.",
+  },
+];
+
+/** `<div class="h-1.5 w-full">`, for the agent to find the element in source. */
+function describe(element: Element): string {
+  const classes = typeof element.className === "string" ? element.className.split(/\s+/).filter(Boolean) : [];
+  const shown = classes.slice(0, 8).join(" ") + (classes.length > 8 ? " …" : "");
+  return `<${element.localName}${shown ? ` class="${shown}"` : ""}>`;
+}
+
+// Toolbar check: a raised surface in a sunken one (or the other way round)
+// comes back to the tone around its parent. Where it reaches the parent's
+// edge, the two meet and it doesn't stand out: it needs another step.
+function inspect(element: Element): string[] {
+  const view = element.ownerDocument.defaultView;
+  const tokens = (element.getAttribute("data-surface") ?? "").split(/\s+/);
+  const value = tokens.find((token) => token === "raised" || token === "sunken");
+  const parent = element.parentElement?.closest("[data-surface]");
+  if (!view || !value || !parent) return [];
+  const style = view.getComputedStyle(element);
+  const number = (from: CSSStyleDeclaration, name: string) => Number.parseFloat(from.getPropertyValue(name)) || 0;
+  // Its tone at rest: whatever a response is doing to it now aside.
+  const tone =
+    number(style, "--surface-l-target") -
+    number(style, "--surface-follow") * number(style, "--surface-dz-state") * number(style, "--tone-step");
+  const around = number(view.getComputedStyle(parent), "--surface-l-parent");
+  if (Math.abs(tone - around) > 0.005) return [];
+  const own = element.getBoundingClientRect();
+  const box = parent.getBoundingClientRect();
+  const reaches = own.top <= box.top + 1 || own.left <= box.left + 1 || own.bottom >= box.bottom - 1 || own.right >= box.right - 1;
+  const steps = Number(tokens.find((token) => STEPS.some((option) => option.value === token)) ?? 1);
+  if (!reaches || steps >= STEPS.length + 1) return [];
+  const parentValue = parent.getAttribute("data-surface")?.split(/\s+/)[0] ?? "";
+  return [
+    `It reaches the edge of ${describe(parent)}, the ${parentValue} surface it sits in, and comes back to the tone around it, so where they meet it doesn't stand out. Take another step: data-surface="${value} ${steps + 1}".`,
+  ];
+}
 
 /** Derived paint tokens. Declared on :root and on every elevated element, so each recomputes them from its own tone and level, and its descendants inherit them. */
 const tokens: Record<string, string> = {
@@ -102,19 +186,21 @@ const tokens: Record<string, string> = {
   "--surface-zpos": "max(0, var(--surface-z))",
   "--surface-rim": `oklch(1 0 0 / min(0.3, var(--light-highlight) * ${RIM_PER_LEVEL} * var(--surface-zpos)))`,
   "--surface-lip": `oklch(1 0 0 / calc(var(--light-highlight) * ${LIP}))`,
-  // The rim comes first, so it lights the top of the edge line it overlaps.
   // Closer to the viewer, further from what's below: the cast shadow moves
   // down and spreads with height. The contact shadow at the edge stays crisp.
   "--surface-height": `min(${MAX_CAST_LEVELS}, var(--surface-zpos))`,
-  "--surface-cast": `0 calc(var(--surface-height) * ${CAST_OFFSET_PER_LEVEL}px) calc(var(--surface-height) * ${CAST_BLUR_PER_LEVEL}px) calc(var(--surface-height) * -${CAST_SPREAD_PER_LEVEL}px) var(--surface-shade)`,
-  "--surface-shadow-raised":
-    "0 -1px 0 0 var(--surface-rim), 0 0 0 1px var(--surface-edge), 0 1px 2px -1px var(--surface-shade), var(--surface-cast)",
-  "--surface-shadow-pressed": "0 0 0 1px var(--surface-edge), inset 0 1px 2px 0 var(--surface-shade)",
+  // Off its rest: 1 while something brings it closer (up) or pushes it in
+  // (down), 0 otherwise. Whatever moves it, the paint reads only its level.
+  "--surface-up": "clamp(0, var(--surface-dz-state) * 1000, 1)",
+  "--surface-down": "clamp(0, var(--surface-dz-state) * -1000, 1)",
+  // Edge and light inside the box, like every surface's edge; only the shadows
+  // fall outside, on what's below. The rim comes first, so it lights the top of
+  // the edge line it overlaps. Pushed in, the light and the cast shadow give
+  // way to a dent.
+  "--surface-shadow-raised": raised("1 - var(--surface-down)", "var(--surface-down)"),
   "--surface-shadow-sunken":
     "inset 0 0 0 1px var(--surface-edge), inset 0 1px 2px 0 var(--surface-shade), inset 0 -1px 0 0 var(--surface-lip)",
   "--surface-shadow-flat": "inset 0 0 0 1px var(--surface-edge)",
-  // A dent with no rim, for elements that sink without being a surface at rest.
-  "--surface-shadow-recess": "inset 0 1px 2px 0 var(--surface-shade), inset 0 -1px 0 0 var(--surface-lip)",
 };
 
 export default defineAspect({
@@ -149,18 +235,30 @@ export default defineAspect({
       description: "Back to the page tone wherever it is nested. Page regions, full-bleed sections.",
     },
   ],
+  modifiers: STEPS,
+  modifierGroups: [
+    { label: "Steps", values: STEPS.map((option) => option.value), appliesTo: ["raised", "sunken"], ordered: true, noneLabel: "1" },
+  ],
   settings: [
     {
-      key: "tone-ground",
+      key: "tone-ground-min",
       group: "Surface",
-      label: "Ground",
-      description:
-        'Tone of the page and of every data-surface="ground" surface: 0 is black, 1 white. A dark theme changes only this.',
+      label: "Darkest ground",
+      description: "The ground with the dimmer at 0: the darkest the page gets. 0 is black, 1 white.",
+      min: 0,
+      max: 1,
+      step: 0.005,
+      default: 0.17,
+    },
+    {
+      key: "tone-ground-max",
+      group: "Surface",
+      label: "Lightest ground",
+      description: "The ground with the dimmer at 100: the lightest the page gets. 0 is black, 1 white.",
       min: 0,
       max: 1,
       step: 0.005,
       default: 0.97,
-      darkDefault: 0.17,
     },
     {
       key: "tone-step",
@@ -203,6 +301,29 @@ export default defineAspect({
       step: 0.01,
       default: 0.6,
     },
+    {
+      key: "surface-motion",
+      group: "Surface",
+      label: "Motion",
+      description:
+        "How surfaces move to a new tone, light or shadow, whatever changed it: a response, a new value, the theme. Fast (80ms) for small things that react at once, Moderate (160ms), Slow (240ms, a little bounce) for large surfaces.",
+      min: 0,
+      max: MOTIONS.length - 1,
+      step: 1,
+      default: 1,
+      options: MOTIONS,
+    },
+  ],
+  // The ground's two ends, edited as one range.
+  rangeFields: [
+    {
+      key: "ground",
+      group: "Surface",
+      label: "Ground",
+      description:
+        'Tone of the page and of every data-surface="ground" surface, from the darkest (the dimmer at 0, a dark system) to the lightest (the dimmer at 100, a light system). Every other tone is relative to it.',
+      ends: { min: "tone-ground-min", max: "tone-ground-max" },
+    },
   ],
   colors: {
     ink: "var(--surface-ink)",
@@ -213,14 +334,14 @@ export default defineAspect({
     surface: "var(--surface-fill)",
   },
   agent: {
-    global: "Paints <body> with the ground tone and its ink (background and text color) and sets color-scheme. A background or text color on <html> or <body> fights it: remove it.",
+    global: "Paints <body> with the ground tone and its ink (background and text color) and sets color-scheme. The ground follows a dimmer, `--surface-dimmer` on <html>: 0 is the darkest ground, 100 the lightest, anything between works. Without it a dark system starts at 0 and a light one at 100, and a `dark` class or data-theme=\"dark\" on <html> pins it to 0. A background or text color on <html> or <body> fights it: remove it.",
     migrate: [
       "Cards, popovers, dialogs, menus and filled buttons: `raised`. Remove bg-white and shadow-*.",
       "Outlined groups, rows and chips that keep the tone of what they sit on: `flat`. Remove their border-gray-* (the hairline is drawn for them).",
       "Inputs, wells, tracks and code blocks, darker and recessed: `sunken`.",
       "Page regions and full-bleed sections back on the page tone: `ground`. Layout-only wrappers get nothing.",
       "Inside a surface: border-gray-* → border-edge, divide-gray-* → divide-edge; text colors become text roles (see data-text).",
-      "Dark mode comes from a `dark` class or data-theme=\"dark\" on <html>: delete dark:bg-*, dark:text-* and dark:border-* as you go.",
+      "There's no dark palette to keep: every tone follows the dimmer. Delete dark:bg-*, dark:text-* and dark:border-* as you go. A theme switch sets `--surface-dimmer` on <html> (0 to 100) instead of a class; to keep `dark:` utilities and native controls in step, it also sets the `dark` class and color-scheme while the ground is below 0.645.",
     ],
     find: "\\b(dark:)?(bg|border|divide|ring)-(white|black|gray|neutral|zinc|slate|stone)(-[0-9]+)?\\b|\\bshadow(-[a-z0-9]+)?\\b",
     replaces:
@@ -229,8 +350,13 @@ export default defineAspect({
       "Keep layout, spacing, radius and typography. It owns only the neutral material: brand colors stay unless data-color is set too.",
       "Neutral text and dividers inside it inherit the material: use text-ink, text-ink-muted, text-ink-faint, border-edge, divide-edge instead of fixed grays.",
       "Never repeat a surface on wrappers that are only layout: a new surface is a new material.",
+      "It owns no radius: corners come from data-corner. Its paint follows only its level, whatever moves it.",
+      'raised is one step above what it sits on and sunken one step below; a step modifier takes more (data-surface="raised 2"). One step the other way comes back to the tone around the parent: where the element reaches its parent\'s edge (a slider\'s fill or thumb in its track, a switch\'s knob, a sunken footer flush with a raised card), give it 2. Steps go only with raised and sunken.',
+      "Every value draws its edge line inside its box, except a raised surface on a dark fill, which the top-edge light alone outlines; only a raised surface's shadows fall outside. A child flush with the edge that paints its own background (a sticky header) covers the line: inset it by 1px (mx-px mt-px).",
+      "An element with data-response and no data-surface (ghost buttons, menu items, list rows) is part of its plane at rest; while a response moves it, it shows only a fill at its new level, never an edge or a shadow. Those need a value (flat, raised).",
     ],
   },
+  inspect,
   // While the tool previews an intent, the element may still carry the classes
   // the agent will remove (bg-white, shadow-sm…), so the preview outranks them.
   previewCss: ({ selector: S }): CssRules => ({
@@ -242,6 +368,9 @@ export default defineAspect({
     },
   }),
   css: ({ selector: S, is }): CssRules => ({
+    // Where the page sits between its darkest and lightest ground, and the ground there.
+    ...property(DIMMER.slice(2), { initial: "100" }),
+    ...property("tone-ground", { initial: "1" }),
     ...property("surface-l", { initial: "1" }),
     // Where the tone is heading. `--surface-l` follows it, eased by the response's transition.
     ...property("surface-l-target", { inherits: false, initial: "1" }),
@@ -249,6 +378,7 @@ export default defineAspect({
     ...property("surface-z", { initial: "0" }),
     ...property("surface-z-parent", { inherits: false, initial: "0" }),
     ...property("surface-dz-rest", { inherits: false, initial: "0" }),
+    ...property("surface-steps", { inherits: false, initial: "1" }),
     ...property("surface-dz-state", { inherits: false, initial: "0" }),
     ...property("surface-dz", { inherits: false, initial: "0" }),
     ...property("surface-delta", { inherits: false, initial: "0" }),
@@ -260,6 +390,8 @@ export default defineAspect({
 
     ":root": {
       "color-scheme": "light",
+      [DIMMER]: "100",
+      "--tone-ground": `calc(var(--tone-ground-min) + (var(--tone-ground-max) - var(--tone-ground-min)) * var(${DIMMER}) / 100)`,
       "--surface-l": "var(--tone-ground)",
       "--surface-l-target": "var(--tone-ground)",
       "--surface-l-parent": "var(--tone-ground)",
@@ -267,7 +399,10 @@ export default defineAspect({
       "--surface-z": "0",
       ...NEUTRAL_MATERIAL,
     },
-    [DARK_SELECTOR]: { "color-scheme": "dark" },
+    // A dark system starts at the darkest ground, and so does a dark theme set
+    // the usual way. A value on <html> (style="--surface-dimmer: 40") wins.
+    "@media (prefers-color-scheme: dark)": { ":root": { "color-scheme": "dark", [DIMMER]: "0" } },
+    [DARK_SELECTOR]: { "color-scheme": "dark", [DIMMER]: "0" },
 
     // Each element reads what it sits on: its tone, the neutral tone there, its elevation and its material.
     ...nestingChain({
@@ -280,9 +415,9 @@ export default defineAspect({
       },
     }),
 
-    // Level = where it rests (raised +1, sunken −1) + where interaction moved
-    // it (`--surface-dz-state`, set by the response aspect). Tone, top-edge
-    // light and cast shadow all follow from the level.
+    // Level = where it rests (raised +1, sunken −1, times its steps) + where
+    // interaction moved it (`--surface-dz-state`, set by the response aspect).
+    // Tone, top-edge light and cast shadow all follow from the level.
     [ELEVATED]: {
       "--surface-dz": "calc(var(--surface-dz-rest) + var(--surface-dz-state))",
       // The neutral tone here: the light at this spot, for any material that starts on it.
@@ -305,18 +440,32 @@ export default defineAspect({
       "box-shadow": SHADOW_STACK,
     },
     [is("raised")]: {
-      "--surface-dz-rest": "1",
+      "--surface-dz-rest": "var(--surface-steps)",
       "--surface-shadow": "var(--surface-shadow-raised)",
     },
     [is("flat")]: { "--surface-shadow": "var(--surface-shadow-flat)" },
     [is("sunken")]: {
-      "--surface-dz-rest": "-1",
+      "--surface-dz-rest": "calc(-1 * var(--surface-steps))",
       "--surface-shadow": "var(--surface-shadow-sunken)",
     },
     // The page plane, in its material: the ground for the neutral, the brand color for the accent.
+    ...Object.fromEntries(STEPS.map((option) => [is(option.value), { "--surface-steps": option.value }])),
     [is("ground")]: { "--surface-n": "var(--tone-ground)", "--surface-l-target": "var(--surface-anchor)", "--surface-z": "0" },
 
     [`:root, ${ELEVATED}`]: tokens,
+
+    // Every change eases, whatever made it: a response moving it, a new value,
+    // the theme. What sits on a moving surface follows it frame by frame.
+    "@media (prefers-reduced-motion: no-preference)": {
+      [`:root, ${ELEVATED}`]: { transition: MOVING.map((property) => `${property} var(--surface-motion)`).join(", ") },
+    },
+
+    // An element that moves without being a surface (data-response alone) is
+    // part of its plane at rest. Off its rest it shows only its fill at its
+    // level, lighter risen and darker pressed: no value, so no edge or shadow.
+    [`${ELEVATED}:not(${S})`]: {
+      "background-color": fade("var(--surface-fill)", "max(var(--surface-up), var(--surface-down))"),
+    },
 
     body: {
       "background-color": "var(--surface-fill)",

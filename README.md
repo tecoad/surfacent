@@ -7,7 +7,7 @@ Picking intents happens on the page itself. A toolbar lets you click an element,
 > **Built for Tailwind CSS v4.** Surfacent started as a Tailwind plugin, and Tailwind v4 is what it needs today. The attributes and the CSS they generate are plain CSS, but two aspects lean on how v4 works:
 >
 > - **Density** rescales the `--spacing` variable that every v4 spacing utility is computed from.
-> - **Concentric corners** reads the padding and radius that the `p-*` and `rounded-*` classes publish.
+> - **Concentric corners** reads the padding that the `p-*` classes publish.
 >
 > Plain CSS can't read another element's padding, and its sizes don't share one variable. Without Tailwind v4, those two would need conventions of their own. Other stacks may come later.
 
@@ -58,7 +58,8 @@ Settings go in the block, and the toolbar's Save writes them there:
 
 ```css
 @plugin "surfacent/tailwind" {
-  tone-ground: 0.97;
+  tone-ground-min: 0.17;
+  tone-ground-max: 0.97;
   tone-step: 0.03;
   corner-radius: 12;
 }
@@ -193,6 +194,8 @@ Accepted suggestions become ordinary notes, sent like any other.
 
 The dock's Surface, Corners and Rhythm panels hold every setting, as sliders and switches. Changes apply to the page live, and Save writes them into your `@plugin` block. A changed setting's label stays blue until saved.
 
+The dimmer, at the end of the dock before the close button, moves the page between its darkest ground (0) and its lightest (100): the control a visitor would get. It's kept in this browser and never saved to the block. See [The dimmer](#the-dimmer).
+
 ### Migrating an app
 
 Settings → **Copy migration prompt** gives your coding agent everything it needs to move an app to surfacent:
@@ -213,19 +216,32 @@ The suggestions you accepted are listed as already decided. [MIGRATION.md](MIGRA
 - `sunken`: one step darker than what it sits on, inner shadow.
 - `ground`: back to the page tone, wherever it is nested.
 
-Everything is relative to the nearest surface ancestor, never a fixed color: `flat` inside a `raised` card is the card's tone, and a `raised` popover inside it is one more step. How a surface reacts to the pointer is a separate aspect, `data-response` (below).
+Everything is relative to the nearest surface ancestor, never a fixed color: `flat` inside a `raised` card is the card's tone, and a `raised` popover inside it is one more step. A step modifier takes more than one: `data-surface="raised 2"`, or `sunken 2` (Steps in the picker: − and +, shown only on `raised` and `sunken`; the composer's level buttons set the same attribute). One step the other way comes back to the tone around the parent: a `raised` fill in a `sunken` track, or a `sunken` footer flush with a `raised` card. That's fine while the parent's padding keeps them apart, like an input in a card. Where the element reaches its parent's edge, the two meet in the same tone, so it needs a second step. The toolbar's picker notes these elements and suggests the step, so nothing is inferred and the attribute always says how far it is. How a surface reacts to the pointer is a separate aspect, `data-response` (below).
 
-Light comes from above. Besides the tone, each surface carries its elevation above the ground (`--surface-z`: +1 per raised level, −1 per sunken, reset by `ground`). The higher a surface, the closer to the viewer: more light catches its top edge (scaled by `light-highlight`) and its cast shadow drops further and spreads (per level: 3px down, 8px blur, 1px tucked in, up to 6 levels), while a crisp contact shadow stays at the edge. The fill is never touched, and the light is drawn on the outer edge line, so children that paint their own background (a sticky header) never cover it. A card at z=1 gets a faint top edge and a short shadow, a menu on it (z=2) twice both, and a control that gets attention rises 0.6 of a level, so its light and shadow grow with it. Sunken surfaces get no highlight or cast shadow, only an inner shadow and a lit lower lip. Text, edges and shadows derive from the resolved tone (`text-ink`, `text-ink-muted`, `text-ink-faint`, `border-edge`, `divide-edge`, `bg-surface` are Tailwind colors that follow the nearest surface).
+Light comes from above. Besides the tone, each surface carries its elevation above the ground (`--surface-z`: +1 per raised level, −1 per sunken, reset by `ground`). The higher a surface, the closer to the viewer: more light catches its top edge (scaled by `light-highlight`) and its cast shadow drops further and spreads (per level: 3px down, 8px blur, 1px tucked in, up to 6 levels), while a crisp contact shadow stays at the edge. The fill is never touched, and the light is drawn on the edge line. Every value draws that line inside its box, so a surface keeps its size and curve whatever its value. On a dark fill a raised surface has no edge line, which would light its whole outline: the top-edge light alone outlines it, as in Tailwind's docs (`inset 0 1px 0 0` white over a slightly lighter fill). Only a raised surface's shadows fall outside, on what's below. A child flush with the edge that paints its own background (a sticky header) covers the line: inset it by 1px (`mx-px mt-px`). A card at z=1 gets a faint top edge and a short shadow, a menu on it (z=2) twice both, and a control that gets attention rises 0.6 of a level, so its light and shadow grow with it. Sunken surfaces get no highlight or cast shadow, only an inner shadow and a lit lower lip.
+
+Every change of tone, light and shadow eases, whatever made it: a response moving the element, a new `data-surface` or `data-color` value, the dimmer. The surfaces and the page carry the transition, timed by `surface-motion`, and what sits on a moving surface follows it frame by frame. Under `prefers-reduced-motion` nothing eases. Text, edges and shadows derive from the resolved tone (`text-ink`, `text-ink-muted`, `text-ink-faint`, `border-edge`, `divide-edge`, `bg-surface` are Tailwind colors that follow the nearest surface).
+
+#### The dimmer
+
+There's no light and dark theme. The page sits anywhere between its darkest ground and its lightest, like a light on a dimmer, and every other tone is relative to the ground, so it follows: a component built with intents works at any level. `--surface-dimmer` on `<html>` sets it, from 0 (`tone-ground-min`) to 100 (`tone-ground-max`):
+
+```html
+<html style="--surface-dimmer: 40">
+```
+
+Without it, a dark system starts at 0 and a light one at 100 (`prefers-color-scheme`), and a `dark` class or `data-theme="dark"` on `<html>` pins it to 0. A value on `<html>` wins over both, so an app can give its visitors the slider, adjusted to the light around them instead of a choice between two themes. Ink and native controls follow the ground: below 0.645 it's a dark page. An app that also uses `dark:` utilities sets the `dark` class and `color-scheme` while the ground is below that, as the toolbar's dimmer does.
 
 Settings (`@plugin` options, also CSS variables on `:root`):
 
 | Key | Meaning |
 | --- | --- |
-| `tone-ground` | Page tone, 0 black to 1 white. `tone-ground-dark` is its dark theme value (a `dark` class or `data-theme="dark"` on `<html>`). A dark theme changes only this. |
+| `tone-ground-min`, `tone-ground-max` | The page tone with the dimmer at 0 and at 100, 0 black to 1 white: the darkest and the lightest the page gets. One range in the Design panel (Ground). |
 | `tone-step` | One level of elevation. |
 | `tint-chroma` | Chroma of neutral fills and inks, tapered to 0 near black and white to stay in sRGB. |
 | `tint-hue` | Hue of the neutral tint. |
 | `light-highlight` | Top-edge highlight per level of elevation, 0 (off) to 1. |
+| `surface-motion` | How surfaces move to a new tone, light or shadow: 0 fast (80ms), 1 moderate (160ms, the default), 2 slow (240ms, a little bounce). Springs as CSS `linear()` curves; the variable holds the duration and the curve. |
 
 Math borrowed from Ariakit Tailwind: OKLCH relative tones, the 0.645 lightness threshold between dark and light ink, and a lift for raising near-black parents (below 0.13 L steps are hard to see). Ariakit reads the parent layer through even/odd contexts and style container queries; here `nestingChain()` uses exact-depth slots (`--surface-l-1…12`), which need neither.
 
@@ -261,9 +277,9 @@ The accent is also a Tailwind color, `accent`, lit like the surface it's used on
 | --- | --- |
 | `accent-hue` | Hue of the brand color. Hue colors keep their own hues. |
 | `accent-chroma` | Chroma of the accent and the hue colors, at the shared tone. |
-| `accent-tone` | Lightness of the accent and the hue colors on the page plane. `accent-tone-dark` is its dark theme value. |
-| `accent-light` | Step scale: how much a level changes the tone of colored materials, as a multiple of `tone-step`, 0 to 2. 1 as much as a neutral surface, 0 their page-plane tone everywhere. `accent-light-dark` is its dark theme value. |
-| `accent-tint` | Tint strength: the share of the color a tint takes, 0 (the neutral) to 1 (the solid). `accent-tint-dark` is its dark theme value. |
+| `accent-tone` | Lightness of the accent and the hue colors on the page plane. |
+| `accent-light` | Step scale: how much a level changes the tone of colored materials, as a multiple of `tone-step`, 0 to 2. 1 as much as a neutral surface, 0 their page-plane tone everywhere. |
+| `accent-tint` | Tint strength: the share of the color a tint takes, 0 (the neutral) to 1 (the solid). |
 
 ### Response
 
@@ -279,7 +295,7 @@ One physical law for every element: attention brings it closer, a press pushes i
 <article data-surface="raised" data-response="hover">Card that ignores clicks</article>
 ```
 
-Without `data-response` an element never moves. When contacts overlap, the stronger wins (press > focus > hover), so a press always sinks and a field in use doesn't jump when the pointer passes. Hover only applies on devices that can hover. The response only moves the element's level (`--surface-dz-state`); tone, light and shadow follow. An element with `data-response` and no `data-surface` is part of the plane at rest and only shows while it moves: risen as a raised surface, pressed as a dent (ghost buttons, list rows). A level change takes `response-motion`; a press lands in about half.
+Without `data-response` an element never moves. When contacts overlap, the stronger wins (press > focus > hover), so a press always sinks and a field in use doesn't jump when the pointer passes. Hover only applies on devices that can hover. The response only moves the element's level (`--surface-dz-state`). Tone, light and shadow follow from the surface rules, which read nothing but the level, so a response works the same with or without `data-surface`, and it never sets a radius. A raised surface pressed below its rest trades its light and cast shadow for a dent. An element with `data-response` and no `data-surface` is part of the plane at rest and only shows while it's off its rest, as a fill at its level: lighter risen, darker pressed, never an edge or a shadow, which need a value (ghost buttons, list rows). The response sets no timing: a level change eases like any surface change, by `surface-motion`.
 
 Aspects whose values combine declare `multiple: true`: CSS matches each value with `~=`, and the toolbar shows them as toggles instead of a single choice.
 
@@ -287,40 +303,38 @@ Aspects whose values combine declare `multiple: true`: CSS matches each value wi
 | --- | --- |
 | `response-rise` | Levels an element comes closer when it gets attention. |
 | `response-press` | Levels an element sinks below its rest when pressed. |
-| `response-motion` | Duration of a level change. |
 
 ### Corners
 
-Corners are concentric by default. While the **Concentric corners** setting is on, every shape (an element with `data-surface`, `data-response` or `data-corner`) follows the curve of the shape it sits in: that shape's radius minus the padding between them. `data-corner` gives an element a radius of its own instead, and the shapes inside follow it: the tree starts over there.
+Only `data-corner` gives an element a radius: `data-surface` and `data-response` never do, so an element without `data-corner` keeps whatever its `rounded-*` classes say. Every element with `data-corner` is a shape. A `concentric` one follows the curve of the shape it sits in: that shape's radius minus the padding between them. Any other value is a radius of its own, and the shapes inside follow it: the tree starts over there.
 
-`data-corner` is that radius, a scale the toolbar shows as a slider:
+`data-corner` takes these values. The toolbar shows `concentric` as a switch and, while it's off, the others as a slider that starts at Not set (no attribute); turning the switch off picks `1`, the base radius:
 
-- `concentric` (the default, without the attribute): follows the curve of the shape it sits in.
+- `concentric`: follows the curve of the shape it sits in.
 - `0`: square.
 - `0.25`, `0.5`, `0.75`, `1`, `1.25`, `1.5`, `2`: that many times the base radius.
 - `pill`: fully round ends; concentric shapes inside stay pills.
 
-While Concentric corners is on, `rounded-*` classes on shapes have no effect: the plugin paints shapes' corners `!important`, so they win over those classes (a later layer), and a preview shows before the agent removes them. Off, shapes keep their `rounded-*` classes as a radius of their own: the plugin reads them, so explicitly concentric shapes inside follow them.
+`data-corner` wins over `rounded-*` classes on the same element: the plugin paints shapes' corners `!important`, so they win over those classes (a later layer), and a preview shows before the agent removes them.
 
 ```html
-<div data-surface="raised" data-corner="1" class="p-1">  <!-- 12px, its own -->
-  <button data-surface="flat">Item</button>              <!-- 12 − 4 = 8px -->
+<div data-surface="raised" data-corner="1" class="p-1">        <!-- 12px, its own -->
+  <button data-surface="flat" data-corner="concentric">Item</button> <!-- 12 − 4 = 8px -->
 </div>
 ```
 
-A concentric radius is `max(R − d, R × corner-min)`, where `R` is the parent's radius and `d` its padding (the largest side). Near the edge that's the parent's curve, so the gap between the two edges stays even around the corner; far from it, Minimum × the parent's radius. It takes the larger of the two, so it never jumps. A shape with no shape around it sits on the page, a shape of the base radius with no padding, so it takes the base radius. With Concentric corners off, shapes without a radius of their own have none and pass the curve through, adding their padding: only `data-corner` and `rounded-*` set radii, and `data-corner="concentric"` still follows the nearest one.
+A concentric radius is `max(R − d, R × corner-min)`, where `R` is the parent's radius and `d` its padding (the largest side). Near the edge that's the parent's curve, so the gap between the two edges stays even around the corner; far from it, Minimum × the parent's radius. It takes the larger of the two, so it never jumps. A shape with no shape around it sits on the page, a shape of the base radius with no padding, so a concentric one there takes the base radius.
 
-The padding comes from Tailwind classes. CSS can't read another element's padding or radius, so the plugin hooks Tailwind's padding utilities (`p-*`, `px-*`, `py-*`, `ps-*`, `pe-*`, `pbs-*`, `pbe-*`, `pt-*`, `pr-*`, `pb-*`, `pl-*`) and radius utilities (`rounded-*` and its sides and corners): `p-1` keeps its padding and also publishes it as `--corner-pad-*`, `rounded-xl` publishes `--corner-own-*`, variants and arbitrary values included. Padding set any other way (inline styles, custom CSS) is invisible. Elements that aren't shapes don't take part: a wrapper that adds padding between two shapes hides that space, and an element painted by classes (a menu item with `hover:bg-*`) keeps its own radius; give them `data-corner="concentric"` (a wrapper has no paint, so its radius never shows). A child flush with a shape's edge, like a sticky header, reads the shape's radius from `--corner-r`: `rounded-t-(--corner-r)`. Borders aren't counted yet.
+The padding comes from Tailwind classes. CSS can't read another element's padding, so the plugin hooks Tailwind's padding utilities (`p-*`, `px-*`, `py-*`, `ps-*`, `pe-*`, `pbs-*`, `pbe-*`, `pt-*`, `pr-*`, `pb-*`, `pl-*`): `p-1` keeps its padding and also publishes it as `--corner-pad-*`, variants and arbitrary values included. Padding set any other way (inline styles, custom CSS) is invisible. Elements without `data-corner` don't take part: a wrapper that adds padding between two shapes hides that space, and a rounded element without `data-corner` is invisible to the shapes inside; give them `data-corner` (a wrapper has no paint, so its radius never shows). A child flush with a shape's edge, like a sticky header, reads the shape's radius from `--corner-r`: `rounded-t-(--corner-r)`. Borders aren't counted yet.
 
 The toolbar checks what the CSS can't see. When a concentric element sits in a rounded element that isn't a shape, behind a padded wrapper, or in a shape whose padding isn't in classes, the picker flags it with a red (!) beside the Corners label (its tooltip says what to check) and the prompt tells the agent what to change.
 
-Ariakit Tailwind's `ak-frame` computes the same radius, with radius and padding declared together (`ak-frame-xl/4`), and blends to a declared radius far from the edge. Here only the elements that start a shape over declare a radius; everything else derives from the base radius, the padding classes and the minimum.
+Ariakit Tailwind's `ak-frame` computes the same radius, with radius and padding declared together (`ak-frame-xl/4`), and blends to a declared radius far from the edge. Here a shape says only whether it follows the curve or has a radius of its own; a concentric one derives the rest from the base radius, the padding classes and the minimum.
 
 | Key | Meaning |
 | --- | --- |
-| `corner-concentric` | Concentric corners, 1 (on, the default) or 0: every shape without `data-corner` follows the shape it sits in, whatever its `rounded-*` classes say. |
 | `corner-radius` | Base radius: the radius of top-level shapes, and the unit of `data-corner` (`1` is this). |
-| `corner-min` | The least a nested shape keeps of its parent's radius when it sits too far from the edge to follow its curve. 1 keeps the parent's radius, 0 lets it go square. |
+| `corner-min` | The least a concentric shape keeps of its parent's radius when it sits too far from the edge to follow its curve. 1 keeps the parent's radius, 0 lets it go square. |
 
 ### Density
 

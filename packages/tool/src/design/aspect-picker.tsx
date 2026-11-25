@@ -1,6 +1,6 @@
 import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectTrigger, SelectValue } from "@ui-sdk/react/select";
 import { Check, ChevronsUpDown } from "lucide-react";
-import { tokenized, valueTokens } from "surfacent-core";
+import { groupApplies, tokenized, valueTokens } from "surfacent-core";
 import { useState, type ReactNode } from "react";
 import {
   AdjustSlider,
@@ -15,6 +15,7 @@ import {
   menuPopup,
   optionRow,
   ScrollArea,
+  StepperRow,
   ToggleRow,
 } from "surfacent-ui";
 import { aspects, inspectElement, type Aspect, type AspectChanges, type ModifierGroup } from "./aspects";
@@ -82,11 +83,6 @@ function valueAfter(aspect: Aspect, current: string | null, source: string | nul
 function scaleAfter(source: string | null, option: string, fallback: string | null) {
   const next = option === fallback && source !== option ? null : option;
   return next === source ? undefined : next;
-}
-
-/** What the element is without the attribute, if anything. */
-function defaultFor(aspect: Aspect, element: Element | null | undefined): string | null {
-  return element && aspect.defaultOf ? aspect.defaultOf(element) : (aspect.defaultValue ?? null);
 }
 
 /** What a click on a modifier leaves: the value with that modifier toggled. */
@@ -192,7 +188,7 @@ export function AspectPicker({ element, changes, onChange, onPreview, compact }:
         // Values that are colors show as swatches; their hint carries the name.
         const swatches = aspect.values.every((option) => option.swatch);
         // Without the attribute an element is its default value, if the aspect has one.
-        const fallback = defaultFor(aspect, element);
+        const fallback = aspect.defaultValue ?? null;
         const effective = main ?? fallback;
         const describe = (token: string | null | undefined) => {
           const option = [...aspect.values, ...aspect.modifiers].find((candidate) => candidate.value === token);
@@ -263,13 +259,25 @@ export function AspectPicker({ element, changes, onChange, onPreview, compact }:
 
         let control: ReactNode;
         if (aspect.ordered) {
-          // The default is what no attribute gives; without one, the scale starts at Not set.
-          const scale = fallback ? aspect.values : [{ value: NONE, label: NOT_SET }, ...aspect.values];
-          control = (
+          // A switch value (corners' concentric) stands apart: the scale is the other values, shown while it's off.
+          const switchOption = aspect.values.find((option) => option.value === aspect.switchValue);
+          const switched = !!switchOption && main === switchOption.value;
+          const options = aspect.values.filter((option) => option !== switchOption);
+          // The default is what no attribute gives; without one, the scale starts at Not set, where an element without the attribute sits.
+          const scale = fallback ? options : [{ value: NONE, label: NOT_SET }, ...options];
+          const position = effective ?? NONE;
+          /** Off: back to the source's own value, or the value the aspect picks (corners' 1×), or no attribute. */
+          const switchOff = () => {
+            const source = mainValue(aspect, original);
+            if (source && source !== switchOption?.value) onChange(aspect.key, undefined);
+            else if (aspect.switchOffValue) onChange(aspect.key, aspect.switchOffValue);
+            else clear();
+          };
+          const slider = switched ? null : (
             <div onKeyDown={(event) => event.stopPropagation()}>
               <AdjustSlider
                 ariaLabel={aspect.label}
-                value={Math.max(0, scale.findIndex((option) => option.value === (effective ?? NONE)))}
+                value={Math.max(0, scale.findIndex((option) => option.value === position))}
                 min={0}
                 max={scale.length - 1}
                 step={1}
@@ -286,6 +294,27 @@ export function AspectPicker({ element, changes, onChange, onPreview, compact }:
                 }}
               />
             </div>
+          );
+          control = switchOption ? (
+            <>
+              <div
+                onMouseOver={() => tryValue(switchOption.value)}
+                onMouseOut={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget as Node | null)) endPreview();
+                }}
+              >
+                {/* On sets it; off shows the scale. */}
+                <ToggleRow
+                  label={switchOption.label}
+                  checked={switched}
+                  modified={switched !== (mainValue(aspect, original) === switchOption.value)}
+                  onCheckedChange={(on) => (on ? press(switchOption.value) : switchOff())}
+                />
+              </div>
+              {slider}
+            </>
+          ) : (
+            slider
           );
         } else if (aspect.multiple) {
           control = (
@@ -369,9 +398,27 @@ export function AspectPicker({ element, changes, onChange, onPreview, compact }:
             )}
             {/* Modifiers, once there's a value to modify. Those that exclude one another (a text's ink) are chips, one on at most… */}
             {aspect.modifierGroups.map((group) => {
+              // A group that goes with some values only (a surface's steps, with raised and sunken) shows only with those.
+              if (group.appliesTo && !(main !== null && groupApplies(group, main))) return null;
               const choiceOf = (value: string | null) => group.values.find((token) => tokensOf(value).includes(token)) ?? null;
               const chosen = choiceOf(current);
+              const modified = chosen !== choiceOf(original);
               const labelOf = (token: string) => aspect.modifiers.find((option) => option.value === token)?.label ?? token;
+              const choose = (choice: string) => onChange(aspect.key, groupAfter(aspect, current, original, group, choice));
+              // …a scale of them (a surface's steps) steps with − and +, none first.
+              if (group.ordered) {
+                return (
+                  <div key={group.label} onMouseOver={() => setHint(describe(chosen ?? main) ?? aspect.description)}>
+                    <StepperRow
+                      label={group.label}
+                      items={[group.noneLabel ?? NOT_SET, ...group.values.map(labelOf)]}
+                      index={chosen ? group.values.indexOf(chosen) + 1 : 0}
+                      onIndexChange={(index) => choose(group.values[index - 1] ?? NONE)}
+                      modified={modified}
+                    />
+                  </div>
+                );
+              }
               return (
                 <div
                   key={group.label}
@@ -383,12 +430,7 @@ export function AspectPicker({ element, changes, onChange, onPreview, compact }:
                   }}
                   className="flex flex-col gap-1.5"
                 >
-                  <span
-                    className={cx(
-                      labelBase,
-                      !main ? "text-chrome-ghost" : chosen !== choiceOf(original) ? "text-chrome-accent" : "text-chrome-muted",
-                    )}
-                  >
+                  <span className={cx(labelBase, !main ? "text-chrome-ghost" : modified ? "text-chrome-accent" : "text-chrome-muted")}>
                     {group.label}
                   </span>
                   {/* One at most: pressing another moves to it, pressing the one that's on clears it (none is the default). */}
@@ -397,9 +439,7 @@ export function AspectPicker({ element, changes, onChange, onPreview, compact }:
                     label={`${aspect.label} ${group.label.toLowerCase()}`}
                     items={group.values.map((token) => ({ value: token, label: labelOf(token), disabled: !main }))}
                     value={chosen ? [chosen] : []}
-                    onPress={(token) =>
-                      onChange(aspect.key, groupAfter(aspect, current, original, group, token === chosen ? NONE : token))
-                    }
+                    onPress={(token) => choose(token === chosen ? NONE : token)}
                     onItemHover={(token) => {
                       if (token === null || !main) return endPreview();
                       if (hovered?.key === aspect.key && hovered.value === token) return;

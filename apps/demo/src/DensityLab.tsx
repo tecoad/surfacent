@@ -144,7 +144,7 @@ function Sheet() {
         </div>
       </div>
 
-      <div data-surface="flat" className="overflow-hidden">
+      <div data-surface="flat" data-corner="concentric" className="overflow-hidden">
         <table data-text="label" className="w-full text-left">
      <thead data-text="caption muted">
             <tr>
@@ -220,7 +220,7 @@ export function DensityLab() {
 
       <section className="grid gap-2">
         <Subtitle>Steps</Subtitle>
-        <div data-surface="sunken" className="grid divide-y divide-edge px-4">
+        <div data-surface="sunken" data-corner="concentric" className="grid divide-y divide-edge px-4">
           {STEPS.map((step, index) => (
             <div key={step.value} className="grid grid-cols-[12rem_minmax(0,1fr)] items-center gap-4 py-4">
               <div className="grid gap-0.5">
@@ -242,7 +242,7 @@ export function DensityLab() {
 
       <section className="grid gap-2">
         <Subtitle>Text roles</Subtitle>
-        <div data-surface="sunken" className="overflow-x-auto">
+        <div data-surface="sunken" data-corner="concentric" className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="font-mono text-[11px] whitespace-nowrap text-ink-faint">
@@ -293,7 +293,7 @@ export function DensityLab() {
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           {[STEPS.find((step) => step.value === DEFAULT)!, compared].map((step, index) => (
-            <div key={`${index}:${step.value}`} data-surface="sunken" className="grid content-start gap-3 p-4">
+            <div key={`${index}:${step.value}`} data-surface="sunken" data-corner="concentric" className="grid content-start gap-3 p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span data-text="label" className="font-medium">{step.label}</span>
                 <span className="font-mono text-[11px] text-ink-faint tabular-nums">{sheetReadings?.[index]}</span>

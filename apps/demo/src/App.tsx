@@ -43,7 +43,6 @@ import {
   Switch,
   Textarea,
   ToneReadout,
-  cx,
 } from "./ui";
 
 const deployments = [
@@ -219,7 +218,7 @@ export default function App() {
 function Sidebar({ active, onSelect }: { active: string; onSelect: (label: string) => void }) {
   return (
     <aside className="sticky top-0 flex h-dvh w-60 shrink-0 flex-col gap-4 p-3">
-      <button data-surface="flat" data-response="hover click" data-corner="1" className="flex h-11 items-center gap-2.5 px-2.5 text-left">
+      <button data-surface="flat" data-response="hover click" data-corner="1" className="flex h-control items-center gap-2.5 px-2.5 text-left">
         <span data-surface="raised" data-corner="concentric" data-color="accent" className="grid size-7 place-items-center">
           <Box className="size-4" />
         </span>
@@ -235,14 +234,11 @@ function Sidebar({ active, onSelect }: { active: string; onSelect: (label: strin
           <button
             key={label}
             onClick={() => onSelect(label)}
-            data-surface={label === active ? "raised" : undefined}
-            data-response={label === active ? "hover click" : undefined}
+            data-response="hover click"
             aria-current={label === active ? "page" : undefined}
-            data-text={label === active ? "label" : "label muted"}
-            className={cx(
-              "flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-left",
-              label === active ? "font-medium" : "hover:bg-ink/5 hover:text-ink",
-            )}
+            data-text="label muted"
+            // At rest a muted ghost; the current page a raised surface in full ink.
+            className="flex h-control items-center gap-2.5 rounded-lg px-2.5 text-left hover:text-ink aria-[current=page]:surface-raised aria-[current=page]:text-ink aria-[current=page]:font-medium"
           >
             <Icon className="size-4" />
             {label}
@@ -256,7 +252,7 @@ function Sidebar({ active, onSelect }: { active: string; onSelect: (label: strin
           <button
             key={project}
             data-text="label muted"
-            className="flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-left hover:bg-ink/5 hover:text-ink"
+            className="flex h-control items-center gap-2.5 rounded-lg px-2.5 text-left hover:bg-ink/5 hover:text-ink"
           >
             <CircleDot data-color={["green", "blue", "yellow"][index]} className="size-3.5" />
             {project}
@@ -367,14 +363,14 @@ function Deployments({ onDeploy }: { onDeploy: (id: string) => void }) {
                       if (item === "Redeploy") onDeploy(deployment.id);
                     }}
                     data-corner="concentric"
-                    className="h-8 px-2.5 text-left hover:bg-ink/6"
+                    className="h-control px-2.5 text-left hover:bg-ink/6"
                   >
                     {item}
                   </button>
                 ))}
                 <div className="my-1 border-t border-edge" />
                 <button role="menuitem" data-color="red" data-corner="concentric"
-                  className="h-8 px-2.5 text-left hover:bg-rose-500/10">
+                  className="h-control px-2.5 text-left hover:bg-rose-500/10">
                   Delete
                 </button>
               </div>
@@ -445,7 +441,7 @@ function Board() {
                 </div>
               </div>
             ))}
-            <button data-surface="flat" data-response="hover click" data-corner="concentric" data-text="caption muted" className="flex h-8 items-center justify-center gap-1">
+            <button data-surface="flat" data-response="hover click" data-corner="concentric" data-text="caption muted" className="flex h-control items-center justify-center gap-1">
               <Plus className="size-3.5" /> Add card
             </button>
           </div>
@@ -492,9 +488,10 @@ function ProjectSettings({ onSave }: { onSave: () => void }) {
               role="radio"
               aria-checked={plan === option.name}
               onClick={() => setPlan(option.name)}
-              data-surface={plan === option.name ? "raised" : "flat"}
+              data-surface="flat"
               data-response="hover click"
-              className={cx("grid gap-0.5 rounded-lg p-3 text-left", plan === option.name && "ring-2 ring-accent")}
+              // The chosen plan is raised, with an accent ring.
+              className="grid gap-0.5 rounded-lg p-3 text-left aria-checked:surface-raised aria-checked:ring-2 aria-checked:ring-accent"
             >
               <span className="font-medium">{option.name}</span>
        <span data-text="caption muted">{option.price}/mo</span>

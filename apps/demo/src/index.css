@@ -36,9 +36,9 @@
   corner-min: 0.4;
   density-base: 1;
   density-step: 0.25;
-  density-text: 0.5;
-  type-base: 14;
-  type-ratio: 1.2;
+  density-control: 9;
+  type-size: 14;
+  type-hierarchy: 1.2;
   surface-motion: 2;
 }
 

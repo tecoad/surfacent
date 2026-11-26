@@ -18,6 +18,9 @@ function generateOutputHeader(pathname: string, appName?: string): string {
   return output;
 }
 
+/** An intent change with nothing else to read: one line, where and what. */
+const exactOnly = (a: Annotation) => hasChanges(a.aspects) && !a.comment.trim() && !a.selectedText;
+
 export function generateOutput(
   annotations: Annotation[],
   pathname: string,
@@ -25,18 +28,27 @@ export function generateOutput(
 ): string {
   if (annotations.length === 0) return "";
 
-  const viewport =
-    typeof window !== "undefined"
-      ? `${window.innerWidth}×${window.innerHeight}`
-      : "unknown";
-
   let output = generateOutputHeader(pathname, options.appName);
-  output += `**Viewport:** ${viewport}\n\n`;
+  // Exact attribute changes don't depend on the window's size.
+  if (!annotations.every(exactOnly)) {
+    const viewport = typeof window !== "undefined" ? `${window.innerWidth}×${window.innerHeight}` : "unknown";
+    output += `**Viewport:** ${viewport}\n`;
+  }
+  output += "\n";
+  if (annotations.some((a) => hasChanges(a.aspects))) {
+    output += "Set these data attributes in the JSX source exactly as written, and change nothing else.\n\n";
+  }
 
   const guide = guideFor(annotations);
   if (guide) output += `${guide}\n---\n\n`;
 
   annotations.forEach((a, i) => {
+    if (exactOnly(a)) {
+      const [first = "", ...rest] = composeComment(a).split("\n");
+      output += `${i + 1}. \`${a.sourceFile ?? a.elementPath}\` (${a.element}): ${first}\n`;
+      for (const line of rest) output += `   - ${line}\n`;
+      return;
+    }
     output += `### ${i + 1}. ${a.element}\n`;
     output += `**Location:** ${a.elementPath}\n`;
     if (a.sourceFile) output += `**Source:** ${a.sourceFile}\n`;

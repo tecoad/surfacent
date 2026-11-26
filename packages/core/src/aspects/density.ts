@@ -5,7 +5,7 @@ import type { CssRules } from "../types.ts";
 // Density is how much room things take. It's a context, not a size: set on a
 // region (a toolbar, a sidebar, a card), it rescales everything inside that is
 // on Tailwind's spacing scale (padding, gaps, heights, widths, icons) and, by
-// Text, its type scale. A button doesn't choose its size: the same button is
+// its square root, its type scale. A button doesn't choose its size: the same button is
 // smaller in a tight toolbar and larger in a loose hero.
 //
 // Tailwind v4 resolves each spacing utility where it's used, as
@@ -15,6 +15,12 @@ import type { CssRules } from "../types.ts";
 //
 // Steps are relative: tight inside tight is tighter. Each step multiplies the
 // density of the context by 1 + Step size, or divides it.
+//
+// Heights aren't chosen per component. Every control has one height, the
+// Control height setting (h-control, size-control); a part that divides a
+// control's surface fills it (h-full), so the control's padding sets its size;
+// and a mark drawn inside a control's box (a slider's track and thumb, a
+// checkbox) follows the text, like an icon. Density scales all of it.
 
 const STEPS = [
   {
@@ -54,18 +60,65 @@ const STEPS = [
   },
 ];
 
-/** Tailwind's text sizes, which follow density by Text. */
+/** Tailwind's text sizes, which follow density by its square root. */
 const TEXT = ["xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl", "5xl", "6xl", "7xl", "8xl", "9xl"];
 
+/** How much text follows density, as a power of it: half, so text shrinks less than the space around it. */
+const TEXT_FOLLOWS = 0.5;
 /** Density never goes past these, however steps compound. */
 const MIN = 0.5;
 const MAX = 2;
+
+/** Elements people use in a row: they take the control height. Marks (checkbox, radio, switch, slider) don't. */
+const CONTROL =
+  'button:not([role="switch"], [role="checkbox"], [role="radio"]), select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]), [role="button"], [role="tab"], [role="combobox"], [role="menuitem"], [role="option"]';
+
+/** The control height where `element` is, in pixels: Control height steps of the spacing there. */
+function controlHeight(element: Element): number {
+  const probe = element.ownerDocument.createElement("div");
+  probe.style.cssText = "position:absolute;visibility:hidden;width:0;height:calc(var(--spacing) * var(--density-control))";
+  // Inside the element, so its own density counts; in its parent when it can't hold children.
+  const host = element.matches("input, select, textarea") ? (element.parentElement ?? element) : element;
+  host.append(probe);
+  const height = probe.getBoundingClientRect().height;
+  probe.remove();
+  return height;
+}
+
+const px = (value: number) => `${Math.round(value * 10) / 10}px`;
+
+// Toolbar check: a control whose height isn't the control height, unless it
+// fills a control it divides (a segmented control's item).
+function controlNotes(element: Element): string[] {
+  const view = element.ownerDocument.defaultView;
+  if (!view || !element.matches(CONTROL)) return [];
+  const height = element.getBoundingClientRect().height;
+  // No taller than its line: text people press (a link-like button in a sentence), not a control.
+  const line = Number.parseFloat(view.getComputedStyle(element).lineHeight);
+  if (!height || height <= line + 1) return [];
+  const control = controlHeight(element);
+  if (Math.abs(height - control) <= 1) return [];
+  const parent = element.parentElement;
+  if (parent) {
+    const style = view.getComputedStyle(parent);
+    const inside = parent.clientHeight - Number.parseFloat(style.paddingTop) - Number.parseFloat(style.paddingBottom);
+    const fills = Math.abs(height - inside) <= 1 && Math.abs(parent.getBoundingClientRect().height - controlHeight(parent)) <= 1;
+    if (fills) return [];
+  }
+  return [
+    `Its height is ${px(height)}, and controls here are ${px(control)} (h-control). Give it h-control, or size-control when it's square, so it matches every other control; for a smaller or larger one, set data-density on its region or on it. If it divides another control's surface (an item of a segmented control), give that control h-control and this one h-full.`,
+  ];
+}
 
 // Toolbar check: sizes inside the region that are fixed, so they don't follow.
 const FIXED =
   /^(?:[\w-]+:)*-?(?:p[xytrblse]?|pb[se]|m[xytrblse]?|gap(?:-[xy])?|space-[xy]|w|h|size|min-[wh]|max-[wh]|inset(?:-[xy])?|top|right|bottom|left|text|leading)-\[[^\]]*\d(?:px|rem|em)[^\]]*\]$/;
 
 function inspect(element: Element): string[] {
+  return [...controlNotes(element), ...fixedNotes(element)];
+}
+
+function fixedNotes(element: Element): string[] {
   if (!element.hasAttribute("data-density")) return [];
   const fixed: string[] = [];
   const nodes = [element, ...element.querySelectorAll("*")].slice(0, 2000);
@@ -94,9 +147,9 @@ export default defineAspect({
     {
       key: "density-base",
       group: "Density",
-      label: "Density",
+      label: "Base density",
       description:
-        "How dense the whole page is: 1 is Tailwind's scale as written, lower is denser, higher is roomier. Regions step from here.",
+        "The density the whole app starts from: 1 is Tailwind's scale as written, above 1 roomier (1.1 makes everything 10% bigger), below 1 denser. Space and controls change together, and text by the square root, so they stay in proportion. Regions step from here.",
       min: 0.75,
       max: 1.25,
       step: 0.01,
@@ -105,7 +158,7 @@ export default defineAspect({
     {
       key: "density-step",
       group: "Density",
-      label: "Step size",
+      label: "Density step",
       description: "How much one step changes spacing and sizes: tight is this much denser than its context, loose this much roomier.",
       min: 0,
       max: 0.5,
@@ -113,28 +166,42 @@ export default defineAspect({
       default: 0.25,
     },
     {
-      key: "density-text",
+      key: "density-control",
       group: "Density",
-      label: "Text",
-      description: "How much text follows density: 0 keeps text sizes as written, 1 scales them as much as spacing.",
-      min: 0,
-      max: 1,
-      step: 0.05,
-      default: 0.5,
+      label: "Control height",
+      description:
+        "How tall every control is: buttons, fields, selects, segmented controls, tabs, menu and list rows (h-control, size-control). Its padding inside is a third of it (px-inset). Density scales it like any size.",
+      min: 6,
+      max: 14,
+      step: 0.5,
+      default: 9,
+      spacingSteps: true,
     },
   ],
+  // One height for every control, and its padding inside, on the spacing scale where they're used.
+  spacing: {
+    control: "calc(var(--spacing) * var(--density-control))",
+    inset: "calc(var(--spacing) * var(--density-control) / 3)",
+  },
   agent: {
-    global: "Redefines --spacing and Tailwind's --text-* sizes on <body> from density-base: at 1 nothing changes.",
+    global:
+      "Redefines --spacing and Tailwind's --text-* sizes on <body> from density-base: at 1 nothing changes. Adds h-control and size-control, the one height every control takes.",
     migrate: [
       "Remove size props and size variants from components: each keeps one base size, the medium one.",
       "A small variant becomes data-density=\"tight\": on the region that holds them (a toolbar, a table, a sidebar), or on one control that should recede. A large one becomes `loose`.",
-      "Keep spacing, sizes and text on Tailwind's scale (p-3, h-9, size-4); move arbitrary values (h-[34px], p-[13px]) to the nearest step, or they won't follow.",
+      "Keep spacing, sizes and text on Tailwind's scale (p-3, gap-2, size-4); move arbitrary values (h-[34px], p-[13px]) to the nearest step, or they won't follow.",
+      "Control heights become h-control: h-8, h-9 and h-10 on buttons, fields, selects, tabs, menu items and list rows, size-8 or size-9 on icon buttons (size-control). Parts with their own height inside a control (h-7 items in a segmented control) become h-full.",
     ],
     find: "\\b(p|px|py|pt|pr|pb|pl|m|mx|my|mt|mr|mb|ml|gap|gap-x|gap-y|w|h|size|min-w|min-h|max-w|max-h|top|right|bottom|left|inset)-\\[[0-9]",
     notes: [
       "Density is a context: set it on the region (a toolbar, a sidebar, a card, a form), not on each control. Everything inside follows it.",
-      "It owns no classes: padding, gap, size and text classes stay as they are, and scale with it. Keep them on Tailwind's scale (p-3, gap-2, h-9, size-4, text-sm): arbitrary values (p-[13px], text-[11px]) don't follow.",
+      "It owns no classes: padding, gap, size and text classes stay as they are, and scale with it. Keep them on the spacing scale (h-control, size-4) and text roles: arbitrary values (p-[13px], text-[11px]) don't follow.",
       "Steps are relative to the context: tight inside a tight region is tighter.",
+      "Never choose a height. Every control people use in a row (button, field, select, segmented control, tab, menu item, list or nav row, icon button) has the control height: h-control, or size-control when square. There are no small or large sizes: a smaller or larger control is data-density on its region, or on it.",
+      "A part that divides a control's surface (a segmented control's items, a button inside a field) fills it: h-full (h-full aspect-square when square). The control's padding sets its size: h-control p-1 leaves the control height minus two p-1.",
+      "A mark drawn inside a control's box (a slider's track and thumb, a checkbox, a radio, a switch, an icon) follows the text like an icon: size-4 beside label text, or a fraction of it for a track. The box itself still has h-control: a slider's control element is h-control with the track centered, so it lines up with a field beside it and keeps a full-height target.",
+      "What isn't a control has no height: cards, panels, badges and chips in text take their content and padding.",
+      "Gaps and paddings stay Tailwind classes, chosen by relation from a few steps: gap-1.5 or gap-2 between the parts of one thing (an icon and its text, a label and its field), gap-3 between the items of a set (gap-x-6 side by side), gap-6 between groups, gap-12 between the sections of a page. A container's padding is larger than the gap inside it.",
     ],
   },
   inspect,
@@ -144,6 +211,8 @@ export default defineAspect({
 
     // Tailwind's own scale, read before any region redefines it.
     ":root": {
+      // Text follows density by its square root: a tight toolbar's spacing is ×0.8, its text ×0.89.
+      "--density-text": String(TEXT_FOLLOWS),
       "--density-spacing": "var(--spacing)",
       ...Object.fromEntries(TEXT.map((size) => [`--density-text-${size}`, `var(--text-${size})`])),
     },

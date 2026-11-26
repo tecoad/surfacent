@@ -8,9 +8,9 @@ import type { CssRules } from "../types.ts";
 // Its ink is part of it too: full by default, or `muted` (secondary text) and
 // `faint` (tertiary) as modifiers, which take the ink of whatever it sits on.
 //
-// Sizes come from one scale: the body size times the ratio once per step,
+// Sizes come from one scale: the text size times the hierarchy once per step,
 // rounded to whole pixels. With the defaults (14px, 1.2) the roles land on
-// 36, 24, 20, 15, 14 and 12px. They follow density by its Text setting, and
+// 36, 24, 20, 15, 14 and 12px. They follow density by its square root, and
 // line height is a ratio of the size, so it follows too.
 
 const TIGHT = "-0.025em";
@@ -127,10 +127,10 @@ export default defineAspect({
   modifierGroups: [{ label: "Ink", values: ["muted", "faint"] }],
   settings: [
     {
-      key: "type-base",
+      key: "type-size",
       group: "Text",
-      label: "Body size",
-      description: "Size of body and label text. Every other role is a number of steps of the ratio from it.",
+      label: "Text size",
+      description: "Size of body and label text. Every other role is a number of hierarchy steps from it.",
       min: 10,
       max: 20,
       step: 0.5,
@@ -138,11 +138,11 @@ export default defineAspect({
       unit: "px",
     },
     {
-      key: "type-ratio",
+      key: "type-hierarchy",
       group: "Text",
-      label: "Ratio",
+      label: "Text hierarchy",
       description:
-        "How much bigger each step of the scale is. 1.2 puts the roles on 12, 14, 15, 20, 24 and 36px; higher spreads them apart.",
+        "How far titles and captions move away from body text: how much bigger each step of the scale is. 1.2 puts the roles on 12, 14, 15, 20, 24 and 36px; higher makes titles stand out more, lower makes text even.",
       min: 1.05,
       max: 1.5,
       step: 0.01,
@@ -166,13 +166,14 @@ export default defineAspect({
       "Its ink is a modifier after the role: data-text=\"label muted\" for secondary text (was text-ink-muted), \"caption faint\" for tertiary (was text-ink-faint); no modifier is full ink. One ink at most: never muted and faint together. Hover colors (hover:text-ink) stay as classes.",
       "Keep brand and status colors, font-mono, font-medium on labels, uppercase, tabular-nums and truncation: a role owns size, line height, letter spacing, the weight of titles and the ink level.",
       "Sizes follow density: a label in a tight toolbar is smaller, and a caption next to it shrinks in proportion.",
+      "A state changes the ink with the ink colors under a Tailwind variant: aria-selected:text-ink brings a muted label back to full ink (text-ink, text-ink-muted, text-ink-faint).",
     ],
   },
   inspect,
   // A previewed role shows over the size classes the agent hasn't removed yet.
   previewCss: ({ selector: S }): CssRules => ({
     [`[data-design-preview~="text"]${S}`]: {
-      "font-size": "var(--type-size) !important",
+      "font-size": "var(--type-font-size) !important",
       "line-height": "var(--type-leading) !important",
       "letter-spacing": "var(--type-tracking) !important",
     },
@@ -180,9 +181,9 @@ export default defineAspect({
   css: ({ selector: S, is }): CssRules => ({
     [S]: {
       // The scale, rounded to whole pixels, and density on top of it.
-      "--type-size":
-        "round(calc(var(--type-base) * pow(var(--type-ratio), var(--type-step)) * pow(var(--density, 1), var(--density-text, 0))), 1px)",
-      "font-size": "var(--type-size)",
+      "--type-font-size":
+        "round(calc(var(--type-size) * pow(var(--type-hierarchy), var(--type-step)) * pow(var(--density, 1), var(--density-text, 0))), 1px)",
+      "font-size": "var(--type-font-size)",
       "line-height": "var(--type-leading)",
       "letter-spacing": "var(--type-tracking)",
     },

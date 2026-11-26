@@ -51,7 +51,7 @@ const SAMPLES: Sample[] = [
         data-surface="raised"
         data-color="accent"
         data-response="hover focus click"
-        data-text="label" className="h-9 rounded-lg px-4 font-medium"
+        data-text="label" className="h-control rounded-lg px-4 font-medium"
       >
         Deploy
       </button>
@@ -80,7 +80,7 @@ const SAMPLES: Sample[] = [
         data-surface="raised"
         data-color="accent tint"
         data-response="hover focus click"
-        data-text="label" className="h-9 rounded-lg px-4 font-medium"
+        data-text="label" className="h-control rounded-lg px-4 font-medium"
       >
         Invite
       </button>
@@ -97,7 +97,7 @@ const SAMPLES: Sample[] = [
           data-surface="raised"
           data-color="accent"
           data-response="hover click"
-          data-text="caption" className="mt-1 h-7 justify-self-start rounded-md px-2.5 font-medium"
+          data-text="caption" data-density="tight" className="mt-1 h-control justify-self-start rounded-md px-2.5 font-medium"
         >
           Review
         </button>
@@ -121,7 +121,7 @@ const SAMPLES: Sample[] = [
         data-surface="raised"
         data-color="accent"
         data-response="hover click"
-        data-text="label" className="inline-flex h-9 items-center gap-2 rounded-lg pr-1.5 pl-3.5 font-medium"
+        data-text="label" className="inline-flex h-control items-center gap-2 rounded-lg pr-1.5 pl-3.5 font-medium"
       >
         Inbox
         <span ref={ref as Ref<HTMLSpanElement>} data-surface="sunken" data-text="caption" className="rounded-md px-1.5 py-0.5 tabular-nums">
@@ -139,7 +139,7 @@ const SAMPLES: Sample[] = [
         data-surface="sunken"
         data-response="focus"
         placeholder="Search…"
-        data-text="label" className="h-9 w-48 rounded-lg px-3 placeholder:text-ink-faint outline-none"
+        data-text="label" className="h-control w-48 rounded-lg px-3 placeholder:text-ink-faint outline-none"
       />
     ),
   },
@@ -176,7 +176,7 @@ const SAMPLES: Sample[] = [
         ref={ref as Ref<HTMLButtonElement>}
         data-color="accent"
         data-response="hover click"
-        data-text="label" className="h-9 rounded-lg px-4 font-medium"
+        data-text="label" className="h-control rounded-lg px-4 font-medium"
       >
         Learn more
       </button>

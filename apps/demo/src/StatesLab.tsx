@@ -11,7 +11,7 @@ const SAMPLES: Sample[] = [
         data-surface="raised"
         data-response="hover focus click"
         data-design-try={tried}
-        data-text="label" className="h-9 rounded-lg px-4 font-medium"
+        data-text="label" className="h-control rounded-lg px-4 font-medium"
       >
         Deploy
       </button>
@@ -25,7 +25,7 @@ const SAMPLES: Sample[] = [
         ref={ref as Ref<HTMLButtonElement>}
         data-response="hover focus click"
         data-design-try={tried}
-        data-text="label" className="h-9 rounded-lg px-4 font-medium"
+        data-text="label" className="h-control rounded-lg px-4 font-medium"
       >
         Share
       </button>
@@ -40,7 +40,7 @@ const SAMPLES: Sample[] = [
         data-surface="flat"
         data-response="hover click"
         data-design-try={tried}
-        data-text="caption" className="h-8 rounded-full px-3 font-medium"
+        data-text="caption" className="h-control rounded-full px-3 font-medium"
       >
         Filter
       </button>
@@ -55,11 +55,11 @@ const SAMPLES: Sample[] = [
           ref={ref as Ref<HTMLButtonElement>}
           data-response="hover click"
           data-design-try={tried}
-          data-text="label" className="flex h-8 items-center rounded-md px-2 text-left"
+          data-text="label" className="flex h-control items-center rounded-md px-2 text-left"
         >
           Inbox
         </button>
-        <button data-response="hover click" data-text="label" className="flex h-8 items-center rounded-md px-2 text-left">
+        <button data-response="hover click" data-text="label" className="flex h-control items-center rounded-md px-2 text-left">
           Drafts
         </button>
       </div>
@@ -75,7 +75,7 @@ const SAMPLES: Sample[] = [
         data-response="focus"
         data-design-try={tried}
         placeholder="Search…"
-        data-text="label" className="h-9 w-48 rounded-lg px-3 placeholder:text-ink-faint outline-none"
+        data-text="label" className="h-control w-48 rounded-lg px-3 placeholder:text-ink-faint outline-none"
       />
     ),
   },

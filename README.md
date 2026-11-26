@@ -20,11 +20,13 @@ The tool is built in layers called **aspects**. Each one owns one attribute, its
 | `data-surface` | How an element sits on what's below it: `raised`, `flat`, `sunken`, `ground`. |
 | `data-color` | What it's made of: the `accent`, a hue for meaning (`red`, `green`…), solid or as a `tint`. |
 | `data-response` | What it answers to: `hover`, `focus`, `click`. Attention brings it closer, a press pushes it in. |
-| `data-corner` | Its radius, on a scale. By default every shape follows the curve of the one it sits in. |
+| `data-corner` | Its radius: `concentric` with the shape it sits in, or its own, on a scale. |
 | `data-density` | How much room a region takes, relative to its context: `tight`, `loose`… |
 | `data-text` | What a piece of text is: `title`, `label`, `caption`…, with an optional ink (`muted`, `faint`). |
 
 Every intent is relative to its context: an element reads its nearest ancestor in the same aspect, and nothing renders a fixed color or size.
+
+The complete list of names, with every value (attributes, intent classes, theme colors and measures, variables and settings), is [packages/core/src/aspects/AGENTS.md](packages/core/src/aspects/AGENTS.md).
 
 ## Requirements
 
@@ -346,21 +348,44 @@ Ariakit Tailwind's `ak-frame` computes the same radius, with radius and padding 
 
 Components don't take a size prop: each has one size, and density scales it. A group of small buttons sits in a `tight` region, and a single control that should recede or stand out takes `data-density="tight"` or `"loose"` itself. With the default step (0.25) a 36px button is 28.8px tight and 45px loose.
 
+#### Heights
+
+Nothing chooses a height, so every component lands on the same scale. Three kinds of thing:
+
+- **Controls** (buttons, fields, selects, segmented controls, tabs, menu items, list and nav rows, icon buttons) have one height, `h-control` (`size-control` when square): `density-control` steps of the spacing scale, 36px by default. Their padding inside is a third of it, `px-inset` (12px). There are no small and large sizes: a smaller or larger control is `data-density` on it or its region.
+- **Fills**: a part that divides a control's surface (a segmented control's items, a button inside a field) takes `h-full`, so the control's padding sets its size. `h-control p-1` leaves 28px items, as concentric corners subtract the same padding from the radius.
+- **Marks**: what a control draws inside its box without filling it (a slider's track and thumb, a checkbox, a radio, a switch, an icon) follows the text, like an icon: `size-4` beside label text. The box still has `h-control`, so a slider lines up with a field beside it and keeps a full-height target, while its track stays thin.
+
+Cards, panels, badges and chips in text have no height: their content and padding make it. The picker notes a control whose height isn't the control height.
+
+#### Spacing
+
+Gaps and paddings stay Tailwind classes: they're layout, not an intent. Density keeps them consistent, since every spacing class scales with it. What keeps them from drifting is choosing by relation, from a few steps of the scale:
+
+| Between | Class |
+| --- | --- |
+| The parts of one thing (an icon and its text, a label and its field) | `gap-1.5`, `gap-2` |
+| The items of a set (buttons, fields, cards in a row) | `gap-3` (`gap-x-6` side by side) |
+| The groups of a section | `gap-6` |
+| The sections of a page | `gap-12` |
+
+A container's padding is larger than the gap inside it, so its children read as closer to each other than to its edge. Inside a control the padding is `px-inset`.
+
 Steps are relative: `tight` inside a `tight` sidebar is tighter. Each step multiplies the context's density by `1 + density-step` or divides it, between 0.5 and 2. The page itself has `density-base`.
 
 ```html
-<aside data-density="tight">   <!-- its p-3, gap-2, h-9 buttons and text-sm all shrink one step -->
+<aside data-density="tight">   <!-- its paddings, gaps, h-control buttons and text all shrink one step -->
   …
 </aside>
 ```
 
-It owns no classes. Tailwind v4 resolves each spacing utility where it's used, as `calc(var(--spacing) * n)`, and each text size as `var(--text-*)`, so a region only redefines `--spacing` and the `--text-*` sizes, from Tailwind's own values read on `:root`. Padding, margins, gaps, heights, widths, insets and icons on the spacing scale follow, and so does text by `density-text`. The padding the corners read follows too, so concentric radii stay right. Arbitrary values (`p-[13px]`, `text-[11px]`) and widths from other scales (`max-w-sm`) stay as written; the toolbar lists the fixed sizes inside a region it edits. Widths on the spacing scale (`w-60`) scale with it.
+It owns no classes. Tailwind v4 resolves each spacing utility where it's used, as `calc(var(--spacing) * n)`, and each text size as `var(--text-*)`, so a region only redefines `--spacing` and the `--text-*` sizes, from Tailwind's own values read on `:root`. Padding, margins, gaps, heights, widths, insets and icons on the spacing scale follow, and so does text, by the square root of the density: a tight region's spacing is ×0.8, its text ×0.89, so text shrinks less than the room around it. The padding the corners read follows too, so concentric radii stay right. Arbitrary values (`p-[13px]`, `text-[11px]`) and widths from other scales (`max-w-sm`) stay as written; the toolbar lists the fixed sizes inside a region it edits. Widths on the spacing scale (`w-60`) scale with it.
 
 | Key | Meaning |
 | --- | --- |
-| `density-base` | Density of the whole page: 1 is Tailwind's scale as written, lower is denser, higher is roomier. |
-| `density-step` | How much one step changes spacing and sizes. |
-| `density-text` | How much text follows density: 0 keeps text sizes, 1 scales them as much as spacing. |
+| `density-base` | Base density: the density the whole app starts from. 1 is Tailwind's scale as written, above 1 roomier (1.1 makes everything 10% bigger), below 1 denser: space and controls, and text by the square root. Regions step from it. |
+| `density-step` | Density step: how much one `tight` or `loose` changes a region. |
+| `density-control` | Control height, in steps of the spacing scale: 9 is `h-9`, 36px at density 1. `h-control`, `size-control` and `px-inset` (a third of it) use it. |
 
 ### Text
 
@@ -376,7 +401,7 @@ It owns no classes. Tailwind v4 resolves each spacing utility where it's used, a
 | `label` | Interface text: controls, fields, menus, table cells. | 14/20 |
 | `caption` | Secondary text: hints, metadata, timestamps, badges. | 12/16 |
 
-Sizes come from one scale: `type-base` (the body size) times `type-ratio` once per step, rounded to whole pixels. With 14px and 1.2 the roles land on the sizes above. Line height is a ratio of the size and titles track tight (−0.025em), so both follow when the scale or density changes. Roles follow density by its Text setting: a label in a tight toolbar is smaller, and the caption next to it shrinks in proportion.
+Sizes come from one scale: `type-size` (the body size) times `type-hierarchy` once per step, rounded to whole pixels. With 14px and 1.2 the roles land on the sizes above. Line height is a ratio of the size and titles track tight (−0.025em), so both follow when the scale or density changes. Roles follow density by its square root: a label in a tight toolbar is smaller, and the caption next to it shrinks in proportion.
 
 How much the text stands out is part of it too: no modifier is full ink, `muted` is secondary text (it replaces `text-ink-muted`) and `faint` tertiary (`text-ink-faint`), as in `data-text="label muted"`. Both take the ink of whatever the text sits on, softened, so on a colored badge they soften its color. They don't combine (with both, the CSS would apply only `faint`), so the aspect declares them as one `modifierGroups` entry and the picker shows them under the roles as Ink: Muted and Faint chips, one on at most.
 
@@ -386,9 +411,22 @@ Tailwind's own text scale (`text-xs` … `text-9xl`) stays available, so an inte
 
 | Key | Meaning |
 | --- | --- |
-| `type-base` | Size of body and label text; every other role is steps of the ratio from it. |
-| `type-ratio` | How much bigger each step of the scale is. |
+| `type-size` | Text size: body and label text; every other role is steps of the hierarchy from it. |
+| `type-hierarchy` | Text hierarchy: how far titles and captions move away from body text, as how much bigger each step is. |
 
+
+### States
+
+Intents at rest are attributes. A state (checked, selected, the current page, invalid) or a breakpoint switches a value with a class under a Tailwind variant, so every library's state attributes work and nothing is conditional in JSX:
+
+```tsx
+<button role="switch" data-surface="sunken" className="aria-checked:color-accent">
+<button data-response="hover click" data-text="label muted" className="aria-[current=page]:surface-raised aria-[current=page]:text-ink">
+```
+
+Surface and color have one class per value, with its modifier in the name (`surface-raised`, `surface-raised-2`, `color-accent`, `color-red-tint`…; all of them in [the list](packages/core/src/aspects/AGENTS.md#intent-classes)). Text ink switches with the theme colors, which take any variant: `aria-selected:text-ink`.
+
+Each class is the whole intent, not a paint: `color-accent` changes the material, so the ink, the edge and what sits on it follow, and the accent stays relative to its elevation. A class sets everything any value of its aspect sets, so in its state it replaces whatever value the attribute has: `surface-raised` is one step even where the attribute is `raised 2`. Surface classes need the element to take part in elevation (`data-surface`, or `data-response` for a ghost that becomes a surface in that state). The toolbar's hover label lists them after the attributes.
 
 ## Agents (MCP)
 

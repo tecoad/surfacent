@@ -93,6 +93,39 @@ export const ELEVATED = ":is([data-surface], [data-response])";
 const SHADOW_STACK =
   "var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)";
 
+/** Where a surface's tone heads with no value of its own to change it: its base, moved by its level. */
+export const SURFACE_L_TARGET = "clamp(0, calc(var(--surface-base) + var(--surface-delta)), 1)";
+/** The neutral tone at an element's spot, and its elevation: the parent's, moved by its level. */
+const N_HERE = `clamp(0, calc(var(--surface-n-parent) + ${levelDelta("var(--surface-n-parent)")}), 1)`;
+const Z_HERE = "calc(var(--surface-z-parent) + var(--surface-dz))";
+
+/** A surface's paint: fill, ink, edge and shadow, from its tone and level. */
+const PAINT: Record<string, string> = {
+  "background-color": "var(--surface-fill)",
+  color: "var(--surface-ink)",
+  "border-color": "var(--surface-edge)",
+  "--tw-shadow": "var(--surface-shadow)",
+  "box-shadow": SHADOW_STACK,
+};
+
+/** What each value sets on a surface. */
+const VALUES: Record<string, Record<string, string>> = {
+  raised: { "--surface-dz-rest": "var(--surface-steps)", "--surface-shadow": "var(--surface-shadow-raised)" },
+  flat: { "--surface-shadow": "var(--surface-shadow-flat)" },
+  sunken: { "--surface-dz-rest": "calc(-1 * var(--surface-steps))", "--surface-shadow": "var(--surface-shadow-sunken)" },
+  // The page plane, in its material: the ground for the neutral, the brand color for the accent.
+  ground: { "--surface-n": "var(--tone-ground)", "--surface-l-target": "var(--surface-anchor)", "--surface-z": "0" },
+};
+
+/** What a surface has before its value: a class switching values resets what another value set. */
+const REST: Record<string, string> = {
+  "--surface-dz-rest": "0",
+  "--surface-shadow": NO_SHADOW,
+  "--surface-n": N_HERE,
+  "--surface-l-target": SURFACE_L_TARGET,
+  "--surface-z": Z_HERE,
+};
+
 /** `color` at `amount` (0 to 1) of its strength. */
 const fade = (color: string, amount: string) => `color-mix(in oklab, ${color} calc((${amount}) * 100%), transparent)`;
 
@@ -111,6 +144,9 @@ const raised = (lit: string, dented: string) =>
   ].join(", ");
 
 /** How many steps raised and sunken take: one, or the modifier's. */
+/** The values that take steps. */
+const STEPPED = ["raised", "sunken"];
+
 const STEPS: AspectValue[] = [
   {
     value: "2",
@@ -237,7 +273,7 @@ export default defineAspect({
   ],
   modifiers: STEPS,
   modifierGroups: [
-    { label: "Steps", values: STEPS.map((option) => option.value), appliesTo: ["raised", "sunken"], ordered: true, noneLabel: "1" },
+    { label: "Steps", values: STEPS.map((option) => option.value), appliesTo: STEPPED, ordered: true, noneLabel: "1" },
   ],
   settings: [
     {
@@ -336,6 +372,7 @@ export default defineAspect({
   agent: {
     global: "Paints <body> with the ground tone and its ink (background and text color) and sets color-scheme. The ground follows a dimmer, `--surface-dimmer` on <html>: 0 is the darkest ground, 100 the lightest, anything between works. Without it a dark system starts at 0 and a light one at 100, and a `dark` class or data-theme=\"dark\" on <html> pins it to 0. A background or text color on <html> or <body> fights it: remove it.",
     migrate: [
+      "Intents that change with a state (data-surface={active ? \"raised\" : undefined}, data-color={checked ? \"accent\" : undefined}) keep their value at rest in the attribute and switch with a class under the state's variant: aria-[current=page]:surface-raised, aria-checked:color-accent, aria-selected:text-ink.",
       "Cards, popovers, dialogs, menus and filled buttons: `raised`. Remove bg-white and shadow-*.",
       "Outlined groups, rows and chips that keep the tone of what they sit on: `flat`. Remove their border-gray-* (the hairline is drawn for them).",
       "Inputs, wells, tracks and code blocks, darker and recessed: `sunken`.",
@@ -354,9 +391,22 @@ export default defineAspect({
       'raised is one step above what it sits on and sunken one step below; a step modifier takes more (data-surface="raised 2"). One step the other way comes back to the tone around the parent: where the element reaches its parent\'s edge (a slider\'s fill or thumb in its track, a switch\'s knob, a sunken footer flush with a raised card), give it 2. Steps go only with raised and sunken.',
       "Every value draws its edge line inside its box, except a raised surface on a dark fill, which the top-edge light alone outlines; only a raised surface's shadows fall outside. A child flush with the edge that paints its own background (a sticky header) covers the line: inset it by 1px (mx-px mt-px).",
       "An element with data-response and no data-surface (ghost buttons, menu items, list rows) is part of its plane at rest; while a response moves it, it shows only a fill at its new level, never an edge or a shadow. Those need a value (flat, raised).",
+      "A state switches the value with a class under a Tailwind variant, never with a conditional attribute in JSX: data-surface stays the value at rest, and aria-selected:surface-raised, aria-[current=page]:surface-raised or data-checked:surface-raised switches it (surface-raised, surface-flat, surface-sunken, surface-ground; with steps surface-raised-2, surface-raised-3, surface-sunken-2, surface-sunken-3). A class is the whole value: surface-raised is one step even on an element whose attribute has steps. The element needs data-surface or data-response; a ghost (data-response alone) becomes a painted surface in that state.",
     ],
   },
   inspect,
+  // A value under a state: aria-selected:surface-raised. On anything that takes
+  // part in elevation (data-surface, or data-response for a ghost that becomes
+  // a surface), with its paint, and every value's properties reset first, its
+  // steps included: surface-raised is one step whatever the attribute says,
+  // surface-raised-2 two, as color-red is solid and color-red-tint a tint.
+  classes: () => {
+    const surface = (value: string, steps = "1") => ({ [`&${ELEVATED}`]: { ...PAINT, ...REST, ...VALUES[value], "--surface-steps": steps } });
+    return {
+      ...Object.fromEntries(Object.keys(VALUES).map((value) => [`surface-${value}`, surface(value)])),
+      ...Object.fromEntries(STEPPED.flatMap((value) => STEPS.map((option) => [`surface-${value}-${option.value}`, surface(value, option.value)]))),
+    };
+  },
   // While the tool previews an intent, the element may still carry the classes
   // the agent will remove (bg-white, shadow-sm…), so the preview outranks them.
   previewCss: ({ selector: S }): CssRules => ({
@@ -421,36 +471,19 @@ export default defineAspect({
     [ELEVATED]: {
       "--surface-dz": "calc(var(--surface-dz-rest) + var(--surface-dz-state))",
       // The neutral tone here: the light at this spot, for any material that starts on it.
-      "--surface-n": `clamp(0, calc(var(--surface-n-parent) + ${levelDelta("var(--surface-n-parent)")}), 1)`,
+      "--surface-n": N_HERE,
       "--surface-base": BASE_L,
       "--surface-delta": `calc(var(--surface-follow) * ${levelDelta("var(--surface-base)")})`,
-      "--surface-l-target": "clamp(0, calc(var(--surface-base) + var(--surface-delta)), 1)",
+      "--surface-l-target": SURFACE_L_TARGET,
       "--surface-l": "var(--surface-l-target)",
-      "--surface-z": "calc(var(--surface-z-parent) + var(--surface-dz))",
+      "--surface-z": Z_HERE,
     },
 
     // Paint. Attribute specificity beats preflight's `button, input { background: transparent }`;
     // utilities still win because they live in a later cascade layer.
-    [S]: {
-      "--surface-shadow": NO_SHADOW,
-      "background-color": "var(--surface-fill)",
-      color: "var(--surface-ink)",
-      "border-color": "var(--surface-edge)",
-      "--tw-shadow": "var(--surface-shadow)",
-      "box-shadow": SHADOW_STACK,
-    },
-    [is("raised")]: {
-      "--surface-dz-rest": "var(--surface-steps)",
-      "--surface-shadow": "var(--surface-shadow-raised)",
-    },
-    [is("flat")]: { "--surface-shadow": "var(--surface-shadow-flat)" },
-    [is("sunken")]: {
-      "--surface-dz-rest": "calc(-1 * var(--surface-steps))",
-      "--surface-shadow": "var(--surface-shadow-sunken)",
-    },
-    // The page plane, in its material: the ground for the neutral, the brand color for the accent.
+    [S]: { "--surface-shadow": NO_SHADOW, ...PAINT },
+    ...Object.fromEntries(Object.entries(VALUES).map(([value, declarations]) => [is(value), declarations])),
     ...Object.fromEntries(STEPS.map((option) => [is(option.value), { "--surface-steps": option.value }])),
-    [is("ground")]: { "--surface-n": "var(--tone-ground)", "--surface-l-target": "var(--surface-anchor)", "--surface-z": "0" },
 
     [`:root, ${ELEVATED}`]: tokens,
 

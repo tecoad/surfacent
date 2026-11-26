@@ -62,6 +62,11 @@ export const rangeFields: readonly RegisteredRangeField[] = Object.freeze(
   aspects.flatMap((aspect) => aspect.rangeFields.map((field) => ({ ...field, aspect: aspect.key }))),
 );
 
+/** The classes aspects add for states and breakpoints (surface-raised, color-accent…): each name with its aspect's key. */
+export const intentClasses: ReadonlyMap<string, string> = new Map(
+  aspects.flatMap((aspect) => Object.keys(aspect.classes?.(cssContext(aspect)) ?? {}).map((name) => [name, aspect.key] as const)),
+);
+
 export function getSetting(key: string): RegisteredSetting | undefined {
   return settings.find((setting) => setting.key === key);
 }
@@ -188,27 +193,23 @@ export function groupApplies(group: ModifierGroup, value: string | null): boolea
   return !group.appliesTo || (value !== null && group.appliesTo.includes(value));
 }
 
-/** One instruction per aspect change on an element. */
-export function describeChanges(changes: AspectChanges): string[] {
+/**
+ * One short instruction per aspect change on an element: the exact attribute,
+ * and, given the element's classes, the ones the aspect now owns there. The
+ * values' meaning is left to the guide, which an agent reads when it needs it.
+ */
+export function describeChanges(changes: AspectChanges, classes = ""): string[] {
   const lines: string[] = [];
   for (const aspect of aspects) {
     if (!(aspect.key in changes)) continue;
     const value = changes[aspect.key];
     if (value == null) {
-      const fallback = aspect.values.find((option) => option.value === aspect.defaultValue);
-      lines.push(
-        `Remove ${aspect.attribute} from this element${fallback ? `, so it is ${fallback.value} again (${fallback.description})` : ""}.`,
-      );
+      lines.push(`Remove ${aspect.attribute}.`);
       continue;
     }
-    const meaning = tokenized(aspect)
-      ? valueTokens(aspect, value)
-          .map((token) => `${token}: ${getOption(aspect, token)?.description}`)
-          .join("; ")
-      : aspect.values.find((option) => option.value === value)?.description;
-    lines.push(
-      `Set ${aspect.attribute}="${value}" on this element${meaning ? ` (${meaning})` : ""}${aspect.agent.replaces ? `, and remove what it now owns: ${aspect.agent.replaces}` : ""}.`,
-    );
+    const find = aspect.agent.find ? new RegExp(aspect.agent.find) : null;
+    const owned = find ? classes.split(/\s+/).filter((name) => name && find.test(name)) : [];
+    lines.push(`Set ${aspect.attribute}="${value}"${owned.length ? ` and remove ${owned.map((name) => `\`${name}\``).join(" ")}` : ""}.`);
   }
   return lines;
 }

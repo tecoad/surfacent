@@ -6,8 +6,12 @@ function decimals(step: number) {
   return text.includes(".") ? text.split(".")[1]!.length : 0;
 }
 
-/** A setting's value as its slider shows it: rounded to its step, with its unit. */
-export function formatSetting(value: number, setting: Pick<AspectSetting, "step" | "unit">) {
+/** Pixels in a step of Tailwind's spacing scale, at density 1. */
+const SPACING_PX = 4;
+
+/** A setting's value as its slider shows it: rounded to its step, with its unit; spacing steps in pixels. */
+export function formatSetting(value: number, setting: Pick<AspectSetting, "step" | "unit" | "spacingSteps">) {
+  if (setting.spacingSteps) return `${(value * SPACING_PX).toFixed(decimals(setting.step * SPACING_PX))} px`;
   const text = value.toFixed(decimals(setting.step));
   return setting.unit ? `${text}${setting.unit === "%" ? "" : " "}${setting.unit}` : text;
 }

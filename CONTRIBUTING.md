@@ -91,8 +91,11 @@ Each aspect brings its part through `agent`:
    - `colorFields`: settings that are one color's OKLCH channels. The panel shows them as one hex field.
    - `rangeFields`: two settings that are a range's low and high end, like the ground's darkest and lightest tone. The panel shows them as one slider with two thumbs.
    - `utilityHooks`: Tailwind classes that also publish their value, like `p-*` for corners.
+   - `spacing`: Tailwind spacing values it adds, like density's `control` (`h-control`, `size-control`). They resolve where each class is used, so they follow density.
    - `inspect`: what the toolbar should tell the agent about the element's context.
+   - `classes`: Tailwind classes that stand for its values (`surface-raised`), for states under a variant (`aria-selected:surface-raised`). Each sets everything any value sets, so it replaces the attribute's value in that state.
 2. Add it to `aspects` in `packages/core/src/index.ts`.
+3. List its attribute, values, modifiers, intent classes, theme colors and measures, variables and settings in `packages/core/src/aspects/AGENTS.md`, every value spelled out. `packages/core/test/inventory.test.ts` fails while one is missing, or while the list names one that's gone.
 
 Setting keys are global (they become `--<key>` and `@plugin` options), so prefix them by aspect. Use `nestingChain()` for anything relative to the parent, like concentric radii. The picker row, the settings group, the previews and the prompt rules all appear without UI changes.
 

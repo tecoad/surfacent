@@ -18,7 +18,7 @@ export function Button({
   ...props
 }: ComponentProps<"button"> & { variant?: "raised" | "flat" | "ghost" | "primary" }) {
   const base = cx(
-    "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 font-medium whitespace-nowrap select-none disabled:opacity-50",
+    "inline-flex h-control shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 font-medium whitespace-nowrap select-none disabled:opacity-50",
     focusRing,
   );
   if (variant === "primary") {
@@ -42,7 +42,7 @@ export function Input({ className, ...props }: ComponentProps<"input">) {
       data-surface="sunken"
       data-response="focus"
       data-text="label"
-      className={cx("h-9 w-full rounded-lg px-3 placeholder:text-ink-faint", focusRing, className)}
+      className={cx("h-control w-full rounded-lg px-3 placeholder:text-ink-faint", focusRing, className)}
       {...props}
     />
   );
@@ -62,7 +62,7 @@ export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
 
 export function Select({ className, children, ...props }: ComponentProps<"select">) {
   return (
-    <select data-surface="sunken" data-response="focus" data-text="label" className={cx("h-9 w-full rounded-lg px-2.5", focusRing, className)} {...props}>
+    <select data-surface="sunken" data-response="focus" data-text="label" className={cx("h-control w-full rounded-lg px-2.5", focusRing, className)} {...props}>
       {children}
     </select>
   );
@@ -87,9 +87,9 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
       aria-label={label}
       onClick={() => onChange(!checked)}
       data-surface="sunken"
-      data-color={checked ? "accent" : undefined}
       data-corner="pill"
-      className={cx("relative h-5 w-9 shrink-0 transition-colors", focusRing)}
+      // On, the track is the accent.
+      className={cx("relative h-5 w-9 shrink-0 transition-colors aria-checked:color-accent", focusRing)}
     >
       <span
         data-surface="raised" data-corner="concentric"
@@ -112,17 +112,17 @@ export function Segmented<T extends string>({
   label: string;
 }) {
   return (
-    <div data-surface="sunken" data-corner="concentric" role="tablist" aria-label={label} className="inline-flex gap-1 p-1">
+    <div data-surface="sunken" data-corner="concentric" role="tablist" aria-label={label} className="inline-flex h-control gap-1 p-1">
       {options.map((option) => (
         <button
           key={option}
           role="tab"
           aria-selected={option === value}
-          data-surface={option === value ? "raised" : undefined}
           data-response="hover click" data-corner="concentric"
-          data-text={option === value ? "caption" : "caption muted"}
+          data-text="caption muted"
           onClick={() => onChange(option)}
-          className={cx("h-7 min-w-11 px-2.5 font-medium", focusRing, option !== value && "hover:text-ink")}
+          // The selected tab is raised, in full ink.
+          className={cx("h-full min-w-11 px-2.5 font-medium hover:text-ink aria-selected:surface-raised aria-selected:text-ink", focusRing)}
         >
           {option}
         </button>
@@ -149,7 +149,7 @@ export function Badge({ tone = "neutral", children }: { tone?: keyof typeof badg
       data-surface={color ? "flat" : undefined}
       data-color={color}
       data-text={color ? "caption" : "caption muted"}
-      className={cx("inline-flex h-5 items-center gap-1 rounded-md px-1.5 font-medium", !color && "bg-ink/6")}
+      className={cx("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium", !color && "bg-ink/6")}
     >
       {children}
     </span>

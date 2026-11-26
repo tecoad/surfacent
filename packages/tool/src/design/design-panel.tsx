@@ -268,6 +268,8 @@ export function DesignPanel({ panel }: { panel: DesignPanelId }) {
   return (
     <DockCard
       title={title}
+      // Room for the longest labels (Control height, Text hierarchy) beside a slider.
+      width={304}
       bodyClassName="flex flex-col gap-3 px-4 py-1.5"
       footer={
         <div className="flex items-center gap-1.5">

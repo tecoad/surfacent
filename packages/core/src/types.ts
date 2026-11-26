@@ -29,6 +29,8 @@ export interface AspectSetting {
   default: number;
   /** Appended to the number in CSS ("px", "rem"…). Omit for plain numbers. */
   unit?: string;
+  /** Counted in steps of Tailwind's spacing scale (4px each at density 1), so density scales it. The toolbar shows it in pixels. */
+  spacingSteps?: boolean;
   /** On or off (1 or 0), shown as a switch. Use min 0, max 1, step 1. */
   toggle?: boolean;
   /**
@@ -188,9 +190,24 @@ export interface AspectDefinition {
   rangeFields?: AspectRangeField[];
   /** Tailwind theme colors, e.g. `{ ink: "var(--surface-ink)" }`. */
   colors?: Record<string, string>;
+  /**
+   * Tailwind spacing values, e.g. `{ control: "calc(var(--spacing) * 9)" }`
+   * for h-control and size-control. Resolved where each class is used, so
+   * they follow density.
+   */
+  spacing?: Record<string, string>;
   agent: AspectAgentRules;
   /** CSS for Tailwind's `addBase`. */
   css: (context: AspectCssContext) => CssRules;
+  /**
+   * Tailwind classes that stand for its values, by name (`surface-raised`),
+   * for states and breakpoints: Tailwind's variants put one on under a
+   * condition (aria-selected:surface-raised, data-checked:color-accent) while
+   * the attribute stays the intent at rest. Each class sets everything any
+   * value sets, so it replaces whatever value the attribute has. `&` is the
+   * element.
+   */
+  classes?: (context: AspectCssContext) => Record<string, CssRules>;
   /**
    * Injected by the toolbar only, so a previewed intent shows over classes the
    * agent hasn't removed yet. Target `[data-design-preview~="<key>"]`.
@@ -225,6 +242,7 @@ export interface Aspect extends AspectDefinition {
   colorFields: AspectColorField[];
   rangeFields: AspectRangeField[];
   colors: Record<string, string>;
+  spacing: Record<string, string>;
   modifiers: AspectValue[];
   modifierGroups: ModifierGroup[];
   utilityHooks: Record<string, UtilityHook>;

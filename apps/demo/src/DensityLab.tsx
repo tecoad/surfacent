@@ -209,13 +209,13 @@ export function DensityLab() {
     <Card className="grid gap-5 p-5">
       <SectionTitle
         title="Density lab"
-        description="Each region is a step denser or roomier than the page, and the UI inside is the same code: its padding, gaps, control sizes and (by Text) text follow the region. Density, Step size and Text are the design settings, also in the Design panel; picking a region in the toolbar gives the same steps."
+        description="Each region is a step denser or roomier than the page, and the UI inside is the same code: its padding, gaps, control sizes and text (by the square root) follow the region. Base density, Density step and Control height are the design settings, also in the Design panel; picking a region in the toolbar gives the same steps."
       />
 
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <SettingSlider settingKey="density-base" />
         <SettingSlider settingKey="density-step" />
-        <SettingSlider settingKey="density-text" />
+        <SettingSlider settingKey="density-control" />
       </div>
 
       <section className="grid gap-2">

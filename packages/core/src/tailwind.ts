@@ -46,10 +46,16 @@ function radiusValues(theme: PluginAPI["theme"]): UtilityValues {
  */
 export default plugin.withOptions<PluginOptions>(
   (options = {}) =>
-    ({ addBase, matchUtilities, theme }) => {
+    ({ addBase, addUtilities, matchUtilities, theme }) => {
       const values = resolveSettings(options);
       addBase({ ":root": settingsToVars(values) });
       for (const aspect of aspects) addBase(aspect.css(cssContext(aspect, values)));
+
+      // Classes that stand for values under a variant (aria-selected:surface-raised).
+      for (const aspect of aspects) {
+        const classes = aspect.classes?.(cssContext(aspect, values)) ?? {};
+        addUtilities(Object.fromEntries(Object.entries(classes).map(([name, rules]) => [`.${name}`, rules])));
+      }
 
       // Classes an aspect reads (p-4 publishing its padding, rounded-xl its
       // radius) keep Tailwind's CSS and add the aspect's declarations.
@@ -64,6 +70,7 @@ export default plugin.withOptions<PluginOptions>(
     theme: {
       extend: {
         colors: Object.assign({}, ...aspects.map((aspect) => aspect.colors)),
+        spacing: Object.assign({}, ...aspects.map((aspect) => aspect.spacing)),
       },
     },
   }),

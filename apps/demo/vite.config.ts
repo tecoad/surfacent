@@ -54,6 +54,8 @@ export default defineConfig({
       "@ui-sdk/core/color",
       ...UI_SDK_PARTS.map((part) => `@ui-sdk/react/${part}`),
       // The composer's Base UI parts, for the same reason.
+      "@base-ui/react/button",
+      "@base-ui/react/field",
       "@base-ui/react/slider",
       "@base-ui/react/switch",
     ],

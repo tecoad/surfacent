@@ -74,6 +74,7 @@ export function defineAspect(definition: AspectDefinition): Aspect {
     colorFields: definition.colorFields ?? [],
     rangeFields: definition.rangeFields ?? [],
     colors: definition.colors ?? {},
+    spacing: definition.spacing ?? {},
     modifiers: definition.modifiers ?? [],
     modifierGroups: definition.modifierGroups ?? [],
     utilityHooks: definition.utilityHooks ?? {},

@@ -8,7 +8,7 @@ type HoverTooltipProps = {
   intents: IntentAttribute[];
 };
 
-/** The hovered element's surfacent attributes, above the pointer, as code. */
+/** The hovered element's surfacent attributes and state classes, above the pointer, as code. */
 export function HoverTooltip({ x, y, intents }: HoverTooltipProps) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -34,7 +34,7 @@ export function HoverTooltip({ x, y, intents }: HoverTooltipProps) {
       {intents.map(({ name, value }) => (
         <div key={name} className="truncate">
           <span className="text-chrome-code-key">{name}</span>
-          <span className="text-chrome-soft">="{value}"</span>
+          {value !== undefined && <span className="text-chrome-soft">="{value}"</span>}
         </div>
       ))}
     </div>

@@ -47,9 +47,9 @@ In the CSS file that imports Tailwind, add the plugin with these settings:
   corner-min: 0.66;
   density-base: 1;
   density-step: 0.25;
-  density-text: 0.5;
-  type-base: 14;
-  type-ratio: 1.2;
+  density-control: 9;
+  type-size: 14;
+  type-hierarchy: 1.2;
 }
 ```
 
@@ -58,7 +58,7 @@ Keep the values as they are: people tune them later, live, from the toolbar's De
 ## 3. What changes as soon as it's installed
 
 - **data-surface**: Paints <body> with the ground tone and its ink (background and text color) and sets color-scheme. The ground follows a dimmer, `--surface-dimmer` on <html>: 0 is the darkest ground, 100 the lightest, anything between works. Without it a dark system starts at 0 and a light one at 100, and a `dark` class or data-theme="dark" on <html> pins it to 0. A background or text color on <html> or <body> fights it: remove it.
-- **data-density**: Redefines --spacing and Tailwind's --text-* sizes on <body> from density-base: at 1 nothing changes.
+- **data-density**: Redefines --spacing and Tailwind's --text-* sizes on <body> from density-base: at 1 nothing changes. Adds h-control and size-control, the one height every control takes.
 
 Everything else applies only where an attribute is set, so the app can move screen by screen. Check that it still looks right after installing, before converting anything.
 
@@ -81,6 +81,7 @@ Why it exists: Fixed backgrounds and shadows (bg-white, bg-gray-50, shadow-sm) l
 - raised is one step above what it sits on and sunken one step below; a step modifier takes more (data-surface="raised 2"). One step the other way comes back to the tone around the parent: where the element reaches its parent's edge (a slider's fill or thumb in its track, a switch's knob, a sunken footer flush with a raised card), give it 2. Steps go only with raised and sunken.
 - Every value draws its edge line inside its box, except a raised surface on a dark fill, which the top-edge light alone outlines; only a raised surface's shadows fall outside. A child flush with the edge that paints its own background (a sticky header) covers the line: inset it by 1px (mx-px mt-px).
 - An element with data-response and no data-surface (ghost buttons, menu items, list rows) is part of its plane at rest; while a response moves it, it shows only a fill at its new level, never an edge or a shadow. Those need a value (flat, raised).
+- A state switches the value with a class under a Tailwind variant, never with a conditional attribute in JSX: data-surface stays the value at rest, and aria-selected:surface-raised, aria-[current=page]:surface-raised or data-checked:surface-raised switches it (surface-raised, surface-flat, surface-sunken, surface-ground; with steps surface-raised-2, surface-raised-3, surface-sunken-2, surface-sunken-3). A class is the whole value: surface-raised is one step even on an element whose attribute has steps. The element needs data-surface or data-response; a ghost (data-response alone) becomes a painted surface in that state.
 
 **data-color** — What the element is made of: neutral, the accent (the brand color) or a hue color, solid or as a tint. Colors share one chroma, tone and step scale. On a surface it's the material; on anything else, only the ink, kept legible.
 Why it exists: Palette classes (bg-blue-500, text-red-600, bg-red-50) pick a value and ignore what's under it: the same badge reads differently on each surface, and every hue needs its own hand-picked shades. A material keeps one chroma, tone and step scale for every hue, so a color sits right on any level and its ink stays legible.
@@ -110,6 +111,7 @@ Why it exists: Palette classes (bg-blue-500, text-red-600, bg-red-50) pick a val
 - Use hue colors for meaning instead of palette colors: red for danger, orange or yellow for warnings, green for success, blue or teal for information.
 - Focus rings, native controls and chart marks keep the accent token: ring-accent, accent-accent, bg-accent/80.
 - Gradients, chart series and effects that paint with several hues read var(--hue-<name>): the hue in the light where they sit.
+- A state colors with a class under a Tailwind variant, never with a conditional attribute: data-checked:color-accent on a switch's track, aria-invalid:color-red, aria-selected:color-accent-tint (color-<color>, color-<color>-tint, color-neutral). Like the attribute, on a surface it's the material, so what sits on it follows: give a knob data-color="neutral" to keep it neutral.
 
 **data-response** — What the element answers to, in any mix. The physics is always the same: attention brings it closer, a press pushes it in. Values combine, separated by spaces.
 Why it exists: Hover and press classes (hover:bg-*, hover:shadow-*, active:scale-*) each invent their own motion, so similar controls answer differently. One law keeps every element coherent: attention brings it closer, a press pushes it in.
@@ -148,8 +150,13 @@ Why it exists: Size classes on every control (h-8, px-3, text-sm) make a dense t
 - `loose`: One step roomier than its context. Forms, settings, onboarding. When: Regions people fill in or read slowly: forms, settings, onboarding.
 - `looser`: Two steps roomier than its context. Heroes, empty states, landing sections. When: Moments that need air: heroes, empty states, landing sections.
 - Density is a context: set it on the region (a toolbar, a sidebar, a card, a form), not on each control. Everything inside follows it.
-- It owns no classes: padding, gap, size and text classes stay as they are, and scale with it. Keep them on Tailwind's scale (p-3, gap-2, h-9, size-4, text-sm): arbitrary values (p-[13px], text-[11px]) don't follow.
+- It owns no classes: padding, gap, size and text classes stay as they are, and scale with it. Keep them on the spacing scale (h-control, size-4) and text roles: arbitrary values (p-[13px], text-[11px]) don't follow.
 - Steps are relative to the context: tight inside a tight region is tighter.
+- Never choose a height. Every control people use in a row (button, field, select, segmented control, tab, menu item, list or nav row, icon button) has the control height: h-control, or size-control when square. There are no small or large sizes: a smaller or larger control is data-density on its region, or on it.
+- A part that divides a control's surface (a segmented control's items, a button inside a field) fills it: h-full (h-full aspect-square when square). The control's padding sets its size: h-control p-1 leaves the control height minus two p-1.
+- A mark drawn inside a control's box (a slider's track and thumb, a checkbox, a radio, a switch, an icon) follows the text like an icon: size-4 beside label text, or a fraction of it for a track. The box itself still has h-control: a slider's control element is h-control with the track centered, so it lines up with a field beside it and keeps a full-height target.
+- What isn't a control has no height: cards, panels, badges and chips in text take their content and padding.
+- Gaps and paddings stay Tailwind classes, chosen by relation from a few steps: gap-1.5 or gap-2 between the parts of one thing (an icon and its text, a label and its field), gap-3 between the items of a set (gap-x-6 side by side), gap-6 between groups, gap-12 between the sections of a page. A container's padding is larger than the gap inside it.
 
 **data-text** — What the text is: a role that sets its size, line height, letter spacing and, for titles, weight, and how much it stands out. Everything inside inherits it until another role.
 Why it exists: Size, weight and gray classes chosen per element drift apart, so two card titles end up at two sizes. A role says what the text is; its size, line height, tracking, weight and ink come from the role and from the density around it.
@@ -167,6 +174,7 @@ Why it exists: Size, weight and gray classes chosen per element drift apart, so 
 - Its ink is a modifier after the role: data-text="label muted" for secondary text (was text-ink-muted), "caption faint" for tertiary (was text-ink-faint); no modifier is full ink. One ink at most: never muted and faint together. Hover colors (hover:text-ink) stay as classes.
 - Keep brand and status colors, font-mono, font-medium on labels, uppercase, tabular-nums and truncation: a role owns size, line height, letter spacing, the weight of titles and the ink level.
 - Sizes follow density: a label in a tight toolbar is smaller, and a caption next to it shrinks in proportion.
+- A state changes the ink with the ink colors under a Tailwind variant: aria-selected:text-ink brings a muted label back to full ink (text-ink, text-ink-muted, text-ink-faint).
 
 ## 5. From classes to attributes
 
@@ -176,6 +184,7 @@ Convert an element in one go: set its attribute, remove the classes it replaces,
 
 Replaces neutral backgrounds (bg-white, bg-gray-*, bg-neutral-*, dark:bg-*), neutral text colors (text-gray-*, dark:text-*), neutral border/ring/divide colors and box shadows (shadow-*).
 
+- Intents that change with a state (data-surface={active ? "raised" : undefined}, data-color={checked ? "accent" : undefined}) keep their value at rest in the attribute and switch with a class under the state's variant: aria-[current=page]:surface-raised, aria-checked:color-accent, aria-selected:text-ink.
 - Cards, popovers, dialogs, menus and filled buttons: `raised`. Remove bg-white and shadow-*.
 - Outlined groups, rows and chips that keep the tone of what they sit on: `flat`. Remove their border-gray-* (the hairline is drawn for them).
 - Inputs, wells, tracks and code blocks, darker and recessed: `sunken`.
@@ -211,7 +220,8 @@ Replaces border-radius utilities (rounded, rounded-*, rounded-t-*, rounded-s-* a
 
 - Remove size props and size variants from components: each keeps one base size, the medium one.
 - A small variant becomes data-density="tight": on the region that holds them (a toolbar, a table, a sidebar), or on one control that should recede. A large one becomes `loose`.
-- Keep spacing, sizes and text on Tailwind's scale (p-3, h-9, size-4); move arbitrary values (h-[34px], p-[13px]) to the nearest step, or they won't follow.
+- Keep spacing, sizes and text on Tailwind's scale (p-3, gap-2, size-4); move arbitrary values (h-[34px], p-[13px]) to the nearest step, or they won't follow.
+- Control heights become h-control: h-8, h-9 and h-10 on buttons, fields, selects, tabs, menu items and list rows, size-8 or size-9 on icon buttons (size-control). Parts with their own height inside a control (h-7 items in a segmented control) become h-full.
 
 ### data-text
 

@@ -1,13 +1,34 @@
 import { Minus, Plus } from "lucide-react";
 import { useSyncExternalStore, type ReactNode } from "react";
-import { cx } from "../ui";
+import ComposerButton from "./Button";
+import ComposerInput from "./Input";
 import ComposerSlider from "./Slider";
 import ComposerSwitch from "./Switch";
 
 const COMPONENTS = [
   { id: "slider", label: "Slider", component: ComposerSlider },
   { id: "switch", label: "Switch", component: ComposerSwitch },
+  { id: "input", label: "Input", component: ComposerInput },
+  { id: "button", label: "Button", component: ComposerButton },
 ];
+
+/**
+ * Every component twice, the page's default: side by side in a row, then
+ * stacked in a column. In the row each ends with its control box, so aligning
+ * their bottoms lines the boxes up, h-control each.
+ */
+function AllComponents() {
+  const each = () => COMPONENTS.map(({ id, component: Component }) => <Component key={id} />);
+  return (
+    <div className="grid justify-items-center gap-12">
+      <div className="flex flex-wrap items-end justify-center gap-x-6 gap-y-3">{each()}</div>
+      <div className="flex flex-col items-start gap-3">{each()}</div>
+    </div>
+  );
+}
+
+/** The menu: all of them, then each one alone. */
+const PAGES = [{ id: "all", label: "All", component: AllComponents }, ...COMPONENTS];
 
 /** How far the left column can rise (raised) or sink (sunken) from the page: up to the surface's 3 steps. */
 const MAX_LEVEL = 3;
@@ -23,7 +44,7 @@ const subscribe = (onChange: () => void) => {
 function useHashState() {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash);
   const [id, value] = hash.replace(/^#\/?/, "").split("/");
-  const active = COMPONENTS.find((entry) => entry.id === id) ?? COMPONENTS[0];
+  const active = PAGES.find((entry) => entry.id === id) ?? PAGES[0];
   const parsed = Number.parseInt(value ?? "", 10);
   const level = Number.isNaN(parsed) ? DEFAULT_LEVEL : Math.max(-MAX_LEVEL, Math.min(MAX_LEVEL, parsed));
   const go = (next: { id?: string; level?: number }) => {
@@ -50,7 +71,7 @@ function LevelButton({ label, children, ...props }: { label: string; children: R
       data-surface="flat"
       data-response="hover click"
       data-corner="concentric"
-      className="grid size-8 place-items-center outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-50"
+      className="grid size-control place-items-center outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-50"
       {...props}
     >
       {children}
@@ -85,19 +106,16 @@ export default function Composer() {
       </main>
 
       <aside data-surface="flat" data-corner="1" className="flex w-full max-w-[280px] flex-col gap-0.5 p-3">
-        {COMPONENTS.map((entry) => (
+        {PAGES.map((entry) => (
           <button
             key={entry.id}
             onClick={() => go({ id: entry.id })}
-            data-surface={entry === active ? "raised" : undefined}
-            data-response={entry === active ? "hover click" : undefined}
+            data-response="hover click"
             data-corner="concentric"
-            data-text={entry === active ? "label" : "label muted"}
+            data-text="label muted"
             aria-current={entry === active ? "page" : undefined}
-            className={cx(
-              "flex h-8 items-center px-2.5 text-left",
-              entry === active ? "font-medium" : "hover:bg-ink/5 hover:text-ink",
-            )}
+            // At rest a muted ghost; the current page a raised surface in full ink.
+            className="flex h-control items-center px-inset text-left hover:text-ink aria-[current=page]:surface-raised aria-[current=page]:text-ink aria-[current=page]:font-medium"
           >
             {entry.label}
           </button>

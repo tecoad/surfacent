@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agentGuide, aspects, getAspect, intentError, migrationPrompt, suggestGuide, valueTokens } from "../src/index.ts";
+import { agentGuide, aspects, getAspect, intentClasses, intentError, migrationPrompt, suggestGuide, valueTokens } from "../src/index.ts";
 
 test("every aspect says why it exists, and every value and modifier when it fits", () => {
   for (const aspect of aspects) {
@@ -45,4 +45,22 @@ test("accepted suggestions appear in the migration prompt, by page", () => {
   });
   assert.match(prompt, /### Elements already decided/);
   assert.match(prompt, /#### \/demo\/\n\n- \*\*button "Deploy"\*\* \(src\/ColorLab\.tsx:49:7\)/);
+});
+
+test("states switch intents with classes that stand for their values", () => {
+  for (const name of ["surface-raised", "surface-ground", "color-accent", "color-red-tint", "color-neutral"]) {
+    assert.ok(intentClasses.has(name), name);
+  }
+  assert.equal(intentClasses.get("color-accent"), "color");
+  // A surface class resets what any other value set, so it can stand in for the attribute.
+  const classes = getAspect("surface")!.classes!({} as never);
+  const raised = JSON.stringify(classes["surface-raised"]);
+  for (const property of ["--surface-dz-rest", "--surface-shadow", "--surface-n", "--surface-l-target", "--surface-z", "background-color"]) {
+    assert.ok(raised.includes(property), property);
+  }
+  // Its steps too: surface-raised is one step whatever the attribute says, surface-raised-2 two.
+  assert.match(raised, /"--surface-steps":"1"/);
+  assert.match(JSON.stringify(classes["surface-raised-2"]), /"--surface-steps":"2"/);
+  assert.match(JSON.stringify(classes["surface-sunken-3"]), /"--surface-steps":"3"/);
+  assert.equal(classes["surface-flat-2"], undefined);
 });

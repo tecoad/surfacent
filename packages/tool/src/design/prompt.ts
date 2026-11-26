@@ -8,11 +8,10 @@ import { findElement } from "./preview";
 /** Instruction + note for one annotation. */
 export function composeComment(annotation: Pick<Annotation, "comment" | "aspects" | "cssClasses" | "selector">): string {
   if (!hasChanges(annotation.aspects)) return annotation.comment;
-  const lines = describeChanges(annotation.aspects);
+  const lines = describeChanges(annotation.aspects, annotation.cssClasses ?? "");
   // What the CSS can't see around the element, read from the page while the preview shows.
   const element = findElement(annotation.selector);
   if (element) lines.push(...inspectElement(element, Object.keys(annotation.aspects)));
-  if (annotation.cssClasses) lines.push(`Current classes: ${annotation.cssClasses}`);
   if (annotation.comment) lines.push(`Note: ${annotation.comment}`);
   return lines.join("\n");
 }
@@ -58,11 +57,15 @@ export function fromServerAnnotation(annotation: Annotation): Annotation {
   return { ...annotation, aspects, comment };
 }
 
-/** The guide placed once at the top of a copied prompt, for the aspects in use. */
+/**
+ * The guide placed once at the top of a copied prompt, for the aspects in use,
+ * only when a change comes with words of its own to interpret. Attribute
+ * changes alone are exact: they need no guide.
+ */
 export function guideFor(annotations: Annotation[]): string {
   const keys = new Set<string>();
   for (const annotation of annotations) {
-    if (hasChanges(annotation.aspects)) for (const key of Object.keys(annotation.aspects)) keys.add(key);
+    if (hasChanges(annotation.aspects) && annotation.comment.trim()) for (const key of Object.keys(annotation.aspects)) keys.add(key);
   }
   return keys.size ? agentGuide([...keys]) : "";
 }

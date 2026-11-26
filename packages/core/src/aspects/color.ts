@@ -1,6 +1,6 @@
 import { defineAspect } from "../define.ts";
 import type { AspectValue, CssRules } from "../types.ts";
-import { ELEVATED, NEUTRAL_MATERIAL } from "./surface.ts";
+import { ELEVATED, NEUTRAL_MATERIAL, SURFACE_L_TARGET } from "./surface.ts";
 
 // Color is what an element is made of. A material has a tone on the page plane
 // and a step scale: each level up moves it that many steps lighter, each level
@@ -266,7 +266,24 @@ export default defineAspect({
       "Use hue colors for meaning instead of palette colors: red for danger, orange or yellow for warnings, green for success, blue or teal for information.",
       "Focus rings, native controls and chart marks keep the accent token: ring-accent, accent-accent, bg-accent/80.",
       "Gradients, chart series and effects that paint with several hues read var(--hue-<name>): the hue in the light where they sit.",
+      "A state colors with a class under a Tailwind variant, never with a conditional attribute: data-checked:color-accent on a switch's track, aria-invalid:color-red, aria-selected:color-accent-tint (color-<color>, color-<color>-tint, color-neutral). Like the attribute, on a surface it's the material, so what sits on it follows: give a knob data-color=\"neutral\" to keep it neutral.",
     ],
+  },
+  // A color under a state: data-checked:color-accent, aria-invalid:color-red,
+  // and the tints, color-red-tint. Like the attribute, on a surface it's the
+  // material, anywhere else the ink. Each resets what another color set: a
+  // tint's tone and colored text.
+  classes: (): Record<string, CssRules> => {
+    const plain = { "--surface-l-target": SURFACE_L_TARGET, color: "var(--surface-ink)" };
+    const ink = (id: number, hue: string) => ({ "--ink-material": String(id), "--ink-hue": hue, ...COLORED_INK });
+    const classes: Record<string, CssRules> = {
+      "color-neutral": { [`&${SURFACE}`]: { ...NEUTRAL_MATERIAL, ...plain }, [`&${NOT_SURFACE}`]: { color: "var(--surface-ink)" } },
+    };
+    for (const { value, id, hue } of MATERIALS) {
+      classes[`color-${value}`] = { [`&${SURFACE}`]: { ...solid(id, hue), ...plain }, [`&${NOT_SURFACE}`]: ink(id, hue) };
+      classes[`color-${value}-tint`] = { [`&${SURFACE}`]: { ...tint(id, hue), ...COLORED_INK }, [`&${NOT_SURFACE}`]: ink(id, hue) };
+    }
+    return classes;
   },
   previewCss: ({ is }): CssRules => ({
     [`[data-design-preview~="color"]${SURFACE}`]: {

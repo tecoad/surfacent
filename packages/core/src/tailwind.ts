@@ -1,5 +1,5 @@
 import plugin, { type PluginAPI } from "tailwindcss/plugin";
-import { aspects, cssContext, resolveSettings, settingsToVars } from "./index.ts";
+import { aspects, cssContext, isStrict, resolveSettings, settingsToVars, STRICT, strictTheme } from "./index.ts";
 import type { PluginOptions } from "./types.ts";
 
 type UtilityValues = NonNullable<NonNullable<Parameters<PluginAPI["matchUtilities"]>[1]>["values"]>;
@@ -20,13 +20,16 @@ function spacingValues(theme: PluginAPI["theme"]): UtilityValues {
   }) as UtilityValues;
 }
 
-/** Values of a hooked radius utility: the theme's radii (`xl`, `DEFAULT` for bare `rounded`…), arbitrary ones as written. */
-function radiusValues(theme: PluginAPI["theme"]): UtilityValues {
-  const named = Object.entries((theme("borderRadius") ?? {}) as Record<string, unknown>).filter(
-    (entry): entry is [string, string] => typeof entry[1] === "string",
-  );
-  // `rounded-full` is calc(infinity * 1px) in Tailwind's CSS, not the theme's 9999px.
-  return Object.fromEntries([...named, ["full", "calc(infinity * 1px)"]]) as UtilityValues;
+/** Tailwind theme namespaces (`--radius-*`) by the config key that replaces them. */
+const THEME_KEYS: Record<string, string> = {
+  color: "colors",
+  radius: "borderRadius",
+  text: "fontSize",
+  shadow: "boxShadow",
+  "inset-shadow": "insetShadow",
+};
+for (const namespace of strictTheme) {
+  if (!THEME_KEYS[namespace]) throw new Error(`[surfacent] Unknown Tailwind theme namespace "${namespace}" in strictTheme`);
 }
 
 /**
@@ -35,43 +38,51 @@ function radiusValues(theme: PluginAPI["theme"]): UtilityValues {
  * ```css
  * @import "tailwindcss";
  * @plugin "surfacent/tailwind" {
- *   tone-ground-min: 0.17;
- *   tone-ground-max: 0.97;
- *   tone-step: 0.03;
+ *   surface-ground-min: 0.17;
+ *   surface-ground-max: 0.97;
+ *   surface-step: 0.03;
+ *   strict: 1;
  * }
  * ```
  *
- * Settings become CSS variables on :root, so the toolbar can preview changes
- * live before writing them back to this block.
+ * Settings become CSS variables on :root (`--config-surface-step`), so the
+ * toolbar can preview changes live before writing them back to this block.
+ * `strict: 1` turns off Tailwind's scales that the aspects replace (colors,
+ * radii, text sizes, shadows), so their classes can't come back.
  */
 export default plugin.withOptions<PluginOptions>(
   (options = {}) =>
-    ({ addBase, addUtilities, matchUtilities, theme }) => {
+    ({ addBase, matchUtilities, theme }) => {
       const values = resolveSettings(options);
-      addBase({ ":root": settingsToVars(values) });
+      addBase({ ":root": { ...settingsToVars(values), [STRICT.variable]: isStrict(options) ? "1" : "0" } });
       for (const aspect of aspects) addBase(aspect.css(cssContext(aspect, values)));
 
-      // Classes that stand for values under a variant (aria-selected:surface-raised).
+      // Each value as a class, for states and breakpoints (aria-selected:surface-raised):
+      // a functional utility on the aspect's root, whose values are what follows
+      // it (`raised-2`), so values with a dot work too (corner-0.5).
       for (const aspect of aspects) {
-        const classes = aspect.classes?.(cssContext(aspect, values)) ?? {};
-        addUtilities(Object.fromEntries(Object.entries(classes).map(([name, rules]) => [`.${name}`, rules])));
+        const prefix = `${aspect.key}-`;
+        const classes = Object.entries(aspect.classes?.(cssContext(aspect, values)) ?? {});
+        if (!classes.length) continue;
+        const rulesOf = new Map(
+          classes.map(([name, rules]) => {
+            if (!name.startsWith(prefix)) throw new Error(`[surfacent] Class "${name}" of "${aspect.key}" must be named ${prefix}<value>`);
+            return [name.slice(prefix.length), rules] as const;
+          }),
+        );
+        matchUtilities(
+          { [aspect.key]: (value) => (rulesOf.get(value) ?? {}) as Record<string, string> },
+          { values: Object.fromEntries([...rulesOf.keys()].map((value) => [value, value])) },
+        );
       }
 
-      // Classes an aspect reads (p-4 publishing its padding, rounded-xl its
-      // radius) keep Tailwind's CSS and add the aspect's declarations.
-      const scales = { spacing: spacingValues(theme), radius: radiusValues(theme) };
+      // Classes an aspect reads (p-4 publishing its padding) keep Tailwind's
+      // CSS and add the aspect's declarations.
+      const spacing = spacingValues(theme);
       for (const aspect of aspects) {
-        for (const [root, hook] of Object.entries(aspect.utilityHooks)) {
-          matchUtilities({ [root]: (value) => hook.declarations(value) }, { values: scales[hook.scale] });
-        }
+        for (const [root, hook] of Object.entries(aspect.utilityHooks)) matchUtilities({ [root]: hook }, { values: spacing });
       }
     },
-  () => ({
-    theme: {
-      extend: {
-        colors: Object.assign({}, ...aspects.map((aspect) => aspect.colors)),
-        spacing: Object.assign({}, ...aspects.map((aspect) => aspect.spacing)),
-      },
-    },
-  }),
+  // Strict: a theme key given without `extend` clears Tailwind's defaults in that namespace.
+  (options = {}) => (isStrict(options) ? { theme: Object.fromEntries(strictTheme.map((namespace) => [THEME_KEYS[namespace]!, {}])) } : {}),
 );

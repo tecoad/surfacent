@@ -15,7 +15,7 @@ const APPLYING = `How to apply an annotation:
 - It names one element: \`sourceFile\` is path:line:column of its JSX, \`elementPath\` its CSS path in the page, \`cssClasses\` its classes now.
 - \`intents\` are the data attributes to set on it, by aspect: { "text": "title muted" } means data-text="title muted"; null removes the attribute. \`instruction\` says the same in words and lists the classes each aspect now owns: remove them.
 - \`notes\` are what the CSS can't see around the element (a rounded parent that isn't a shape, a padded wrapper, padding set outside Tailwind classes): fix those too.
-- Keep layout and spacing, radius unless it sets data-corner, text sizes unless it sets data-text, and brand colors unless it sets data-color. Replace fixed neutral colors inside it with text-ink*, border-edge, divide-edge.
+- Keep layout and spacing, radius unless it sets data-corner, text sizes unless it sets data-text, and brand colors unless it sets data-color. Remove fixed neutral colors inside it: borders and dividers keep their width without a color (border, divide-y), secondary text becomes data-text="muted" or "faint".
 - Then call surfacent_resolve with a one-line summary: the toolbar removes the note's marker. A note that only asks a question: answer it in your reply to the user, then resolve it with a short summary of the answer. A note you won't do: surfacent_dismiss with the reason.`;
 
 /** A suggestion request as the agent gets it: the page and its candidates, by id. */
@@ -101,7 +101,7 @@ export function createMcpServer(api: Api): McpServer {
           .array(
             z.object({
               candidateId: z.string(),
-              intents: z.record(z.string(), z.string().nullable()).describe('By aspect, as the attribute holds it: { "surface": "raised", "response": "hover click" }.'),
+              intents: z.record(z.string(), z.string().nullable()).describe('By aspect, as the attribute holds it: { "surface": "raised", "response": "hover press" }.'),
               reason: z.string().describe("What the element is, and why these intents fit it. One line."),
             }),
           )

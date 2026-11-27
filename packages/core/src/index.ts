@@ -22,7 +22,7 @@ import type {
 export type * from "./types.ts";
 export { defineAspect } from "./define.ts";
 export { nestingChain, property } from "./chain.ts";
-export { DARK_SELECTOR, DIMMER, LIGHT_FILL_L } from "./theme.ts";
+export { DARK_SELECTOR, DIMMER, GROUND, LIGHT_FILL_L } from "./theme.ts";
 
 /**
  * The layers of the tool, in the order they appear in the UI and in prompts.
@@ -62,6 +62,22 @@ export const rangeFields: readonly RegisteredRangeField[] = Object.freeze(
   aspects.flatMap((aspect) => aspect.rangeFields.map((field) => ({ ...field, aspect: aspect.key }))),
 );
 
+/**
+ * The `@plugin` option that turns off the Tailwind scales the aspects replace
+ * (their `strictTheme`), and its variable on :root, 1 or 0, which the toolbar
+ * reads. Not a design setting: it changes which classes exist.
+ */
+export const STRICT = { option: "strict", variable: "--config-strict" } as const;
+
+/** The Tailwind theme namespaces `strict` turns off, from every aspect. */
+export const strictTheme: readonly string[] = Object.freeze(aspects.flatMap((aspect) => aspect.strictTheme));
+
+/** Whether a `@plugin` options block turns `strict` on. */
+export function isStrict(options: PluginOptions = {}): boolean {
+  const value = options[STRICT.option];
+  return value === true || Number(value) === 1;
+}
+
 /** The classes aspects add for states and breakpoints (surface-raised, color-accent…): each name with its aspect's key. */
 export const intentClasses: ReadonlyMap<string, string> = new Map(
   aspects.flatMap((aspect) => Object.keys(aspect.classes?.(cssContext(aspect)) ?? {}).map((name) => [name, aspect.key] as const)),
@@ -100,12 +116,17 @@ export function settingFromCss(setting: AspectSetting, css: string): number | un
   return index < 0 ? undefined : index;
 }
 
-/** `{ "tone-step": 0.03 }` → `{ "--tone-step": "0.03" }` */
+/** A setting's CSS variable on :root: `surface-step` → `--config-surface-step`. */
+export function settingVar(key: string): string {
+  return `--config-${key}`;
+}
+
+/** `{ "surface-step": 0.03 }` → `{ "--config-surface-step": "0.03" }` */
 export function settingsToVars(values: SettingValues): Record<string, string> {
   const vars: Record<string, string> = {};
   for (const [key, value] of Object.entries(values)) {
     const setting = getSetting(key);
-    if (setting) vars[`--${key}`] = cssValue(setting, value);
+    if (setting) vars[settingVar(key)] = cssValue(setting, value);
   }
   return vars;
 }
@@ -231,7 +252,10 @@ export function agentGuide(keys: readonly string[] = aspects.map((aspect) => asp
       guide += `- \`${option.value}\`${fallback}: ${option.description} When: ${option.when}\n`;
     }
     for (const option of aspect.modifiers) {
-      guide += `- \`${option.value}\`, after a value (\`${aspect.values[0]?.value} ${option.value}\`): ${option.description} When: ${option.when}\n`;
+      const where = aspect.modifiersAlone
+        ? `after a value or alone (\`${aspect.values[0]?.value} ${option.value}\`, \`${option.value}\`)`
+        : `after a value (\`${aspect.values[0]?.value} ${option.value}\`)`;
+      guide += `- \`${option.value}\`, ${where}: ${option.description} When: ${option.when}\n`;
     }
     for (const note of aspect.agent.notes ?? []) guide += `- ${note}\n`;
   }
@@ -261,16 +285,21 @@ export function intentError(key: string, value: string | null): string | null {
     return unknown.length ? `${aspect.attribute} takes any mix of ${values.join(", ")}; not ${unknown.join(", ")}.` : null;
   }
   const [first, ...rest] = tokens;
-  if (!values.includes(first!)) {
-    return `${aspect.attribute} takes one of ${values.join(", ")}${modifiers.length ? `, then optionally ${modifiers.join(", ")}` : ""}; not "${first}".`;
+  // Modifiers alone keep the inherited value: data-text="muted".
+  const alone = Boolean(aspect.modifiersAlone) && modifiers.includes(first!);
+  const main = alone ? null : first!;
+  if (!alone && !values.includes(first!)) {
+    const then = modifiers.length ? `, then optionally ${modifiers.join(", ")}${aspect.modifiersAlone ? `, or those alone` : ""}` : "";
+    return `${aspect.attribute} takes one of ${values.join(", ")}${then}; not "${first}".`;
   }
-  const unknown = rest.filter((token) => !modifiers.includes(token));
+  const after = alone ? tokens : rest;
+  const unknown = after.filter((token) => !modifiers.includes(token));
   if (unknown.length) return `${aspect.attribute} takes ${modifiers.length ? `the modifiers ${modifiers.join(", ")}` : "no modifiers"} after its value; not ${unknown.join(", ")}.`;
   for (const group of aspect.modifierGroups) {
-    const picked = rest.filter((token) => group.values.includes(token));
+    const picked = after.filter((token) => group.values.includes(token));
     if (picked.length > 1) return `${aspect.attribute}: ${picked.join(" and ")} exclude one another (${group.label}).`;
-    if (picked.length && !groupApplies(group, first!)) {
-      return `${aspect.attribute}: ${group.label.toLowerCase()} (${picked.join(", ")}) only go with ${group.appliesTo!.join(" or ")}; not ${first}.`;
+    if (picked.length && !groupApplies(group, main)) {
+      return `${aspect.attribute}: ${group.label.toLowerCase()} (${picked.join(", ")}) only go with ${group.appliesTo!.join(" or ")}; not ${main ?? "alone"}.`;
     }
   }
   return null;

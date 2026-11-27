@@ -18,8 +18,8 @@ import { copyTextToClipboard } from "../utils/clipboard";
 import { loadAllAnnotations } from "../utils/storage";
 import type { Annotation } from "../types";
 import { composeComment } from "./prompt";
-import { migrationPrompt } from "./aspects";
-import { readVars } from "./setting-values";
+import { migrationPrompt, STRICT, strictTheme } from "./aspects";
+import { readStrict, readVars, saveOptions } from "./setting-values";
 import type { ToolbarSettings } from "../components/page-toolbar-css";
 import { McpStart } from "./mcp-start";
 import { useMcpSetup } from "./mcp-setup";
@@ -68,6 +68,40 @@ function MigrateButton() {
       {copied && <Check aria-hidden="true" absoluteStrokeWidth strokeWidth={1.5} className="size-3.5 text-chrome-green" />}
       {copied ? "Prompt copied" : "Copy migration prompt"}
     </button>
+  );
+}
+
+/**
+ * `strict` in the @plugin block: Tailwind's scales that the attributes replace
+ * are off, so their classes can't come back. Saved at once through the dev
+ * server, and the CSS rebuilds with it; without one, a prompt is copied.
+ */
+function StrictToggle() {
+  const [on, setOn] = useState(readStrict);
+  const [note, setNote] = useState("");
+  const change = async (next: boolean) => {
+    setOn(next);
+    setNote("");
+    try {
+      await saveOptions({ [STRICT.option]: next ? "1" : "0" });
+    } catch {
+      setOn(readStrict());
+      await copyTextToClipboard(
+        `In the CSS file that contains \`@plugin "surfacent/tailwind"\`, set \`${STRICT.option}: ${next ? 1 : 0};\` inside its block, keeping the other options as they are.`,
+      );
+      setNote("No dev server: a prompt to set it is copied.");
+    }
+  };
+  return (
+    <ToggleRow
+      label="Strict"
+      help={
+        note ||
+        `Turns off Tailwind's scales that the attributes replace (${strictTheme.map((namespace) => `--${namespace}-*`).join(", ")}), so classes like bg-red-500, rounded-lg, text-sm and shadow-md can't come back. Saved to the @plugin block.`
+      }
+      checked={on}
+      onCheckedChange={change}
+    />
   );
 }
 
@@ -151,6 +185,9 @@ export function SettingsPanel({
           checked={settings.autoClearAfterCopy}
           onCheckedChange={(autoClearAfterCopy) => onSettingsChange({ autoClearAfterCopy })}
         />
+      </Group>
+      <Group label="Tailwind">
+        <StrictToggle />
       </Group>
       <Group label="Migrate an app">
         <p className="m-0 text-ag-xs font-light text-chrome-muted">

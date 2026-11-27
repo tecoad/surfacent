@@ -23,7 +23,7 @@ export function nestingChain({
   selector: string;
   /**
    * Chained properties (without dashes) and the parent value of top-level
-   * elements, e.g. `{ "surface-l": "var(--tone-ground)" }`. Each element
+   * elements, e.g. `{ "_surface-l": "var(--_surface-ground)" }`. Each element
    * computes `--<name>` and reads its parent's as `--<name>-parent`.
    */
   values: Record<string, string>;

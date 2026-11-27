@@ -1,12 +1,12 @@
 // The dimmer: where the page sits between its darkest ground (0) and its
 // lightest (100). The dock's slider previews the control a visitor would get:
-// it writes `--surface-dimmer` on <html>, kept in this browser, never saved to
+// it writes `--config-surface-dimmer` on <html>, kept in this browser, never saved to
 // the @plugin block. Light and dark follow from the ground: below the ink
 // threshold the page gets the `dark` class and a dark color-scheme, so `dark:`
 // utilities and native controls stay in step.
 
 import { useEffect, useState } from "react";
-import { DIMMER, LIGHT_FILL_L } from "./aspects";
+import { DIMMER, GROUND, LIGHT_FILL_L } from "./aspects";
 
 const STORAGE_KEY = "surfacent-dimmer";
 
@@ -20,7 +20,7 @@ function readDimmer(): number {
 /** Puts the `dark` class and color-scheme in step with the ground. Changes nothing that's already right. */
 function syncPolarity() {
   const html = root();
-  const ground = Number.parseFloat(getComputedStyle(html).getPropertyValue("--tone-ground"));
+  const ground = Number.parseFloat(getComputedStyle(html).getPropertyValue(GROUND));
   if (!Number.isFinite(ground)) return;
   const dark = ground < LIGHT_FILL_L;
   if (html.classList.contains("dark") !== dark) html.classList.toggle("dark", dark);

@@ -1,8 +1,7 @@
 /*
  * An app before its migration: Tailwind's own scales (unlike the demo, which
- * turns the text scale off) and the surfacent plugin installed with its
- * defaults, as step 2 of the migration prompt leaves it. Suggestions preview
- * on top of it.
+ * is strict) and the surfacent plugin installed with its defaults, as step 2
+ * of the migration prompt leaves it. Suggestions preview on top of it.
  */
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));

@@ -10,8 +10,9 @@ import {
   FieldGroup,
   fieldRow,
   HexRow,
-  InfoTip,
+  LabelTip,
   labelText,
+  ResetButton,
   primaryButton,
   secondaryButton,
   Segmented,
@@ -19,14 +20,13 @@ import {
   toOklch,
 } from "surfacent-ui";
 import { copyTextToClipboard } from "../utils/clipboard";
-import { cssValue, normalizeSetting, settings, type AspectSetting, type ColorField, type RangeField } from "./aspects";
+import { cssValue, normalizeSetting, settings, settingVar, type AspectSetting, type ColorField, type RangeField } from "./aspects";
 import { DESIGN_PANELS, panelGroups, type DesignPanelId } from "./design-panels";
 import { settingsPrompt } from "./prompt";
 import { formatSetting, HUE_TRACK } from "./setting-format";
-import { clearOverrides, clearOverridesAfterUpdate, readPersisted, readVars, root, type Status, type Values } from "./setting-values";
+import { clearOverrides, clearOverridesAfterUpdate, ENDPOINT, readPersisted, readVars, root, saveOptions, type Status, type Values } from "./setting-values";
 
 /** Served by `surfacent()` from `surfacent/vite` during development. */
-const ENDPOINT = "/__surfacent/settings";
 
 /** Keys stay with the field (the toolbar's shortcuts don't fire), except Escape, which closes the panel. */
 const keepKeys = (event: KeyboardEvent) => {
@@ -39,17 +39,20 @@ function SettingSlider({
   value,
   dirty,
   onChange,
+  onReset,
 }: {
   setting: AspectSetting;
   value: number;
   dirty: boolean;
+  /** Back to the saved value. */
+  onReset: () => void;
   onChange: (value: number) => void;
 }) {
   return (
     <div className={fieldRow}>
       <span data-modified={dirty || undefined} className={cx(labelText, "flex min-w-0 items-center gap-0.5")}>
-        <span className="truncate">{setting.label}</span>
-        {setting.description && <InfoTip label={`About ${setting.label.toLowerCase()}`}>{setting.description}</InfoTip>}
+        <LabelTip text={setting.label} help={setting.description} />
+        {dirty && <ResetButton label={setting.label} onReset={onReset} />}
       </span>
       <div onKeyDown={keepKeys}>
         <AdjustSlider
@@ -74,18 +77,21 @@ function SettingOptions({
   value,
   dirty,
   onChange,
+  onReset,
 }: {
   setting: AspectSetting;
   value: number;
   dirty: boolean;
+  /** Back to the saved value. */
+  onReset: () => void;
   onChange: (value: number) => void;
 }) {
   const options = setting.options ?? [];
   return (
     <div className="grid gap-1.5">
       <span data-modified={dirty || undefined} className={cx(labelText, "flex min-h-6 min-w-0 items-center gap-0.5")}>
-        <span className="truncate">{setting.label}</span>
-        {setting.description && <InfoTip label={`About ${setting.label.toLowerCase()}`}>{setting.description}</InfoTip>}
+        <LabelTip text={setting.label} help={setting.description} />
+        {dirty && <ResetButton label={setting.label} onReset={onReset} />}
       </span>
       <div onKeyDown={keepKeys}>
         <Segmented
@@ -109,18 +115,21 @@ function RangeSetting({
   value,
   dirty,
   onChange,
+  onReset,
 }: {
   field: RangeField;
   value: [number, number];
   dirty: boolean;
+  /** Back to the saved value. */
+  onReset: () => void;
   onChange: (value: [number, number]) => void;
 }) {
   const low = end(field, "min");
   return (
     <div className="grid gap-1.5">
       <span data-modified={dirty || undefined} className={cx(labelText, "flex min-h-6 min-w-0 items-center gap-0.5")}>
-        <span className="truncate">{field.label}</span>
-        {field.description && <InfoTip label={`About ${field.label.toLowerCase()}`}>{field.description}</InfoTip>}
+        <LabelTip text={field.label} help={field.description} />
+        {dirty && <ResetButton label={field.label} onReset={onReset} />}
       </span>
       <div onKeyDown={keepKeys}>
         <AdjustRange
@@ -151,11 +160,14 @@ function ColorSetting({
   color,
   dirty,
   onChange,
+  onReset,
 }: {
   field: ColorField;
   /** The color as CSS, from its channels. */
   color: string;
   dirty: boolean;
+  /** Back to the saved value. */
+  onReset: () => void;
   onChange: (css: string) => void;
 }) {
   return (
@@ -164,6 +176,7 @@ function ColorSetting({
         name={field.label}
         help={field.description}
         modified={dirty}
+        onReset={onReset}
         hex={color}
         space="oklch"
         opacities={false}
@@ -203,7 +216,7 @@ export function DesignPanel({ panel }: { panel: DesignPanelId }) {
 
   const change = (setting: AspectSetting, raw: unknown) => {
     const value = normalizeSetting(setting, raw);
-    root().style.setProperty(`--${setting.key}`, cssValue(setting, value));
+    root().style.setProperty(settingVar(setting.key), cssValue(setting, value));
     setValues((previous) => ({ ...previous, [setting.key]: value }));
     setStatus("idle");
   };
@@ -215,6 +228,12 @@ export function DesignPanel({ panel }: { panel: DesignPanelId }) {
     change(channel(field, "lightness"), color.l);
     change(channel(field, "chroma"), color.c);
     if (color.h !== null) change(channel(field, "hue"), color.h);
+  };
+  /** Back to the saved values: the live overrides go, so the stylesheet's show again. */
+  const revert = (...list: AspectSetting[]) => {
+    clearOverrides(list.map((setting) => setting.key));
+    setValues((previous) => ({ ...previous, ...Object.fromEntries(list.map((setting) => [setting.key, persisted[setting.key]!])) }));
+    setStatus("idle");
   };
   const valueOf = (setting: AspectSetting) => values[setting.key] ?? setting.default;
 
@@ -230,13 +249,7 @@ export function DesignPanel({ panel }: { panel: DesignPanelId }) {
       // Normalized here, with the current registry.
       const options: Record<string, string> = {};
       for (const setting of settings) options[setting.key] = String(normalizeSetting(setting, values[setting.key]));
-      const response = await fetch(ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ options }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? response.statusText);
+      await saveOptions(options);
       setPersisted(values);
       setStatus("saved");
       clearOverridesAfterUpdate();
@@ -310,6 +323,7 @@ export function DesignPanel({ panel }: { panel: DesignPanelId }) {
                   color={`oklch(${channels.map(valueOf).join(" ")})`}
                   dirty={channels.some((setting) => valueOf(setting) !== persisted[setting.key])}
                   onChange={(css) => changeColor(field, css)}
+                  onReset={() => revert(...channels)}
                 />
               );
             }
@@ -326,6 +340,7 @@ export function DesignPanel({ panel }: { panel: DesignPanelId }) {
                     change(ends[0], low);
                     change(ends[1], high);
                   }}
+                  onReset={() => revert(...ends)}
                 />
               );
             }
@@ -340,6 +355,7 @@ export function DesignPanel({ panel }: { panel: DesignPanelId }) {
                   value={value}
                   dirty={isDirty}
                   onChange={(next) => change(setting, next)}
+                  onReset={() => revert(setting)}
                 />
               );
             }
@@ -349,6 +365,7 @@ export function DesignPanel({ panel }: { panel: DesignPanelId }) {
                 label={setting.label}
                 help={setting.description}
                 modified={isDirty}
+                onReset={() => revert(setting)}
                 checked={value === setting.max}
                 onCheckedChange={(on) => change(setting, on ? setting.max : setting.min)}
               />
@@ -359,6 +376,7 @@ export function DesignPanel({ panel }: { panel: DesignPanelId }) {
                 value={value}
                 dirty={isDirty}
                 onChange={(next) => change(setting, next)}
+                onReset={() => revert(setting)}
               />
             );
           })}

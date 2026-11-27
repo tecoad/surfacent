@@ -14,7 +14,7 @@ export default function SuggestLab() {
     <div data-surface="ground" data-corner="concentric" data-text="label" className="min-h-screen px-6 py-10 font-sans">
       <header className="mx-auto mb-6 flex max-w-2xl items-center justify-between">
         <h1 data-text="display">Billing</h1>
-        <button type="button" data-surface="raised" data-response="hover click" className="rounded-lg px-3 py-2 font-medium">
+        <button type="button" data-surface="raised" data-response="hover press" className="rounded-lg px-3 py-2 font-medium">
           Export
         </button>
       </header>
@@ -32,10 +32,10 @@ export default function SuggestLab() {
             $24<span data-text="label muted" className="font-normal">/month</span>
           </p>
           <div className="mt-6 flex gap-2">
-            <button type="button" data-surface="raised" data-color="accent" data-response="hover click" className="rounded-lg px-4 py-2 font-medium">
+            <button type="button" data-surface="raised" data-color="accent" data-response="hover press" className="rounded-lg px-4 py-2 font-medium">
               Upgrade
             </button>
-            <button type="button" data-color="red" data-response="hover click" className="rounded-lg px-4 py-2 font-medium">
+            <button type="button" data-color="red" data-response="hover press" className="rounded-lg px-4 py-2 font-medium">
               Cancel plan
             </button>
           </div>
@@ -52,7 +52,7 @@ export default function SuggestLab() {
               data-response="focus"
               className="w-full rounded-lg px-3 py-2"
             />
-            <button type="button" data-surface="raised" data-color="accent" data-response="hover click" className="rounded-lg px-3 py-2 font-medium">
+            <button type="button" data-surface="raised" data-color="accent" data-response="hover press" className="rounded-lg px-3 py-2 font-medium">
               Save
             </button>
           </div>

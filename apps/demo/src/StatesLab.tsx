@@ -4,12 +4,12 @@ import { Lab, type Sample } from "./Lab";
 const SAMPLES: Sample[] = [
   {
     name: "Button · raised",
-    code: 'data-response="hover focus click"',
+    code: 'data-response="hover focus press"',
     render: (ref, tried) => (
       <button
         ref={ref as Ref<HTMLButtonElement>}
         data-surface="raised"
-        data-response="hover focus click"
+        data-response="hover focus press"
         data-design-try={tried}
         data-text="label" className="h-control rounded-lg px-4 font-medium"
       >
@@ -19,11 +19,11 @@ const SAMPLES: Sample[] = [
   },
   {
     name: "Ghost button · no surface",
-    code: 'data-response="hover focus click"',
+    code: 'data-response="hover focus press"',
     render: (ref, tried) => (
       <button
         ref={ref as Ref<HTMLButtonElement>}
-        data-response="hover focus click"
+        data-response="hover focus press"
         data-design-try={tried}
         data-text="label" className="h-control rounded-lg px-4 font-medium"
       >
@@ -33,12 +33,12 @@ const SAMPLES: Sample[] = [
   },
   {
     name: "Chip · flat",
-    code: 'data-response="hover click"',
+    code: 'data-response="hover press"',
     render: (ref, tried) => (
       <button
         ref={ref as Ref<HTMLButtonElement>}
         data-surface="flat"
-        data-response="hover click"
+        data-response="hover press"
         data-design-try={tried}
         data-text="caption" className="h-control rounded-full px-3 font-medium"
       >
@@ -48,18 +48,18 @@ const SAMPLES: Sample[] = [
   },
   {
     name: "List row · no surface",
-    code: 'data-response="hover click"',
+    code: 'data-response="hover press"',
     render: (ref, tried) => (
       <div data-surface="flat" className="grid w-48 gap-0.5 rounded-lg p-1">
         <button
           ref={ref as Ref<HTMLButtonElement>}
-          data-response="hover click"
+          data-response="hover press"
           data-design-try={tried}
           data-text="label" className="flex h-control items-center rounded-md px-2 text-left"
         >
           Inbox
         </button>
-        <button data-response="hover click" data-text="label" className="flex h-control items-center rounded-md px-2 text-left">
+        <button data-response="hover press" data-text="label" className="flex h-control items-center rounded-md px-2 text-left">
           Drafts
         </button>
       </div>

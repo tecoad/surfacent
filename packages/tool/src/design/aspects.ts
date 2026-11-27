@@ -19,7 +19,11 @@ export {
   rangeFields,
   cssValue,
   DIMMER,
+  GROUND,
   LIGHT_FILL_L,
+  settingVar,
+  STRICT,
+  strictTheme,
   describeChanges,
   
   inspectElement,

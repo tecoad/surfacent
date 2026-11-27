@@ -1,4 +1,5 @@
 import { Button } from "@ui-sdk/react/button"
+import { ResetButton } from "../panel/ResetButton"
 import {
   ColorPicker,
   ColorPickerArea,
@@ -25,7 +26,7 @@ import { Plus, X } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { formatAs, toHex } from "../../lib/color"
 import { cx } from "../../lib/cx"
-import { InfoTip } from "../controls/InfoTip"
+import { LabelTip } from "../controls/InfoTip"
 import { Segmented } from "./Segmented"
 import { ScrollArea } from "../ScrollArea"
 import { fieldWell, labelText, pickerBody, pickerPopup, popupTitle } from "./styles"
@@ -177,6 +178,7 @@ export function HexRow({
   pinnedOpen,
   help,
   modified,
+  onReset,
   space,
   opacities = true,
 }: {
@@ -192,6 +194,8 @@ export function HexRow({
   help?: ReactNode
   /** Changed from what's saved or in source: the name turns blue. */
   modified?: boolean
+  /** Back to the saved or source value: a reset icon beside the name while it's modified. */
+  onReset?: () => void
   /** The picker's area: HSL (default) or OKLCH. */
   space?: "hsl" | "oklch"
   /** The swatch's split and the picker's opacity bars, for a palette color's tints. */
@@ -202,8 +206,8 @@ export function HexRow({
   return (
     <div ref={setRow} data-force={force} className="palette-row relative grid min-h-6 grid-cols-[minmax(0,1fr)_136px] items-center gap-3">
       <span data-modified={modified || undefined} className={cx(labelText, "flex min-w-0 items-center gap-0.5")}>
-        <span className="truncate">{name}</span>
-        {help && <InfoTip label={`About ${name.toLowerCase()}`}>{help}</InfoTip>}
+        <LabelTip text={name} help={help} />
+        {modified && onReset && <ResetButton label={name} onReset={onReset} />}
       </span>
       <Popover
         open={pinnedOpen || undefined}

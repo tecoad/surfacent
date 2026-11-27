@@ -2,7 +2,7 @@
 // to surfacent. It's generated from the aspect registry, like every other
 // prompt, so a new aspect, value or setting shows up in it by itself.
 
-import { PACKAGE, agentGuide, aspects, normalizeSetting, resolveSettings, settings } from "./index.ts";
+import { PACKAGE, STRICT, agentGuide, aspects, normalizeSetting, resolveSettings, settings, strictTheme } from "./index.ts";
 import { PHILOSOPHY } from "./philosophy.ts";
 import type { SettingValues } from "./types.ts";
 
@@ -40,7 +40,7 @@ export function migrationPrompt(options: { settings?: SettingValues; elements?: 
   add(
     "# Migrate this interface to surfacent",
     "",
-    "You're moving this app's UI to surfacent. Instead of choosing colors, radii and sizes for each element, every element says what it is with a data attribute (`data-surface=\"raised\"`, `data-text=\"label muted\"`…), and surfacent's Tailwind plugin derives the CSS from a few settings, relative to where the element sits. A raised card inside a raised card is one step lighter again; a button inside a card follows the card's corner. Work through this document in order.",
+    "You're moving this app's UI to surfacent. Instead of choosing colors, radii and sizes for each element, every element says what it is with a data attribute (`data-surface=\"raised\"`, `data-text=\"caption muted\"`…), and surfacent's Tailwind plugin derives the CSS from a few settings, relative to where the element sits. A raised card inside a raised card is one step lighter again; a button inside a card follows the card's corner. Work through this document in order.",
     "",
     PHILOSOPHY.trimEnd(),
     "",
@@ -61,7 +61,7 @@ export function migrationPrompt(options: { settings?: SettingValues; elements?: 
     pluginBlock(values),
     "```",
     "",
-    "Keep the values as they are: people tune them later, live, from the toolbar's Design panel. There's no light and dark theme: the ground sits anywhere between `tone-ground-min` and `tone-ground-max`, set by `--surface-dimmer` on `<html>` (0 to 100), and every other tone follows it.",
+    "Keep the values as they are: people tune them later, live, from the toolbar's Design panel. There's no light and dark theme: the ground sits anywhere between `surface-ground-min` and `surface-ground-max`, set by `--config-surface-dimmer` on `<html>` (0 to 100), and every other tone follows it.",
     "",
     "## 3. What changes as soon as it's installed",
     "",
@@ -105,7 +105,7 @@ export function migrationPrompt(options: { settings?: SettingValues; elements?: 
     "",
     "1. Install, and check the app (section 3).",
     "2. Shared components first: buttons, inputs, selects, cards, badges, menus, dialogs, tabs. One change there reaches every screen. This is where size props go: one size each, and data-density for the rest.",
-    "3. The app shell: the page ground, sidebar, header and main regions. Put data-text=\"label\" on the root.",
+    "3. The app shell: the page ground, sidebar, header and main regions.",
     "4. Screens, one at a time: cards, lists, tables, forms.",
     "5. Finish (section 8).",
     "",
@@ -126,11 +126,11 @@ export function migrationPrompt(options: { settings?: SettingValues; elements?: 
     if (aspect.agent.find) add(`rg -n -e '${aspect.agent.find}' src   # ${aspect.attribute}`);
   }
   add("```", "");
-  const strict = aspects.filter((aspect) => aspect.agent.strict);
-  if (strict.length) {
-    add("Then lock it in, so the old classes can't come back:", "");
-    for (const aspect of strict) add(`- ${aspect.agent.strict}`);
-    add("");
+  if (strictTheme.length) {
+    add(
+      `Then lock it in, so the old classes can't come back: add \`${STRICT.option}: 1;\` to the \`@plugin\` block (or turn on Strict in the toolbar's settings). It turns off Tailwind's ${strictTheme.map((namespace) => `\`--${namespace}-*\``).join(", ")} scales, which the attributes replace.`,
+      "",
+    );
   }
   add(
     "## 9. Keep it this way",

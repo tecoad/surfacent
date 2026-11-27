@@ -15,6 +15,7 @@ import {
   menuPopup,
   optionRow,
   ScrollArea,
+  ResetButton,
   StepperRow,
   ToggleRow,
 } from "surfacent-ui";
@@ -85,23 +86,29 @@ function scaleAfter(source: string | null, option: string, fallback: string | nu
   return next === source ? undefined : next;
 }
 
+/** The value a modifier goes after, as tokens: none when modifiers stand alone (a text's ink); `null` when one is needed and missing. */
+function baseOf(aspect: Aspect, current: string | null): string[] | null {
+  const main = mainValue(aspect, current);
+  return main ? [main] : aspect.modifiersAlone ? [] : null;
+}
+
 /** What a click on a modifier leaves: the value with that modifier toggled. */
 function modifierAfter(aspect: Aspect, current: string | null, source: string | null, modifier: string) {
-  const main = mainValue(aspect, current);
-  if (!main) return undefined;
+  const base = baseOf(aspect, current);
+  if (!base) return undefined;
   const modifiers = new Set(modifiersOf(aspect, current));
   if (modifiers.has(modifier)) modifiers.delete(modifier);
   else modifiers.add(modifier);
-  const next = join(aspect, [main, ...modifiers]);
+  const next = join(aspect, [...base, ...modifiers]);
   return next === source ? undefined : next;
 }
 
 /** What choosing in a group of modifiers that exclude one another leaves: the value with that one of them, or none. */
 function groupAfter(aspect: Aspect, current: string | null, source: string | null, group: ModifierGroup, choice: string) {
-  const main = mainValue(aspect, current);
-  if (!main) return undefined;
+  const base = baseOf(aspect, current);
+  if (!base) return undefined;
   const others = modifiersOf(aspect, current).filter((modifier) => !group.values.includes(modifier));
-  const next = join(aspect, [main, ...others, ...(group.values.includes(choice) ? [choice] : [])]);
+  const next = join(aspect, [...base, ...others, ...(group.values.includes(choice) ? [choice] : [])]);
   return next === source ? undefined : next;
 }
 
@@ -178,7 +185,7 @@ export function AspectPicker({ element, changes, onChange, onPreview, compact }:
     >
       {aspects.map((aspect) => {
         const rawOriginal = element ? originalValue(element, aspect.attribute) : null;
-        // Token lists compare normalized ("click hover" = "hover click").
+        // Token lists compare normalized ("click hover" = "hover press").
         const original = tokenized(aspect) ? join(aspect, valueTokens(aspect, rawOriginal)) : rawOriginal;
         const changed = aspect.key in changes;
         const current = changed ? (changes[aspect.key] ?? null) : original;
@@ -233,13 +240,15 @@ export function AspectPicker({ element, changes, onChange, onPreview, compact }:
             onPreview?.(aspect.key, after === undefined ? original : after, token);
           }
         };
+        // Modifiers need a value to modify, unless they stand alone (a text's ink).
+        const base = baseOf(aspect, current);
         const tryModifier = (token: string | null) => {
-          if (token === null || !main) return endPreview();
+          if (token === null || !base) return endPreview();
           if (hovered?.key === aspect.key && hovered.value === token) return;
           setHovered({ key: aspect.key, value: token });
           setHint(describe(token) ?? aspect.description);
           // Show what the modifier does: the value with it on.
-          onPreview?.(aspect.key, join(aspect, [main, ...modifiersOf(aspect, current), token]), token);
+          onPreview?.(aspect.key, join(aspect, [...base, ...modifiersOf(aspect, current), token]), token);
         };
         /** Back to no attribute: removes it, or drops the change when the source has none. */
         const clear = () => onChange(aspect.key, original ? null : undefined);
@@ -371,6 +380,7 @@ export function AspectPicker({ element, changes, onChange, onPreview, compact }:
                 <CycleRow
                   label={aspect.label}
                   modified={changed}
+                  onReset={() => onChange(aspect.key, undefined)}
                   warning={warning}
                   items={cycleLabels}
                   value={cycleLabel}
@@ -387,8 +397,9 @@ export function AspectPicker({ element, changes, onChange, onPreview, compact }:
                   )}
                 >
                   {aspect.label}
+                  {changed && <ResetButton label={aspect.label} onReset={() => onChange(aspect.key, undefined)} />}
                   {warning && (
-                    <InfoTip tone="warning" label={`Notes on ${aspect.label.toLowerCase()}`}>
+                    <InfoTip label={`Notes on ${aspect.label.toLowerCase()}`}>
                       {warning}
                     </InfoTip>
                   )}
@@ -405,7 +416,8 @@ export function AspectPicker({ element, changes, onChange, onPreview, compact }:
               const modified = chosen !== choiceOf(original);
               const labelOf = (token: string) => aspect.modifiers.find((option) => option.value === token)?.label ?? token;
               const choose = (choice: string) => onChange(aspect.key, groupAfter(aspect, current, original, group, choice));
-              // …a scale of them (a surface's steps) steps with − and +, none first.
+              const restore = () => choose(choiceOf(original) ?? NONE);
+              // …a scale of them (a surface's steps) steps with − and +, none first…
               if (group.ordered) {
                 return (
                   <div key={group.label} onMouseOver={() => setHint(describe(chosen ?? main) ?? aspect.description)}>
@@ -415,6 +427,32 @@ export function AspectPicker({ element, changes, onChange, onPreview, compact }:
                       index={chosen ? group.values.indexOf(chosen) + 1 : 0}
                       onIndexChange={(index) => choose(group.values[index - 1] ?? NONE)}
                       modified={modified}
+                      onReset={restore}
+                    />
+                  </div>
+                );
+              }
+              // …and a group of one is on or off (a color's tint).
+              if (group.values.length === 1) {
+                const token = group.values[0]!;
+                return (
+                  <div
+                    key={group.label}
+                    onMouseOver={() => {
+                      if (base) tryModifier(token);
+                      else setHint(`Pick a ${aspect.label.toLowerCase()} first: ${labelOf(token).toLowerCase()} modifies it.`);
+                    }}
+                    onMouseOut={(event) => {
+                      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) endPreview();
+                    }}
+                  >
+                    <ToggleRow
+                      label={labelOf(token)}
+                      checked={chosen === token}
+                      modified={modified}
+                      onReset={restore}
+                      disabled={!base}
+                      onCheckedChange={(on) => choose(on ? token : NONE)}
                     />
                   </div>
                 );
@@ -423,41 +461,42 @@ export function AspectPicker({ element, changes, onChange, onPreview, compact }:
                 <div
                   key={group.label}
                   onMouseOver={() => {
-                    if (!main) setHint(`Pick a ${aspect.label.toLowerCase()} first: ${group.label.toLowerCase()} modifies it.`);
+                    if (!base) setHint(`Pick a ${aspect.label.toLowerCase()} first: ${group.label.toLowerCase()} modifies it.`);
                   }}
                   onMouseOut={(event) => {
                     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) endPreview();
                   }}
                   className="flex flex-col gap-1.5"
                 >
-                  <span className={cx(labelBase, !main ? "text-chrome-ghost" : modified ? "text-chrome-accent" : "text-chrome-muted")}>
+                  <span className={cx(labelBase, !base ? "text-chrome-ghost" : modified ? "text-chrome-accent" : "text-chrome-muted")}>
                     {group.label}
+                    {modified && <ResetButton label={group.label} onReset={restore} />}
                   </span>
                   {/* One at most: pressing another moves to it, pressing the one that's on clears it (none is the default). */}
                   <Chips
                     grow
                     label={`${aspect.label} ${group.label.toLowerCase()}`}
-                    items={group.values.map((token) => ({ value: token, label: labelOf(token), disabled: !main }))}
+                    items={group.values.map((token) => ({ value: token, label: labelOf(token), disabled: !base }))}
                     value={chosen ? [chosen] : []}
                     onPress={(token) => choose(token === chosen ? NONE : token)}
                     onItemHover={(token) => {
-                      if (token === null || !main) return endPreview();
+                      if (token === null || !base) return endPreview();
                       if (hovered?.key === aspect.key && hovered.value === token) return;
                       setHovered({ key: aspect.key, value: token });
                       setHint(describe(token) ?? aspect.description);
                       const others = modifiersOf(aspect, current).filter((modifier) => !group.values.includes(modifier));
-                      onPreview?.(aspect.key, join(aspect, [main, ...others, token]), token);
+                      onPreview?.(aspect.key, join(aspect, [...base, ...others, token]), token);
                     }}
                   />
                 </div>
               );
             })}
-            {/* …and any other is on or off (a color's tint). */}
+            {/* A modifier in no group is on or off too. */}
             {aspect.modifiers.filter((option) => !aspect.modifierGroups.some((group) => group.values.includes(option.value))).map((option) => (
               <div
                 key={option.value}
                 onMouseOver={() => {
-                  if (main) tryModifier(option.value);
+                  if (base) tryModifier(option.value);
                   else setHint(`Pick a ${aspect.label.toLowerCase()} first: ${option.label.toLowerCase()} modifies it.`);
                 }}
                 onMouseOut={(event) => {
@@ -468,7 +507,7 @@ export function AspectPicker({ element, changes, onChange, onPreview, compact }:
                   label={option.label}
                   checked={tokensOf(current).includes(option.value)}
                   modified={tokensOf(current).includes(option.value) !== tokensOf(original).includes(option.value)}
-                  disabled={!main}
+                  disabled={!base}
                   onCheckedChange={() => onChange(aspect.key, modifierAfter(aspect, current, original, option.value))}
                 />
               </div>

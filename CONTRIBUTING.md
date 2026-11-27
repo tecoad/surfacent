@@ -78,7 +78,7 @@ Each aspect brings its part through `agent`:
 
 ## Adding an aspect
 
-1. Create `packages/core/src/aspects/<key>.ts` with `defineAspect({ key, label, description, why, values, settings, css, previewCss, colors, agent })`. Each value needs a `when`. Optional fields:
+1. Create `packages/core/src/aspects/<key>.ts` with `defineAspect({ key, label, description, why, values, settings, css, classes, previewCss, agent })`. Each value needs a `when`. Optional fields:
    - `multiple`: values combine.
    - `modifiers`: tokens after the one value, like `tint`.
    - `swatch`: on values that are colors.
@@ -86,18 +86,20 @@ Each aspect brings its part through `agent`:
    - `switchValue`: a value that stands apart, like corners' `concentric`. The picker shows it as a switch, and the other values only while it's off.
    - `switchOffValue`: with a switch value, what turning the switch off picks, like corners' `1`.
    - `defaultValue`: what an element is without the attribute.
-   - `modifierGroups`: modifiers that exclude one another, like the text's ink. The picker shows chips, one on at most. With `appliesTo`, they only go with those values, and the picker shows them only then, like the surface's steps with `raised` and `sunken`. With `ordered`, they form a scale after none (`noneLabel` names it), and the picker steps through it with − and +.
+   - `modifierGroups`: modifiers that exclude one another, like the text's ink. The picker shows chips, one on at most, or a switch for a group of one, like the color's tint. With `appliesTo`, they only go with those values, and the picker shows them only then, like the surface's steps with `raised` and `sunken`. With `ordered`, they form a scale after none (`noneLabel` names it), and the picker steps through it with − and +.
    - `toggle`: on settings that are on or off. The panel shows a switch.
    - `colorFields`: settings that are one color's OKLCH channels. The panel shows them as one hex field.
    - `rangeFields`: two settings that are a range's low and high end, like the ground's darkest and lightest tone. The panel shows them as one slider with two thumbs.
    - `utilityHooks`: Tailwind classes that also publish their value, like `p-*` for corners.
-   - `spacing`: Tailwind spacing values it adds, like density's `control` (`h-control`, `size-control`). They resolve where each class is used, so they follow density.
+   - `modifiersAlone`: modifiers can stand without a value and keep the inherited one, like `data-text="muted"`.
+   - `variables`: the public CSS variables a component reads, named `--<key>-<name>`, like density's `--density-control` (`h-(--density-control)`). The aspect's CSS declares them; everything else it declares is `--_*` (internal) or a setting's `--config-*`.
+   - `strictTheme`: the Tailwind theme namespaces it replaces (`color`, `radius`, `text`, `shadow`, `inset-shadow`), which the plugin's `strict` option turns off.
    - `inspect`: what the toolbar should tell the agent about the element's context.
-   - `classes`: Tailwind classes that stand for its values (`surface-raised`), for states under a variant (`aria-selected:surface-raised`). Each sets everything any value sets, so it replaces the attribute's value in that state.
+   - `classes`: one Tailwind class per value the attribute can hold, named like it (`data-surface="raised 2"` is `surface-raised-2`), for states and breakpoints under a variant (`aria-selected:surface-raised`). Each is the whole value, so it replaces the attribute's in that state. The inventory test checks that they mirror the values exactly.
 2. Add it to `aspects` in `packages/core/src/index.ts`.
-3. List its attribute, values, modifiers, intent classes, theme colors and measures, variables and settings in `packages/core/src/aspects/AGENTS.md`, every value spelled out. `packages/core/test/inventory.test.ts` fails while one is missing, or while the list names one that's gone.
+3. List its attribute, values, modifiers, classes, variables and settings in `packages/core/src/aspects/AGENTS.md`, every value spelled out, and update its mental model if the aspect changes a rule. `packages/core/test/inventory.test.ts` fails while one is missing, while the list names one that's gone, or while a name breaks the taxonomy.
 
-Setting keys are global (they become `--<key>` and `@plugin` options), so prefix them by aspect. Use `nestingChain()` for anything relative to the parent, like concentric radii. The picker row, the settings group, the previews and the prompt rules all appear without UI changes.
+Setting keys are global (they become `@plugin` options and `--config-<key>`), so they start with the aspect's key: `defineAspect` throws otherwise. Use `nestingChain()` for anything relative to the parent, like concentric radii. The picker row, the settings group, the previews and the prompt rules all appear without UI changes.
 
 The whole project is TypeScript. Code under `packages/core`, `packages/mcp` and `packages/tool/*.ts` runs in Node without a build step, so it follows three rules, which `tsc` enforces with `erasableSyntaxOnly` and `verbatimModuleSyntax`:
 - only erasable syntax (no enums or namespaces);

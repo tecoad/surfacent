@@ -21,15 +21,15 @@ const round = (value: number, digits = 1) => String(Number(value.toFixed(digits)
 function read(element: HTMLElement): Reading {
   const style = getComputedStyle(element);
   const value = (name: string) => Number.parseFloat(style.getPropertyValue(name)) || 0;
-  const radius = value("--corner-r");
+  const radius = value("--_corner-r");
   const own = element.dataset.corner ?? "1";
   if (own !== "concentric") {
     const label = STOPS.find((stop) => stop.value === own)?.label ?? own;
     return { text: own === "pill" ? label : `${label} = ${round(radius)}px`, rule: "own" };
   }
-  const parent = value("--corner-r-parent");
-  const padding = value("--corner-inset-parent");
-  const minimum = value("--corner-min");
+  const parent = value("--_corner-r-parent");
+  const padding = value("--_corner-inset-parent");
+  const minimum = value("--config-corner-min");
   // The larger wins: the parent's curve, or Minimum × the parent's radius.
   return parent - padding >= parent * minimum
     ? { text: `${round(parent)} − ${round(padding)} = ${round(radius)}px`, rule: "curve" }

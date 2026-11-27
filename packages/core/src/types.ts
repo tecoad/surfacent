@@ -17,7 +17,7 @@ export interface AspectValue {
 }
 
 export interface AspectSetting {
-  /** Globally unique: the CSS variable `--<key>` and the `@plugin` option name. */
+  /** Globally unique: the `@plugin` option name, and the CSS variable `--config-<key>` on :root. */
   key: string;
   /** Settings group in the tool, usually the aspect label. */
   group: string;
@@ -140,8 +140,6 @@ export interface AspectAgentRules {
   migrate?: string[];
   /** A `grep -E` pattern for the classes this aspect replaces: what's left to migrate. */
   find?: string;
-  /** What an app can turn off once nothing uses it any more, so it can't come back. */
-  strict?: string;
 }
 
 /**
@@ -159,7 +157,7 @@ export interface AspectDefinition {
   /** Why the aspect exists: what it replaces and the problem with that, for agents judging intents. */
   why: string;
   values: AspectValue[];
-  /** Values combine: the attribute holds a space-separated set, e.g. `data-response="hover click"`. */
+  /** Values combine: the attribute holds a space-separated set, e.g. `data-response="hover press"`. */
   multiple?: boolean;
   /** Values form a scale, in this order: the picker shows a slider over them. */
   ordered?: boolean;
@@ -183,29 +181,39 @@ export interface AspectDefinition {
   modifiers?: AspectValue[];
   /** Modifiers that exclude one another; the rest combine freely. */
   modifierGroups?: ModifierGroup[];
+  /**
+   * Modifiers can stand alone, without a value: the element keeps the value it
+   * inherits and only the modifier applies (`data-text="muted"`).
+   */
+  modifiersAlone?: boolean;
   settings?: AspectSetting[];
   /** Settings that are the channels of one color, edited together as that color. */
   colorFields?: AspectColorField[];
   /** Settings that are a range's two ends, edited together as that range. */
   rangeFields?: AspectRangeField[];
-  /** Tailwind theme colors, e.g. `{ ink: "var(--surface-ink)" }`. */
-  colors?: Record<string, string>;
   /**
-   * Tailwind spacing values, e.g. `{ control: "calc(var(--spacing) * 9)" }`
-   * for h-control and size-control. Resolved where each class is used, so
-   * they follow density.
+   * Public CSS variables a component reads, named `--<key>-<name>`, with what
+   * each holds: `{ "--density-control": "The height of every control here." }`.
+   * The aspect's CSS declares them. Everything else it declares is `--_*`
+   * (internal) or `--config-*` (settings).
    */
-  spacing?: Record<string, string>;
+  variables?: Record<string, string>;
+  /**
+   * Tailwind theme namespaces the aspect replaces, like `radius` for corners
+   * (rounded-lg). The plugin's `strict` option turns them off, so their
+   * classes can't come back: `color`, `radius`, `text`, `shadow`, `inset-shadow`.
+   */
+  strictTheme?: string[];
   agent: AspectAgentRules;
   /** CSS for Tailwind's `addBase`. */
   css: (context: AspectCssContext) => CssRules;
   /**
-   * Tailwind classes that stand for its values, by name (`surface-raised`),
-   * for states and breakpoints: Tailwind's variants put one on under a
-   * condition (aria-selected:surface-raised, data-checked:color-accent) while
-   * the attribute stays the intent at rest. Each class sets everything any
-   * value sets, so it replaces whatever value the attribute has. `&` is the
-   * element.
+   * The value as a Tailwind class, one for every value and modifier the
+   * attribute can hold (`data-surface="raised 2"` is `surface-raised-2`), for
+   * states and breakpoints: Tailwind's variants put one on under a condition
+   * (aria-selected:surface-raised, md:density-loose) while the attribute stays
+   * the intent at rest. A class is the whole value, so it replaces what the
+   * attribute says. `&` is the element.
    */
   classes?: (context: AspectCssContext) => Record<string, CssRules>;
   /**
@@ -214,10 +222,10 @@ export interface AspectDefinition {
    */
   previewCss?: (context: AspectCssContext) => CssRules;
   /**
-   * Tailwind utilities the aspect hooks into, by root (`p` for `p-4`). The class
-   * keeps its own CSS and also gets the hook's declarations, its value resolved
-   * like Tailwind's own, so the aspect can read what classes set. Variants and
-   * arbitrary values apply too.
+   * Tailwind spacing utilities the aspect hooks into, by root (`p` for `p-4`).
+   * The class keeps its own CSS and also gets the hook's declarations, its value
+   * resolved like Tailwind's own, so the aspect can read what classes set.
+   * Variants and arbitrary values apply too.
    */
   utilityHooks?: Record<string, UtilityHook>;
   /**
@@ -228,12 +236,8 @@ export interface AspectDefinition {
   inspect?: (element: Element) => string[];
 }
 
-export interface UtilityHook {
-  /** The theme scale values resolve on: `spacing` (`p-4` → `calc(var(--spacing) * 4)`) or `radius` (`rounded-xl`). */
-  scale: "spacing" | "radius";
-  /** Declarations the class also gets, from its resolved value. */
-  declarations: (value: string) => Record<string, string>;
-}
+/** The declarations a hooked class also gets, from its value on the spacing scale (`p-4` → `calc(var(--spacing) * 4)`). */
+export type UtilityHook = (value: string) => Record<string, string>;
 
 export interface Aspect extends AspectDefinition {
   /** `data-<key>` */
@@ -241,8 +245,8 @@ export interface Aspect extends AspectDefinition {
   settings: AspectSetting[];
   colorFields: AspectColorField[];
   rangeFields: AspectRangeField[];
-  colors: Record<string, string>;
-  spacing: Record<string, string>;
+  variables: Record<string, string>;
+  strictTheme: string[];
   modifiers: AspectValue[];
   modifierGroups: ModifierGroup[];
   utilityHooks: Record<string, UtilityHook>;

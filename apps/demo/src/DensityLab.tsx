@@ -138,7 +138,7 @@ function Sheet() {
           <Badge>Draft</Badge>
           <Badge tone="info">Preview</Badge>
           <Badge tone="success">Ready</Badge>
-          <Badge tone="warning">Building</Badge>
+          <Badge>Building</Badge>
           <Badge tone="danger">Failed</Badge>
           <Badge tone="accent">New</Badge>
         </div>

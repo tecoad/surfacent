@@ -1,9 +1,10 @@
 import { Switch } from "@ui-sdk/react/switch"
 import type { ReactNode } from "react"
 import { cx } from "../../lib/cx"
+import { ResetButton } from "../panel/ResetButton"
 import { SwitchTrack } from "../panel/rows"
 import { labelBase, rowClass, rowControlClass } from "../panel/styles"
-import { InfoTip } from "./InfoTip"
+import { LabelTip } from "./InfoTip"
 
 /**
  * A setting that's on or off: the label on the left (with its description
@@ -16,6 +17,7 @@ export function ToggleRow({
   onCheckedChange,
   disabled,
   modified,
+  onReset,
 }: {
   label: string
   help?: ReactNode
@@ -24,12 +26,14 @@ export function ToggleRow({
   disabled?: boolean
   /** Changed from what's saved or in source: the label turns blue. */
   modified?: boolean
+  /** Back to the saved or source value: a reset icon beside the label while it's modified. */
+  onReset?: () => void
 }) {
   return (
     <div className={rowClass}>
       <span className={cx(labelBase, disabled ? "text-chrome-ghost" : modified ? "text-chrome-accent" : "text-chrome-muted")}>
-        <span className="truncate">{label}</span>
-        {help && <InfoTip label={`About ${label.toLowerCase()}`}>{help}</InfoTip>}
+        <LabelTip text={label} help={help} />
+        {modified && onReset && <ResetButton label={label} onReset={onReset} />}
       </span>
       <Switch
         checked={checked}

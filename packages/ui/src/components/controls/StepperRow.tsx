@@ -1,5 +1,6 @@
 import { Minus, Plus } from "lucide-react"
 import { cx } from "../../lib/cx"
+import { ResetButton } from "../panel/ResetButton"
 import { RollingText } from "../panel/RollingText"
 import { labelBase, rowClass } from "../panel/styles"
 
@@ -19,6 +20,7 @@ export function StepperRow({
   index,
   onIndexChange,
   modified,
+  onReset,
 }: {
   label: string
   /** The scale's labels, in order. */
@@ -28,11 +30,16 @@ export function StepperRow({
   onIndexChange: (index: number) => void
   /** Changed from what's saved or in source: the label turns blue. */
   modified?: boolean
+  /** Back to the saved or source value: a reset icon beside the label while it's modified. */
+  onReset?: () => void
 }) {
   const name = label.toLowerCase()
   return (
     <div className={rowClass}>
-      <span className={cx(labelBase, modified ? "text-chrome-accent" : "text-chrome-muted")}>{label}</span>
+      <span className={cx(labelBase, modified ? "text-chrome-accent" : "text-chrome-muted")}>
+        {label}
+        {modified && onReset && <ResetButton label={label} onReset={onReset} />}
+      </span>
       <div role="group" aria-label={label} className="flex items-center gap-1">
         <button
           type="button"

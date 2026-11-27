@@ -15,7 +15,7 @@ const COMPONENTS = [
 /**
  * Every component twice, the page's default: side by side in a row, then
  * stacked in a column. In the row each ends with its control box, so aligning
- * their bottoms lines the boxes up, h-control each.
+ * their bottoms lines the boxes up, the control height each.
  */
 function AllComponents() {
   const each = () => COMPONENTS.map(({ id, component: Component }) => <Component key={id} />);
@@ -69,9 +69,9 @@ function LevelButton({ label, children, ...props }: { label: string; children: R
     <button
       aria-label={label}
       data-surface="flat"
-      data-response="hover click"
+      data-response="hover press"
       data-corner="concentric"
-      className="grid size-control place-items-center outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-50"
+      className="grid size-(--density-control) place-items-center focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
       {...props}
     >
       {children}
@@ -85,11 +85,11 @@ export default function Composer() {
   const surface = surfaceOf(level);
 
   return (
-    <div data-surface="ground" data-corner="0" data-text="label" className="flex h-dvh gap-8 p-8">
+    <div data-surface="ground" data-corner="0" className="flex h-dvh gap-8 p-8">
       <main data-surface={surface} data-corner="1" className="flex min-w-0 flex-1 flex-col p-8">
         {/* Both sized to their content, so the column's own space is the column under the pointer. */}
         <div className="flex items-center gap-2 self-end">
-          <span data-text="label muted" className="mr-1">
+          <span data-text="muted" className="mr-1">
             {surface}
           </span>
           <LevelButton label="Lower the column" disabled={level <= -MAX_LEVEL} onClick={() => go({ level: level - 1 })}>
@@ -110,12 +110,12 @@ export default function Composer() {
           <button
             key={entry.id}
             onClick={() => go({ id: entry.id })}
-            data-response="hover click"
+            data-response="hover press"
             data-corner="concentric"
-            data-text="label muted"
+            data-text="muted"
             aria-current={entry === active ? "page" : undefined}
             // At rest a muted ghost; the current page a raised surface in full ink.
-            className="flex h-control items-center px-inset text-left hover:text-ink aria-[current=page]:surface-raised aria-[current=page]:text-ink aria-[current=page]:font-medium"
+            className="flex h-(--density-control) items-center px-(--density-inset) text-left hover:text-body aria-[current=page]:surface-raised aria-[current=page]:text-body aria-[current=page]:font-medium"
           >
             {entry.label}
           </button>

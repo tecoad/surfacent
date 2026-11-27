@@ -21,7 +21,7 @@ You get candidates from one page: elements that still carry classes an aspect re
 
 - Propose only what the element needs. Leave out an aspect when the context already gives the right result, and leave out a candidate that needs nothing: an empty answer for it is a good answer.
 - surface: judge the level relative to what it sits on, not to the page. A card on the page is raised, a field inside it sunken, a row inside a list flat or nothing.
-- response: add it to what people point at or press. Buttons usually take "hover click", fields "focus", clickable cards and rows "hover".
+- response: add it to what people point at or press. Buttons usually take "hover press", fields "focus", clickable cards and rows "hover".
 - text: pick the role by what the text is, then its ink (muted, faint) by how much it should stand out.
 - density: set it on regions (a toolbar, a sidebar, a form), never on each control inside them.
 - color: only for meaning: the accent for the main action, hues for status. Never decoration.

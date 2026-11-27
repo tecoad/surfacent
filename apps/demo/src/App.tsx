@@ -124,7 +124,7 @@ export default function App() {
 
       <main data-surface="raised" data-corner="1" className="my-2 mr-2 min-w-0 flex-1">
         {/* Same plane as main: no surface, just its paint (bg-surface) so content scrolls under it. */}
-        <header className="sticky top-0 z-30 mx-px mt-px flex h-14 items-center gap-3 rounded-t-(--corner-r) border-b border-edge bg-surface px-5">
+        <header className="sticky top-0 z-30 mx-px mt-px flex h-14 items-center gap-3 rounded-t-(--_corner-r) border-b border-edge bg-surface px-5">
           <div className="relative w-full max-w-sm">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-faint" />
             <Input placeholder="Search deployments, projects…" className="pl-9" />
@@ -218,7 +218,7 @@ export default function App() {
 function Sidebar({ active, onSelect }: { active: string; onSelect: (label: string) => void }) {
   return (
     <aside className="sticky top-0 flex h-dvh w-60 shrink-0 flex-col gap-4 p-3">
-      <button data-surface="flat" data-response="hover click" data-corner="1" className="flex h-control items-center gap-2.5 px-2.5 text-left">
+      <button data-surface="flat" data-response="hover press" data-corner="1" className="flex h-control items-center gap-2.5 px-2.5 text-left">
         <span data-surface="raised" data-corner="concentric" data-color="accent" className="grid size-7 place-items-center">
           <Box className="size-4" />
         </span>
@@ -234,7 +234,7 @@ function Sidebar({ active, onSelect }: { active: string; onSelect: (label: strin
           <button
             key={label}
             onClick={() => onSelect(label)}
-            data-response="hover click"
+            data-response="hover press"
             aria-current={label === active ? "page" : undefined}
             data-text="label muted"
             // At rest a muted ghost; the current page a raised surface in full ink.
@@ -441,7 +441,7 @@ function Board() {
                 </div>
               </div>
             ))}
-            <button data-surface="flat" data-response="hover click" data-corner="concentric" data-text="caption muted" className="flex h-control items-center justify-center gap-1">
+            <button data-surface="flat" data-response="hover press" data-corner="concentric" data-text="caption muted" className="flex h-control items-center justify-center gap-1">
               <Plus className="size-3.5" /> Add card
             </button>
           </div>
@@ -489,7 +489,7 @@ function ProjectSettings({ onSave }: { onSave: () => void }) {
               aria-checked={plan === option.name}
               onClick={() => setPlan(option.name)}
               data-surface="flat"
-              data-response="hover click"
+              data-response="hover press"
               // The chosen plan is raised, with an accent ring.
               className="grid gap-0.5 rounded-lg p-3 text-left aria-checked:surface-raised aria-checked:ring-2 aria-checked:ring-accent"
             >

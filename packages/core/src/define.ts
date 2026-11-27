@@ -28,6 +28,9 @@ export function defineAspect(definition: AspectDefinition): Aspect {
   if (definition.multiple && definition.modifiers?.length) {
     throw new Error(`[surfacent] Aspect "${definition.key}" can't have modifiers: its values already combine`);
   }
+  if (definition.modifiersAlone && !definition.modifiers?.length) {
+    throw new Error(`[surfacent] Aspect "${definition.key}" lets modifiers stand alone but has none`);
+  }
   const grouped = new Set<string>();
   for (const group of definition.modifierGroups ?? []) {
     for (const value of group.values) {
@@ -46,7 +49,12 @@ export function defineAspect(definition: AspectDefinition): Aspect {
       }
     }
   }
+  // Every public name says which aspect it belongs to.
+  for (const name of Object.keys(definition.variables ?? {})) {
+    if (!name.startsWith(`--${definition.key}-`)) throw new Error(`[surfacent] Variable "${name}" of "${definition.key}" must be named --${definition.key}-<name>`);
+  }
   for (const setting of definition.settings ?? []) {
+    if (!setting.key.startsWith(`${definition.key}-`)) throw new Error(`[surfacent] Setting "${setting.key}" of "${definition.key}" must be named ${definition.key}-<name>`);
     if (!(setting.min <= setting.default && setting.default <= setting.max)) {
       throw new Error(`[surfacent] Setting "${setting.key}" default is out of range`);
     }
@@ -73,8 +81,8 @@ export function defineAspect(definition: AspectDefinition): Aspect {
     settings: definition.settings ?? [],
     colorFields: definition.colorFields ?? [],
     rangeFields: definition.rangeFields ?? [],
-    colors: definition.colors ?? {},
-    spacing: definition.spacing ?? {},
+    variables: definition.variables ?? {},
+    strictTheme: definition.strictTheme ?? [],
     modifiers: definition.modifiers ?? [],
     modifierGroups: definition.modifierGroups ?? [],
     utilityHooks: definition.utilityHooks ?? {},

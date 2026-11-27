@@ -37,7 +37,7 @@ try {
     process.stdout.write(compiler.build(["p-4", "rounded-xl"]));
   `;
   const built = run("node", ["--input-type=module", "-e", script], app);
-  check(built.includes("[data-surface") && built.includes("--tone-step"), "@plugin \"surfacent/tailwind\" builds the aspects' CSS");
+  check(built.includes("[data-surface") && built.includes("--config-surface-step"), "@plugin \"surfacent/tailwind\" builds the aspects' CSS");
 
   const vite = run("node", ["--input-type=module", "-e", `const { surfacent } = await import("surfacent/vite"); process.stdout.write(surfacent().name);`], app);
   check(vite === "surfacent:settings", "surfacent() from surfacent/vite");

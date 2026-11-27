@@ -429,9 +429,9 @@ function Breaking() {
 // 06 ---------------------------------------------------------------------------
 
 const ELEVATIONS = [
-  { elevation: "raised", label: "Raised.", says: "One tone-step lighter than the page, so white, and it casts." },
+  { elevation: "raised", label: "Raised.", says: "One surface-step lighter than the page, so white, and it casts." },
   { elevation: "flat", label: "Flat.", says: "The tone of the page itself: only its hairline sets it apart." },
-  { elevation: "sunken", label: "Sunken.", says: "One tone-step darker than the page, with a border one step darker still." },
+  { elevation: "sunken", label: "Sunken.", says: "One surface-step darker than the page, with a border one step darker still." },
 ] as const;
 
 function Invoice({ elevation }: { elevation: Elevation }) {
@@ -472,7 +472,7 @@ function Elevations() {
     <Section
       index="06"
       title="Raised, flat, sunken"
-      lede="Every surface publishes one number, its tone, and every colour on it is worked out from that number. Raised is one tone-step lighter than what it sits on, flat is the same tone, sunken one step darker. Where tone alone cannot set a card apart, the law draws its edge: here a border, because each card asks for one."
+      lede="Every surface publishes one number, its tone, and every colour on it is worked out from that number. Raised is one surface-step lighter than what it sits on, flat is the same tone, sunken one step darker. Where tone alone cannot set a card apart, the law draws its edge: here a border, because each card asks for one."
     >
       <div className="grid gap-3">
         <div className="grid items-start gap-x-4 gap-y-8 md:grid-cols-3">
@@ -524,7 +524,7 @@ function Label() {
     >
       <div className="grid items-start gap-x-8 gap-y-10 md:grid-cols-2">
         <div className="grid gap-3">
-          <div style={lightness ? ({ "--accent-tone": lightness } as CSSProperties) : undefined}>
+          <div style={lightness ? ({ "--config-color-tone": lightness } as CSSProperties) : undefined}>
             <Checkout />
           </div>
           <Caption label="accent-l 1.00.">

@@ -10,7 +10,7 @@ import {
 import { Card, SectionTitle, Segmented, Switch } from "./ui";
 
 type Stage = "Page" | "Card" | "Well" | "Brand";
-type State = "Off" | "Hover" | "Focus" | "Click";
+type State = "Off" | "Hover" | "Focus" | "Press";
 
 /** What the rows sit on. */
 const STAGES: Record<Stage, { surface: string; color?: string }> = {
@@ -58,7 +58,7 @@ function readOklch(value: string): string | null {
 /** Height, and the color the element paints: its fill, or its ink when it has none. */
 function readout(element: HTMLElement): string {
   const style = getComputedStyle(element);
-  const z = Number.parseFloat(style.getPropertyValue("--surface-z")).toFixed(2);
+  const z = Number.parseFloat(style.getPropertyValue("--_surface-z")).toFixed(2);
   const fill = readOklch(style.backgroundColor);
   if (fill) return `z ${z} · fill ${fill}`;
   const ink = readOklch(style.color);
@@ -127,7 +127,7 @@ export function Lab({
             State
             <Segmented
               label="State"
-              options={["Off", "Hover", "Focus", "Click"] as const}
+              options={["Off", "Hover", "Focus", "Press"] as const}
               value={state}
               onChange={setState}
             />
@@ -153,7 +153,7 @@ export function Lab({
         data-color={STAGES[stage].color}
         className="grid divide-y divide-edge rounded-xl px-4"
         style={
-          slow ? ({ "--surface-motion": "900ms ease-out" } as CSSProperties) : undefined
+          slow ? ({ "--config-surface-motion": "900ms ease-out" } as CSSProperties) : undefined
         }
       >
         {samples.map((sample) => (

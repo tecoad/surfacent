@@ -7,6 +7,9 @@ import type { CssRules } from "../types.ts";
 //
 // Its ink is part of it too: full by default, or `muted` (secondary text) and
 // `faint` (tertiary) as modifiers, which take the ink of whatever it sits on.
+// Alone, a modifier keeps the role around it: data-text="muted".
+//
+// <body> has the `body` role, so interface text needs no attribute.
 //
 // Sizes come from one scale: the text size times the hierarchy once per step,
 // rounded to whole pixels. With the defaults (14px, 1.2) the roles land on
@@ -59,18 +62,18 @@ const ROLES = [
   {
     value: "body",
     label: "Body",
-    when: "Prose meant to be read: descriptions, paragraphs, help text longer than a line.",
-    step: 0,
-    leading: 24 / 14,
-    description: "Prose: descriptions and paragraphs, with room between lines.",
-  },
-  {
-    value: "label",
-    label: "Label",
-    when: "Interface text: buttons, fields, menu items, table cells, navigation. Set it on the app's root: it's what most text inherits.",
+    when: "Interface text: buttons, fields, menu items, table cells, navigation. <body> has it, so most text never names it: write it only to come back to it inside another role.",
     step: 0,
     leading: 20 / 14,
-    description: "Interface text: controls, fields, menus, table cells. Body size, tighter lines.",
+    description: "The app's text, which <body> has: controls, fields, menus, table cells.",
+  },
+  {
+    value: "prose",
+    label: "Prose",
+    when: "Text meant to be read: descriptions, paragraphs, help text longer than a line.",
+    step: 0,
+    leading: 24 / 14,
+    description: "Paragraphs: body size, with room between lines.",
   },
   {
     value: "caption",
@@ -81,6 +84,26 @@ const ROLES = [
     description: "Secondary text: hints, metadata, timestamps, badges.",
   },
 ];
+
+/** What a role sets: its place on the scale, its line height, its letter spacing and, for titles, its weight. */
+const roleRules = ({ step, leading, weight, tracking }: (typeof ROLES)[number]): Record<string, string> => ({
+  "--_text-step": String(step),
+  "--_text-leading": String(Number(leading.toFixed(4))),
+  "--_text-tracking": tracking ?? "normal",
+  ...(weight ? { "font-weight": String(weight) } : {}),
+});
+
+/** A role's size where it is: the scale, rounded to whole pixels, and density on top of it. */
+const SIZE: Record<string, string> = {
+  "--_text-font-size":
+    "round(calc(var(--config-text-size) * pow(var(--config-text-hierarchy), var(--_text-step)) * pow(var(--_density, 1), var(--_density-text, 0))), 1px)",
+  "font-size": "var(--_text-font-size)",
+  "line-height": "var(--_text-leading)",
+  "letter-spacing": "var(--_text-tracking)",
+};
+
+/** The softened inks: the ink of whatever the text sits on. */
+const INK = { muted: "var(--_surface-ink-muted)", faint: "var(--_surface-ink-faint)" };
 
 // Toolbar check: text sizes set by hand inside a role, which win over it.
 const SIZED =
@@ -125,12 +148,15 @@ export default defineAspect({
   ],
   // One ink at a time: with both, the CSS would apply only faint.
   modifierGroups: [{ label: "Ink", values: ["muted", "faint"] }],
+  modifiersAlone: true,
+  // Roles own text sizes: strict turns off text-xs … text-9xl.
+  strictTheme: ["text"],
   settings: [
     {
-      key: "type-size",
+      key: "text-size",
       group: "Text",
       label: "Text size",
-      description: "Size of body and label text. Every other role is a number of hierarchy steps from it.",
+      description: "Size of body and prose text. Every other role is a number of hierarchy steps from it.",
       min: 10,
       max: 20,
       step: 0.5,
@@ -138,7 +164,7 @@ export default defineAspect({
       unit: "px",
     },
     {
-      key: "type-hierarchy",
+      key: "text-hierarchy",
       group: "Text",
       label: "Text hierarchy",
       description:
@@ -151,55 +177,51 @@ export default defineAspect({
   ],
   agent: {
     migrate: [
-      "text-xs → caption; text-sm → label (interface text) or body (prose); text-base → body; text-lg → heading; text-xl → title; text-2xl → figure for numbers, title otherwise; text-3xl and up → display.",
+      "text-xs → caption; text-sm → body (interface text, the default: no attribute) or prose (paragraphs); text-base → prose; text-lg → heading; text-xl → title; text-2xl → figure for numbers, title otherwise; text-3xl and up → display.",
       "Remove leading-*, tracking-* and the font-semibold or font-bold of titles. Keep font-medium on labels.",
-      "Ink: text-gray-500/600 and text-ink-muted → `muted`; text-gray-400 and text-ink-faint → `faint` (data-text=\"label muted\"). Full ink is no modifier.",
-      "Put data-text=\"label\" on the app's root element, so text without a role is interface text.",
+      "Ink: text-gray-500/600 → `muted`; text-gray-400 → `faint`, after a role or alone (data-text=\"caption muted\", data-text=\"muted\"). Full ink is no modifier.",
+      "<body> has the body role: remove text sizes and text colors set on the app's root.",
     ],
     find: "\\btext-(xs|sm|base|lg|[2-9]?xl)\\b|\\btext-\\[[0-9]|\\btext-(gray|neutral|zinc|slate|stone)-[0-9]+|\\bleading-|\\btracking-",
-    strict: "Turn off Tailwind's text scale once nothing uses it: `@theme { --text-*: initial; }` in the CSS that imports Tailwind.",
     replaces:
-      "text size, line height and letter-spacing classes (text-xs … text-9xl, text-[…px], leading-*, tracking-*), font-semibold or font-bold on display, figure, title and heading, which set their weight, and text-ink, text-ink-muted and text-ink-faint, which the muted and faint modifiers replace",
+      "text size, line height and letter-spacing classes (text-xs … text-9xl, text-[…px], leading-*, tracking-*), font-semibold or font-bold on display, figure, title and heading, which set their weight, and neutral text colors (text-gray-*, text-neutral-*…), which the muted and faint modifiers replace",
     notes: [
       "Pick a role by what the text is (a card title is heading however short), not by the size you want.",
-      "Set it on the element that holds the text, or on a container: everything inside inherits it until another data-text.",
-      "Its ink is a modifier after the role: data-text=\"label muted\" for secondary text (was text-ink-muted), \"caption faint\" for tertiary (was text-ink-faint); no modifier is full ink. One ink at most: never muted and faint together. Hover colors (hover:text-ink) stay as classes.",
+      "Set it on the element that holds the text, or on a container: everything inside inherits it until another data-text. <body> has the body role, so interface text needs no attribute.",
+      "Its ink is a modifier, after the role or alone: data-text=\"caption muted\" for secondary text, data-text=\"faint\" for tertiary text in the role around it; no modifier is full ink. One ink at most: never muted and faint together.",
       "Keep brand and status colors, font-mono, font-medium on labels, uppercase, tabular-nums and truncation: a role owns size, line height, letter spacing, the weight of titles and the ink level.",
-      "Sizes follow density: a label in a tight toolbar is smaller, and a caption next to it shrinks in proportion.",
-      "A state changes the ink with the ink colors under a Tailwind variant: aria-selected:text-ink brings a muted label back to full ink (text-ink, text-ink-muted, text-ink-faint).",
+      "Sizes follow density: interface text in a tight toolbar is smaller, and a caption next to it shrinks in proportion.",
+      "Under a variant, a value's class switches the role and ink: aria-selected:text-body brings data-text=\"muted\" back to full ink (text-display, text-figure, text-title, text-heading, text-body, text-prose, text-caption, each also with -muted and -faint, and text-muted, text-faint). A role class is the whole value, so full ink unless it ends in -muted or -faint; text-muted and text-faint keep the role.",
     ],
   },
   inspect,
+  // A value under a variant: a role sets its size and ink whole; an ink alone keeps the role.
+  classes: (): Record<string, CssRules> => {
+    const classes: Record<string, CssRules> = { "text-muted": { color: INK.muted }, "text-faint": { color: INK.faint } };
+    for (const role of ROLES) {
+      const rules = { ...roleRules(role), ...SIZE };
+      classes[`text-${role.value}`] = { ...rules, color: "var(--_surface-ink)" };
+      classes[`text-${role.value}-muted`] = { ...rules, color: INK.muted };
+      classes[`text-${role.value}-faint`] = { ...rules, color: INK.faint };
+    }
+    return classes;
+  },
   // A previewed role shows over the size classes the agent hasn't removed yet.
   previewCss: ({ selector: S }): CssRules => ({
     [`[data-design-preview~="text"]${S}`]: {
-      "font-size": "var(--type-font-size) !important",
-      "line-height": "var(--type-leading) !important",
-      "letter-spacing": "var(--type-tracking) !important",
+      "font-size": "var(--_text-font-size) !important",
+      "line-height": "var(--_text-leading) !important",
+      "letter-spacing": "var(--_text-tracking) !important",
     },
   }),
   css: ({ selector: S, is }): CssRules => ({
-    [S]: {
-      // The scale, rounded to whole pixels, and density on top of it.
-      "--type-font-size":
-        "round(calc(var(--type-size) * pow(var(--type-hierarchy), var(--type-step)) * pow(var(--density, 1), var(--density-text, 0))), 1px)",
-      "font-size": "var(--type-font-size)",
-      "line-height": "var(--type-leading)",
-      "letter-spacing": "var(--type-tracking)",
-    },
+    // <body> has the body role: text without one is interface text.
+    body: roleRules(ROLES.find((role) => role.value === "body")!),
+    // The size where a role is set, and where density changes, so text follows a region.
+    [`body, ${S}, [data-density]`]: SIZE,
     // Ink: the one of whatever it sits on, softened. Classes and hover states still win.
-    [is("muted")]: { color: "var(--surface-ink-muted)" },
-    [is("faint")]: { color: "var(--surface-ink-faint)" },
-    ...Object.fromEntries(
-      ROLES.map(({ value, step, leading, weight, tracking }) => [
-        is(value),
-        {
-          "--type-step": String(step),
-          "--type-leading": String(Number(leading.toFixed(4))),
-          "--type-tracking": tracking ?? "normal",
-          ...(weight ? { "font-weight": String(weight) } : {}),
-        },
-      ]),
-    ),
+    [is("muted")]: { color: INK.muted },
+    [is("faint")]: { color: INK.faint },
+    ...Object.fromEntries(ROLES.map((role) => [is(role.value), roleRules(role)])),
   }),
 });

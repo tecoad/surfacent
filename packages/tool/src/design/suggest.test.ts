@@ -30,7 +30,7 @@ describe("finding candidates", () => {
     document.body.innerHTML = `
       <div data-surface="raised" class="bg-white">
         <button id="save">Save</button>
-        <button id="done" data-response="hover click">Done</button>
+        <button id="done" data-response="hover press">Done</button>
       </div>`;
     const { candidates } = await findCandidates([], skipToolbar);
     expect(candidates.map((candidate) => candidate.selector)).toEqual(["#save"]);

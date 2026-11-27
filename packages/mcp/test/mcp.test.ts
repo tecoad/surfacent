@@ -240,7 +240,7 @@ test("suggestions are checked against the aspects; nothing is saved while one is
   // A suggestion isn't work for agents until the person accepts it.
   assert.equal(server.store.pending().some((annotation) => annotation.id === suggested!.id), false);
 
-  const again = await call("surfacent_suggest", { requestId: request.id, suggestions: [{ candidateId: "c2", intents: { text: "label" }, reason: "x" }] });
+  const again = await call("surfacent_suggest", { requestId: request.id, suggestions: [{ candidateId: "c2", intents: { text: "prose" }, reason: "x" }] });
   assert.equal(again.isError, true);
   assert.match(again.text, /already answered/);
 });

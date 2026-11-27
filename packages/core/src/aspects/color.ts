@@ -40,9 +40,9 @@ const HUES = [
   { value: "rose", label: "Rose", hue: 15, use: "Categories and tags, between pink and red." },
 ];
 
-/** Colored materials, numbered for `--surface-material` (the neutral is 0). */
+/** Colored materials, numbered for `--_surface-material` (the neutral is 0). */
 const MATERIALS = [
-  { value: "accent", id: 1, hue: "var(--accent-hue)" },
+  { value: "accent", id: 1, hue: "var(--config-color-accent-hue)" },
   ...HUES.map((color, index) => ({ value: color.value, id: index + 2, hue: String(color.hue) })),
 ];
 /** A color's tint is another material: its number plus this. */
@@ -50,18 +50,18 @@ const TINT_ID = 100;
 
 // Chroma is exact at the shared tone and tapers to 0 at black and white, so
 // lighter and darker tones stay inside sRGB.
-const TAPER_LIGHT = "calc(var(--accent-chroma) / max(0.001, 1 - var(--accent-tone)))";
-const TAPER_DARK = "calc(var(--accent-chroma) / max(0.001, var(--accent-tone)))";
-const chroma = (l: string) => `max(0, min(var(--accent-chroma), (1 - ${l}) * ${TAPER_LIGHT}, ${l} * ${TAPER_DARK}))`;
+const TAPER_LIGHT = "calc(var(--config-color-chroma) / max(0.001, 1 - var(--config-color-tone)))";
+const TAPER_DARK = "calc(var(--config-color-chroma) / max(0.001, var(--config-color-tone)))";
+const chroma = (l: string) => `max(0, min(var(--config-color-chroma), (1 - ${l}) * ${TAPER_LIGHT}, ${l} * ${TAPER_DARK}))`;
 
 const solid = (id: number, hue: string): Record<string, string> => ({
-  "--surface-hue": hue,
-  "--surface-chroma": "var(--accent-chroma)",
-  "--surface-taper-light": TAPER_LIGHT,
-  "--surface-taper-dark": TAPER_DARK,
-  "--surface-material": String(id),
-  "--surface-anchor": "var(--accent-tone)",
-  "--surface-follow": "var(--accent-light)",
+  "--_surface-hue": hue,
+  "--_surface-chroma": "var(--config-color-chroma)",
+  "--_surface-taper-light": TAPER_LIGHT,
+  "--_surface-taper-dark": TAPER_DARK,
+  "--_surface-material": String(id),
+  "--_surface-anchor": "var(--config-color-tone)",
+  "--_surface-follow": "var(--config-color-step-scale)",
 });
 
 // A tint is the neutral tone in its spot leaning toward the solid color in the
@@ -69,20 +69,20 @@ const solid = (id: number, hue: string): Record<string, string> => ({
 // after the neutral's white ceiling keeps it tinted on white surfaces. At 0
 // it's the neutral, at 1 the solid. What sits on it is relative to it, with a
 // step scale between the neutral's and the color's.
-const TINT = "var(--accent-tint)";
-const TINT_L = `clamp(0, calc((1 - ${TINT}) * var(--surface-n) + ${TINT} * (var(--accent-tone) + var(--accent-light) * (var(--surface-n) - var(--tone-ground)))), 1)`;
+const TINT = "var(--config-color-tint)";
+const TINT_L = `clamp(0, calc((1 - ${TINT}) * var(--_surface-n) + ${TINT} * (var(--config-color-tone) + var(--config-color-step-scale) * (var(--_surface-n) - var(--_surface-ground)))), 1)`;
 const tint = (id: number, hue: string): Record<string, string> => ({
-  "--surface-l-target": TINT_L,
-  "--surface-hue": hue,
-  "--surface-chroma": `calc(${TINT} * var(--accent-chroma))`,
-  "--surface-taper-light": TAPER_LIGHT,
-  "--surface-taper-dark": TAPER_DARK,
-  "--surface-material": String(id + TINT_ID),
-  "--surface-anchor": `calc(var(--tone-ground) + ${TINT} * (var(--accent-tone) - var(--tone-ground)))`,
-  "--surface-follow": `calc(1 + ${TINT} * (var(--accent-light) - 1))`,
+  "--_surface-l-target": TINT_L,
+  "--_surface-hue": hue,
+  "--_surface-chroma": `calc(${TINT} * var(--config-color-chroma))`,
+  "--_surface-taper-light": TAPER_LIGHT,
+  "--_surface-taper-dark": TAPER_DARK,
+  "--_surface-material": String(id + TINT_ID),
+  "--_surface-anchor": `calc(var(--_surface-ground) + ${TINT} * (var(--config-color-tone) - var(--_surface-ground)))`,
+  "--_surface-follow": `calc(1 + ${TINT} * (var(--config-color-step-scale) - 1))`,
   // Its text is the color.
-  "--ink-material": String(id),
-  "--ink-hue": hue,
+  "--_color-ink-material": String(id),
+  "--_color-ink-hue": hue,
 });
 
 /** 1 when material numbers `a` and `b` are equal, else 0. */
@@ -90,27 +90,24 @@ const same = (a: string, b: string) => `max(0, 1 - max(${a} - ${b}, ${b} - ${a})
 
 /** A color's tone where an element is: on its own material, that surface's tone; anywhere else, the color in the light there. */
 /** A color in the light where an element is: its page-plane tone, moved by its share of how far the neutral there is from the ground. */
-const IN_THE_LIGHT_HERE = "var(--accent-tone) + var(--accent-light) * (var(--surface-n) - var(--tone-ground))";
+const IN_THE_LIGHT_HERE = "var(--config-color-tone) + var(--config-color-step-scale) * (var(--_surface-n) - var(--_surface-ground))";
 
 const toneHere = (id: string) => {
-  const on = same("var(--surface-material)", id);
-  return `clamp(0, calc(${on} * var(--surface-l) + (1 - ${on}) * (${IN_THE_LIGHT_HERE})), 1)`;
+  const on = same("var(--_surface-material)", id);
+  return `clamp(0, calc(${on} * var(--_surface-l) + (1 - ${on}) * (${IN_THE_LIGHT_HERE})), 1)`;
 };
-
-/** The hue colors' tone where an element is, for `--hue-<name>`: the color in the light there, one tone for every hue. */
-const HUE_LIGHT_HERE = `clamp(0, calc(${IN_THE_LIGHT_HERE}), 1)`;
 
 // Colored ink: the color lying on the surface below, moved to the nearest tone
 // that stays legible there (4.5:1, taking luminance as L³): darker on light
 // surfaces, lighter on dark ones.
-const BELOW_Y = "pow(var(--surface-l), 3)";
+const BELOW_Y = "pow(var(--_surface-l), 3)";
 const MAX_L_ON_LIGHT = `pow(max(0, (${BELOW_Y} + 0.05) / 4.5 - 0.05), 0.333333)`;
 const MIN_L_ON_DARK = `pow(min(1, 4.5 * (${BELOW_Y} + 0.05) - 0.05), 0.333333)`;
 const COLORED_INK: Record<string, string> = {
-  "--ink-here-l": toneHere("var(--ink-material)"),
-  "--hue-ink-l": `calc(var(--surface-light) * min(var(--ink-here-l), ${MAX_L_ON_LIGHT}) + (1 - var(--surface-light)) * max(var(--ink-here-l), ${MIN_L_ON_DARK}))`,
-  "--hue-ink": `oklch(var(--hue-ink-l) ${chroma("var(--hue-ink-l)")} var(--ink-hue))`,
-  color: "var(--hue-ink)",
+  "--_color-ink-here-l": toneHere("var(--_color-ink-material)"),
+  "--_color-ink-l": `calc(var(--_surface-light) * min(var(--_color-ink-here-l), ${MAX_L_ON_LIGHT}) + (1 - var(--_surface-light)) * max(var(--_color-ink-here-l), ${MIN_L_ON_DARK}))`,
+  "--_color-ink": `oklch(var(--_color-ink-l) ${chroma("var(--_color-ink-l)")} var(--_color-ink-hue))`,
+  color: "var(--_color-ink)",
 };
 
 /** When each hue fits: hues carry meaning, never decoration. */
@@ -133,7 +130,7 @@ const HUE_WHEN: Record<string, string> = {
   rose: "Categories, tags and chart series that need a color between pink and red. Errors stay red.",
 };
 
-const swatch = (hue: string) => `oklch(var(--accent-tone) var(--accent-chroma) ${hue})`;
+const swatch = (hue: string) => `oklch(var(--config-color-tone) var(--config-color-chroma) ${hue})`;
 
 const values: AspectValue[] = [
   {
@@ -142,7 +139,7 @@ const values: AspectValue[] = [
     when: "The one action or state that matters most where it sits (the primary button, a switch that is on) and links. Not decoration, and not large areas.",
     description:
       "The brand color, lit by elevation like any surface: exactly the brand color on the page plane, lighter per level up and darker per level down by Step scale. What sits on it takes accent tones. Primary buttons, switches that are on, links.",
-    swatch: swatch("var(--accent-hue)"),
+    swatch: swatch("var(--config-color-accent-hue)"),
   },
   {
     value: "neutral",
@@ -150,7 +147,7 @@ const values: AspectValue[] = [
     when: "Only inside a colored element, for the parts that stay neutral.",
     description:
       "Back to the neutral material inside a color: its tone follows elevation again. A switch knob, a white card in a brand section.",
-    swatch: "oklch(var(--tone-ground) var(--tint-chroma) var(--tint-hue))",
+    swatch: "oklch(var(--_surface-ground) var(--config-surface-chroma) var(--config-surface-hue))",
   },
   ...HUES.map((color) => ({
     value: color.value,
@@ -179,7 +176,7 @@ export default defineAspect({
   ],
   settings: [
     {
-      key: "accent-hue",
+      key: "color-accent-hue",
       group: "Color",
       label: "Accent hue",
       description: "Hue of the brand color, in degrees. Hue colors keep their own hues.",
@@ -189,7 +186,7 @@ export default defineAspect({
       default: 262,
     },
     {
-      key: "accent-chroma",
+      key: "color-chroma",
       group: "Color",
       label: "Chroma",
       description:
@@ -200,7 +197,7 @@ export default defineAspect({
       default: 0.19,
     },
     {
-      key: "accent-tone",
+      key: "color-tone",
       group: "Color",
       label: "Tone",
       description:
@@ -211,7 +208,7 @@ export default defineAspect({
       default: 0.58,
     },
     {
-      key: "accent-light",
+      key: "color-step-scale",
       group: "Color",
       label: "Step scale",
       description:
@@ -222,7 +219,7 @@ export default defineAspect({
       default: 0.5,
     },
     {
-      key: "accent-tint",
+      key: "color-tint",
       group: "Color",
       label: "Tint strength",
       description:
@@ -242,16 +239,16 @@ export default defineAspect({
       label: "Accent",
       description:
         "The brand color. The hue colors share its chroma and tone, so they stay as vivid and as light.",
-      channels: { lightness: "accent-tone", chroma: "accent-chroma", hue: "accent-hue" },
+      channels: { lightness: "color-tone", chroma: "color-chroma", hue: "color-accent-hue" },
     },
   ],
-  colors: {
-    // The accent where it's used, for what isn't a surface: focus rings, native controls, chart marks.
-    accent: "var(--accent)",
-  },
+  // A tint is a neutral leaning toward a color: the neutral has none to lean to.
+  modifierGroups: [{ label: "Tint", values: ["tint"], appliesTo: values.map((option) => option.value).filter((value) => value !== "neutral") }],
+  // Colors are materials: strict turns off Tailwind's palette (bg-red-500, text-white…).
+  strictTheme: ["color"],
   agent: {
     migrate: [
-      "Brand fills (bg-indigo-600 text-white and the like): data-color=\"accent\" on the surface. Set accent-hue, accent-chroma and accent-tone in the @plugin block to the brand color.",
+      "Brand fills (bg-indigo-600 text-white and the like): data-color=\"accent\" on the surface. Set color-accent-hue, color-chroma and color-tone in the @plugin block to the brand color.",
       "Status fills (bg-red-600, bg-green-500): the hue (`red`, `green`…). Light status backgrounds with colored text (bg-red-50 text-red-700): the hue with `tint`.",
       "Colored text and icons without a fill (links, status words): data-color on the element itself, no surface.",
     ],
@@ -264,8 +261,8 @@ export default defineAspect({
       'Mark parts that stay neutral inside a color with data-color="neutral": a switch knob, a white card in a brand section.',
       "On an element without data-surface (links, icons, labels, ghost buttons) it colors only the ink, adjusted to stay legible.",
       "Use hue colors for meaning instead of palette colors: red for danger, orange or yellow for warnings, green for success, blue or teal for information.",
-      "Focus rings, native controls and chart marks keep the accent token: ring-accent, accent-accent, bg-accent/80.",
-      "Gradients, chart series and effects that paint with several hues read var(--hue-<name>): the hue in the light where they sit.",
+      "Native controls (checkbox, radio, range) and outlines take the accent by themselves: focus and selection rings are outline-2, with no color class.",
+      "Anything else painted with a color (a chart mark, a bar, an icon's fill) takes data-color on it, which sets its text color, and paints with currentColor: bg-current, fill-current, stroke-current.",
       "A state colors with a class under a Tailwind variant, never with a conditional attribute: data-checked:color-accent on a switch's track, aria-invalid:color-red, aria-selected:color-accent-tint (color-<color>, color-<color>-tint, color-neutral). Like the attribute, on a surface it's the material, so what sits on it follows: give a knob data-color=\"neutral\" to keep it neutral.",
     ],
   },
@@ -274,10 +271,10 @@ export default defineAspect({
   // material, anywhere else the ink. Each resets what another color set: a
   // tint's tone and colored text.
   classes: (): Record<string, CssRules> => {
-    const plain = { "--surface-l-target": SURFACE_L_TARGET, color: "var(--surface-ink)" };
-    const ink = (id: number, hue: string) => ({ "--ink-material": String(id), "--ink-hue": hue, ...COLORED_INK });
+    const plain = { "--_surface-l-target": SURFACE_L_TARGET, color: "var(--_surface-ink)" };
+    const ink = (id: number, hue: string) => ({ "--_color-ink-material": String(id), "--_color-ink-hue": hue, ...COLORED_INK });
     const classes: Record<string, CssRules> = {
-      "color-neutral": { [`&${SURFACE}`]: { ...NEUTRAL_MATERIAL, ...plain }, [`&${NOT_SURFACE}`]: { color: "var(--surface-ink)" } },
+      "color-neutral": { [`&${SURFACE}`]: { ...NEUTRAL_MATERIAL, ...plain }, [`&${NOT_SURFACE}`]: { color: "var(--_surface-ink)" } },
     };
     for (const { value, id, hue } of MATERIALS) {
       classes[`color-${value}`] = { [`&${SURFACE}`]: { ...solid(id, hue), ...plain }, [`&${NOT_SURFACE}`]: ink(id, hue) };
@@ -287,36 +284,33 @@ export default defineAspect({
   },
   previewCss: ({ is }): CssRules => ({
     [`[data-design-preview~="color"]${SURFACE}`]: {
-      "background-color": "var(--surface-fill) !important",
-      color: "var(--surface-ink) !important",
-      "border-color": "var(--surface-edge) !important",
+      "background-color": "var(--_surface-fill) !important",
+      color: "var(--_surface-ink) !important",
+      "border-color": "var(--_surface-edge) !important",
     },
-    [`[data-design-preview~="color"]${is("tint")}${SURFACE}`]: { color: "var(--hue-ink) !important" },
-    [`[data-design-preview~="color"][data-color]:not(${is("neutral")})${NOT_SURFACE}`]: { color: "var(--hue-ink) !important" },
-    [`[data-design-preview~="color"]${is("neutral")}${NOT_SURFACE}`]: { color: "var(--surface-ink) !important" },
+    [`[data-design-preview~="color"]${is("tint")}${SURFACE}`]: { color: "var(--_color-ink) !important" },
+    [`[data-design-preview~="color"][data-color]:not(${is("neutral")})${NOT_SURFACE}`]: { color: "var(--_color-ink) !important" },
+    [`[data-design-preview~="color"]${is("neutral")}${NOT_SURFACE}`]: { color: "var(--_surface-ink) !important" },
   }),
   css: ({ is }): CssRules => {
     const rules: CssRules = {
       [`${is("neutral")}${SURFACE}`]: NEUTRAL_MATERIAL,
-      [`${is("neutral")}${NOT_SURFACE}`]: { color: "var(--surface-ink)" },
+      [`${is("neutral")}${NOT_SURFACE}`]: { color: "var(--_surface-ink)" },
       // Colored ink: on colored text and icons, and on tints, for the material each names below.
       [`[data-color]:not(${is("neutral")})${NOT_SURFACE}, ${is("tint")}${SURFACE}`]: COLORED_INK,
-      // The accent where each element is, for the `accent` Tailwind color, and
-      // each hue color there, as `--hue-<name>` (no Tailwind color: an element
-      // takes a hue with data-color), for what paints with several at once:
-      // chart marks, gradients, a canvas.
+      // The accent where each element is, for what takes it without being a
+      // material: native controls (inherited) and outlines (on every element).
       [`:root, ${ELEVATED}`]: {
-        "--accent-l": toneHere("1"),
-        "--accent": `oklch(var(--accent-l) ${chroma("var(--accent-l)")} var(--accent-hue))`,
-        "--hue-l": HUE_LIGHT_HERE,
-        "--hue-c": chroma("var(--hue-l)"),
-        ...Object.fromEntries(HUES.map((color) => [`--hue-${color.value}`, `oklch(var(--hue-l) var(--hue-c) ${color.hue})`])),
+        "--_color-accent-l": toneHere("1"),
+        "--_color-accent": `oklch(var(--_color-accent-l) ${chroma("var(--_color-accent-l)")} var(--config-color-accent-hue))`,
+        "accent-color": "var(--_color-accent)",
       },
+      "*": { "outline-color": "var(--_color-accent)" },
     };
     for (const { value, id, hue } of MATERIALS) {
       rules[`${is(value)}${SURFACE}`] = solid(id, hue);
       rules[`${is(value)}${is("tint")}${SURFACE}`] = tint(id, hue);
-      rules[`${is(value)}${NOT_SURFACE}`] = { "--ink-material": String(id), "--ink-hue": hue };
+      rules[`${is(value)}${NOT_SURFACE}`] = { "--_color-ink-material": String(id), "--_color-ink-hue": hue };
     }
     return rules;
   },

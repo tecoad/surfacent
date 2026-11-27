@@ -201,7 +201,7 @@ export function SwatchSelectPage(props: PageProps) {
 const RESPONSES: ChipItem[] = [
   { value: "hover", label: "Hover" },
   { value: "focus", label: "Focus" },
-  { value: "click", label: "Click" },
+  { value: "press", label: "Press" },
 ]
 
 const MODIFIERS: ChipItem[] = [

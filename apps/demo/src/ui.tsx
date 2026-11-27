@@ -23,13 +23,13 @@ export function Button({
   );
   if (variant === "primary") {
     return (
-      <button data-surface="raised" data-color="accent" data-response="hover click" data-text="label" className={cx(base, className)} {...props} />
+      <button data-surface="raised" data-color="accent" data-response="hover press" data-text="label" className={cx(base, className)} {...props} />
     );
   }
   if (variant === "ghost") {
     return <button data-text="label muted" className={cx(base, "hover:bg-ink/5 hover:text-ink", className)} {...props} />;
   }
-  return <button data-surface={variant} data-response="hover click" data-text="label" className={cx(base, className)} {...props} />;
+  return <button data-surface={variant} data-response="hover press" data-text="label" className={cx(base, className)} {...props} />;
 }
 
 export function Card({ surface = "flat", className, ...props }: ComponentProps<"div"> & { surface?: Surface }) {
@@ -118,7 +118,7 @@ export function Segmented<T extends string>({
           key={option}
           role="tab"
           aria-selected={option === value}
-          data-response="hover click" data-corner="concentric"
+          data-response="hover press" data-corner="concentric"
           data-text="caption muted"
           onClick={() => onChange(option)}
           // The selected tab is raised, in full ink.
@@ -185,7 +185,7 @@ export function ToneReadout({ className }: { className?: string }) {
     const element = ref.current;
     if (!element) return;
     const read = () => {
-      const value = Number.parseFloat(getComputedStyle(element).getPropertyValue("--surface-l"));
+      const value = Number.parseFloat(getComputedStyle(element).getPropertyValue("--_surface-l"));
       setTone(Number.isFinite(value) ? value.toFixed(3) : "");
     };
     read();

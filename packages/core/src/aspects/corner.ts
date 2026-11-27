@@ -24,7 +24,7 @@ const SIDES = ["t", "r", "b", "l"] as const;
 type Side = (typeof SIDES)[number];
 
 /** Each side's padding, as the element's classes set it. */
-const pad = (side: Side) => `--corner-pad-${side}`;
+const pad = (side: Side) => `--_corner-pad-${side}`;
 
 // Sides set by each Tailwind padding utility. Logical sides map to physical
 // ones: only the largest side counts, so the direction doesn't matter.
@@ -45,7 +45,7 @@ const PADDING: Record<string, Side[]> = {
 const hooks: Record<string, UtilityHook> = Object.fromEntries(
   Object.entries(PADDING).map(([root, sides]) => [
     root,
-    { scale: "spacing", declarations: (value: string) => Object.fromEntries(sides.map((side) => [pad(side), value])) },
+    (value: string) => Object.fromEntries(sides.map((side) => [pad(side), value])),
   ]),
 );
 
@@ -147,8 +147,15 @@ const IMPORTANT = " !important";
 
 /** A shape's value: its radius, and its content starts at its padding. */
 const VALUE: Record<string, string> = {
-  "--corner-inset": "var(--corner-pad)",
-  "border-radius": `var(--corner-r)${IMPORTANT}`,
+  "--_corner-inset": "var(--_corner-pad)",
+  "border-radius": `var(--_corner-r)${IMPORTANT}`,
+};
+
+/** Each value's radius. */
+const RADIUS: Record<string, string> = {
+  concentric: "var(--_corner-curve)",
+  ...Object.fromEntries(MULTIPLES.map((multiple) => [String(multiple), `calc(var(--config-corner-radius) * ${multiple})`])),
+  pill: "calc(infinity * 1px)",
 };
 
 export default defineAspect({
@@ -190,7 +197,6 @@ export default defineAspect({
     migrate: [
       "Every rounded element gets data-corner instead of rounded-*: a shape that starts a tree (a card at the top of a page, a dialog, a popover) data-corner=\"1\", or another multiple of the base radius; one inside a shape that should follow its curve (a card in a panel, a button in a card, an image) `concentric`. Pills: `pill`. Flush or attached shapes: `0`.",
       "Keep paddings as Tailwind classes (p-*, px-*…): they're the distance the corners subtract. A wrapper that adds padding between two shapes gets data-corner=\"concentric\".",
-      "A child flush with the top of a shape (a sticky header): rounded-t-(--corner-r).",
     ],
     find: "\\brounded(-|\\b)",
     replaces: "border-radius utilities (rounded, rounded-*, rounded-t-*, rounded-s-* and the like)",
@@ -201,38 +207,42 @@ export default defineAspect({
       "data-corner wins over rounded-* classes on the same element: remove them.",
       "The space between a shape and what sits in it comes from Tailwind padding classes (p-*, px-*, pt-*…): keep padding in classes, not inline styles or custom CSS.",
       'A wrapper without data-corner hides the padding it adds between two shapes: give it data-corner="concentric"; it has no paint, so its radius never shows.',
-      "A child flush with a shape's edge, like a header at its top, reads the shape's radius from `--corner-r`: rounded-t-(--corner-r).",
+      "A child flush with a shape's edge that paints its own background (an image, a header) follows the shape's curve with data-corner=\"concentric\".",
+      "Under a variant, a value's class switches the radius (md:corner-1, data-open:corner-concentric; corner-concentric, corner-0, corner-0.25, corner-0.5, corner-0.75, corner-1, corner-1.25, corner-1.5, corner-2, corner-pill). The element needs data-corner.",
     ],
   },
+  // Corners own radii: strict turns off rounded-sm … rounded-4xl (rounded-none and rounded-full stay).
+  strictTheme: ["radius"],
   utilityHooks: hooks,
   inspect,
+  // A value under a variant: its radius on a shape, which the shapes inside follow.
+  classes: () =>
+    Object.fromEntries(
+      Object.entries(RADIUS).map(([value, radius]) => [`corner-${value}`, { [`&${SHAPES}`]: { "--_corner-inset": "var(--_corner-pad)", "--_corner-r": radius } }]),
+    ),
   css: ({ is }): CssRules => ({
     // Typed values, so each level resolves to pixels instead of a growing expression.
-    ...property("corner-r", { syntax: "<length>", initial: "0px" }),
+    ...property("_corner-r", { syntax: "<length>", initial: "0px" }),
     ...Object.assign(
       {},
-      ...["corner-r-parent", "corner-inset", "corner-inset-parent", "corner-pad", "corner-curve"].map((name) =>
+      ...["_corner-r-parent", "_corner-inset", "_corner-inset-parent", "_corner-pad", "_corner-curve"].map((name) =>
         property(name, { syntax: "<length>", inherits: false, initial: "0px" }),
       ),
       // What the classes set. Not inherited: an element without them has none, whatever its ancestors have.
-      ...SIDES.map((side) => property(`corner-pad-${side}`, { syntax: "<length>", inherits: false, initial: "0px" })),
+      ...SIDES.map((side) => property(`_corner-pad-${side}`, { syntax: "<length>", inherits: false, initial: "0px" })),
     ),
 
     // Each shape reads the radius and the padding of the shape it sits in. A
     // top-level one sits on the page: a shape of the base radius with no padding.
-    ...nestingChain({ selector: SHAPES, values: { "corner-r": "var(--corner-radius)", "corner-inset": "0px" } }),
+    ...nestingChain({ selector: SHAPES, values: { "_corner-r": "var(--config-corner-radius)", "_corner-inset": "0px" } }),
 
     [SHAPES]: {
-      "--corner-pad": `max(${SIDES.map((side) => `var(${pad(side)})`).join(", ")})`,
+      "--_corner-pad": `max(${SIDES.map((side) => `var(${pad(side)})`).join(", ")})`,
       // The parent's curve, or Minimum × its radius when the curve is smaller.
-      "--corner-curve":
-        "max(calc(var(--corner-r-parent) - var(--corner-inset-parent)), calc(var(--corner-r-parent) * var(--corner-min)))",
+      "--_corner-curve":
+        "max(calc(var(--_corner-r-parent) - var(--_corner-inset-parent)), calc(var(--_corner-r-parent) * var(--config-corner-min)))",
     },
 
-    [is("concentric")]: { ...VALUE, "--corner-r": "var(--corner-curve)" },
-    ...Object.fromEntries(
-      MULTIPLES.map((multiple) => [is(String(multiple)), { ...VALUE, "--corner-r": `calc(var(--corner-radius) * ${multiple})` }]),
-    ),
-    [is("pill")]: { ...VALUE, "--corner-r": "calc(infinity * 1px)" },
+    ...Object.fromEntries(Object.entries(RADIUS).map(([value, radius]) => [is(value), { ...VALUE, "--_corner-r": radius }])),
   }),
 });

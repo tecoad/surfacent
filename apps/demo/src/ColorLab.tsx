@@ -44,13 +44,13 @@ const SAMPLES: Sample[] = [
   },
   {
     name: "Button",
-    code: 'data-surface="raised" data-color="accent" data-response="hover focus click"',
+    code: 'data-surface="raised" data-color="accent" data-response="hover focus press"',
     render: (ref) => (
       <button
         ref={ref as Ref<HTMLButtonElement>}
         data-surface="raised"
         data-color="accent"
-        data-response="hover focus click"
+        data-response="hover focus press"
         data-text="label" className="h-control rounded-lg px-4 font-medium"
       >
         Deploy
@@ -73,13 +73,13 @@ const SAMPLES: Sample[] = [
   },
   {
     name: "Soft button · tint",
-    code: 'data-surface="raised" data-color="accent tint" data-response="hover focus click"',
+    code: 'data-surface="raised" data-color="accent tint" data-response="hover focus press"',
     render: (ref) => (
       <button
         ref={ref as Ref<HTMLButtonElement>}
         data-surface="raised"
         data-color="accent tint"
-        data-response="hover focus click"
+        data-response="hover focus press"
         data-text="label" className="h-control rounded-lg px-4 font-medium"
       >
         Invite
@@ -96,7 +96,7 @@ const SAMPLES: Sample[] = [
         <button
           data-surface="raised"
           data-color="accent"
-          data-response="hover click"
+          data-response="hover press"
           data-text="caption" data-density="tight" className="mt-1 h-control justify-self-start rounded-md px-2.5 font-medium"
         >
           Review
@@ -120,7 +120,7 @@ const SAMPLES: Sample[] = [
       <button
         data-surface="raised"
         data-color="accent"
-        data-response="hover click"
+        data-response="hover press"
         data-text="label" className="inline-flex h-control items-center gap-2 rounded-lg pr-1.5 pl-3.5 font-medium"
       >
         Inbox
@@ -170,12 +170,12 @@ const SAMPLES: Sample[] = [
   },
   {
     name: "Ghost button · no surface",
-    code: 'data-color="accent" data-response="hover click"',
+    code: 'data-color="accent" data-response="hover press"',
     render: (ref) => (
       <button
         ref={ref as Ref<HTMLButtonElement>}
         data-color="accent"
-        data-response="hover click"
+        data-response="hover press"
         data-text="label" className="h-control rounded-lg px-4 font-medium"
       >
         Learn more

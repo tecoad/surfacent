@@ -8,6 +8,7 @@ import { Switch } from "@ui-sdk/react/switch"
 import { ArrowUpRight, Info } from "lucide-react"
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react"
 import { cx } from "../../lib/cx"
+import { ResetButton } from "./ResetButton"
 import type { License } from "../../lib/licenses"
 import { revealDisclosure } from "../../lib/reveal"
 import { CycleValue } from "../../primitives/parts"
@@ -41,6 +42,7 @@ export function CycleRow({
   onValueChange,
   disabled,
   modified,
+  onReset,
   warning,
   ...rest
 }: {
@@ -52,6 +54,8 @@ export function CycleRow({
   disabled?: boolean
   /** Changed from what's saved or in source: the label turns blue. */
   modified?: boolean
+  /** Back to the saved or source value: a reset icon beside the label while it's modified. */
+  onReset?: () => void
   /** Something to check about it, behind a red (!) beside the label. */
   warning?: ReactNode
   "data-force"?: string
@@ -60,8 +64,9 @@ export function CycleRow({
     <div className={rowClass}>
       <span className={cx(labelBase, disabled ? "text-chrome-ghost" : modified ? "text-chrome-accent" : "text-chrome-muted")}>
         {label}
+        {modified && onReset && <ResetButton label={label} onReset={onReset} />}
         {warning && (
-          <InfoTip tone="warning" label={`Notes on ${label.toLowerCase()}`}>
+          <InfoTip label={`Notes on ${label.toLowerCase()}`}>
             {warning}
           </InfoTip>
         )}

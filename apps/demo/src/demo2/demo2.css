@@ -1,0 +1,82 @@
+/*
+ * The page's motion runs on one curve, --snap: the toolbar's own (push-page.ts),
+ * an exponential ease-out, quick out of the gate and then a long settle.
+ *
+ * The toolbar's sidebar (a slot, Sidebar.tsx) pushes the page the way the
+ * toolbar does: a margin on <html> as wide as it (--sidebar, set from its
+ * drawer's width), gliding 420ms. --push is that margin, animatable, so what's
+ * fixed to the window, which a margin doesn't move, can read it too. Inside a
+ * view transition (data-vt, transition.ts) it changes at once, and the
+ * transition animates it.
+ */
+@property --push {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+:root {
+  --snap: cubic-bezier(0.19, 1, 0.22, 1);
+  scrollbar-gutter: stable;
+  margin-right: var(--push);
+}
+:root[data-push] {
+  --push: var(--sidebar);
+}
+:root:not([data-vt]) {
+  transition: --push 420ms var(--snap);
+}
+[data-sidebar] {
+  transition: translate 420ms var(--snap);
+}
+:root[data-vt] [data-sidebar] {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  [data-sidebar] {
+    transition: none;
+  }
+}
+
+/* Showing or hiding the sidebar on the grid: the cells glide to the columns left as it slides. */
+::view-transition-group(*),
+::view-transition-image-pair(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--snap);
+}
+
+/*
+ * Anatomy: each part labeled with the primitive it will be, each cell with its
+ * card. A redline over the page, in fixed colors like any annotation.
+ */
+[data-anatomy] [data-part]:not(.absolute, .fixed) {
+  position: relative;
+}
+[data-anatomy] [data-part]::after,
+[data-anatomy] [data-cell]::before {
+  position: absolute;
+  z-index: 2;
+  padding: 0 4px;
+  border-radius: 3px;
+  font: 500 10px/15px var(--font-mono);
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  color: white;
+  background: oklch(0.52 0.22 330);
+  pointer-events: none;
+}
+[data-anatomy] [data-part]::after {
+  content: attr(data-part);
+  top: 0;
+  left: 0;
+}
+[data-anatomy] [data-cell]::before {
+  content: attr(data-label);
+  bottom: 100%;
+  left: 0;
+  margin-bottom: 4px;
+  background: oklch(0.42 0.03 260);
+}

@@ -1,7 +1,7 @@
 // The MCP side as the toolbar shows it: one state, one name and one color
-// wherever it appears (the dock's Settings dot, the settings' badge).
+// wherever it appears (the corner button's dot, the drawer's status).
 
-import type { DockItem } from "surfacent-ui";
+import type { Indicator } from "surfacent-ui";
 
 /**
  * No server; a server and no agent listening; an agent in listening mode
@@ -16,8 +16,8 @@ export const MCP_LABEL: Record<McpState, string> = {
   listening: "Listening",
 };
 
-/** The dot on the dock's Settings button and closed launcher: red, yellow, the agent's purple. */
-export const MCP_INDICATOR: Record<McpState, NonNullable<DockItem["indicator"]>> = {
+/** The dot on the corner button: red, yellow, the agent's purple. */
+export const MCP_INDICATOR: Record<McpState, Indicator> = {
   "not-connected": "off",
   "not-listening": "waiting",
   listening: "live",

@@ -190,7 +190,7 @@ export function HexRow({
   /** Pins "hover" or "focus" on the row for the playground. */
   force?: string
   pinnedOpen?: boolean
-  /** What the color is for, behind a (?) beside the name. */
+  /** What the color is for: the name shows it after half a second, on hover and keyboard focus. */
   help?: ReactNode
   /** Changed from what's saved or in source: the name turns blue. */
   modified?: boolean

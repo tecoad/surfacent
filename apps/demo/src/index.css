@@ -18,8 +18,8 @@
   surface-chroma: 0.008;
   surface-hue: 99;
   surface-highlight: 0.68;
-  response-rise: 0.6;
-  response-press: 0.6;
+  surface-up: 60;
+  surface-down: 60;
   color-accent-hue: 262;
   color-chroma: 0.19;
   color-tone: 0.58;
@@ -34,6 +34,9 @@
   text-hierarchy: 1.2;
   surface-motion: 2;
   strict: 1;
+  surface-light: 90;
+  surface-shadow: 0.5;
+  surface-shadow-distance: 25;
 }
 
 body {

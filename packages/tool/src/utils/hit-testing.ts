@@ -1,7 +1,7 @@
 import { closestCrossingShadow } from "./element-identification";
 import { frameDocument, frameGeometry, isShadowRoot, viewportRect } from "./frame-dom";
 
-const TOOLBAR = "surfacent-toolbar, [data-surfacent-root], [data-feedback-toolbar], [data-annotation-popup], [data-annotation-marker]";
+const TOOLBAR = "surfacent-toolbar, [data-surfacent-root], [data-feedback-toolbar], [data-annotation-marker]";
 const CONTAINERS = new Set([
   "DIV", "SPAN", "SECTION", "ARTICLE", "MAIN", "ASIDE", "HEADER", "FOOTER", "NAV",
 ]);

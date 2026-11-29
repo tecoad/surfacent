@@ -12,8 +12,8 @@ export default function ComposerSlider() {
       <Slider.Value data-text="muted" />
       <Slider.Control className="col-span-2 flex h-(--density-control) touch-none items-center select-none">
         <Slider.Track data-blank data-surface="sunken" className="h-1.5 w-full">
-          <Slider.Indicator data-blank data-surface="raised 2" data-response="press" />
-          <Slider.Thumb data-blank data-surface="raised 3" data-response="press" aria-label="Volume" className="size-4" />
+          <Slider.Indicator data-blank data-surface="raised-2 active:down data-dragging:down" />
+          <Slider.Thumb data-blank data-surface="raised-3 active:down data-dragging:down" aria-label="Volume" className="size-4" />
         </Slider.Track>
       </Slider.Control>
     </Slider.Root>

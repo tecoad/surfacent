@@ -7,8 +7,9 @@ import { labelBase, rowClass, rowControlClass } from "../panel/styles"
 import { LabelTip } from "./InfoTip"
 
 /**
- * A setting that's on or off: the label on the left (with its description
- * behind a ?), the switch on the right. A ui-sdk Switch.
+ * A setting that's on or off: the label on the left (it shows the
+ * description after half a second, on hover and keyboard focus), the switch
+ * on the right. A ui-sdk Switch.
  */
 export function ToggleRow({
   label,

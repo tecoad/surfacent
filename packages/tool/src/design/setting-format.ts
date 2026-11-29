@@ -13,6 +13,7 @@ const SPACING_PX = 4;
 export function formatSetting(value: number, setting: Pick<AspectSetting, "step" | "unit" | "spacingSteps">) {
   if (setting.spacingSteps) return `${(value * SPACING_PX).toFixed(decimals(setting.step * SPACING_PX))} px`;
   const text = value.toFixed(decimals(setting.step));
+  if (setting.unit === "deg") return `${text}°`;
   return setting.unit ? `${text}${setting.unit === "%" ? "" : " "}${setting.unit}` : text;
 }
 

@@ -40,7 +40,11 @@ export interface Annotation {
   resolvedAt?: string;
   resolvedBy?: "human" | "agent";
 
-  /** Surfacent: the intent changes on the element, by aspect (`data-<aspect>`); `null` removes the attribute. */
+  /**
+   * Surfacent: the intent changes on the element, by aspect (`data-<aspect>`),
+   * each the attribute's whole value, prefixed tokens included
+   * (`"raised hover:up active:down"`); `null` removes the attribute.
+   */
   intents?: Record<string, string | null>;
   /** Surfacent: what the CSS can't see around the element, from the toolbar's checks, as instructions. */
   notes?: string[];

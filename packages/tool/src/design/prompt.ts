@@ -2,16 +2,27 @@
 // comment, so the comment synced to the server carries the full instruction.
 
 import type { Annotation } from "../types";
-import { agentGuide, describeChanges, hasChanges, inspectElement, settings } from "./aspects";
+import { agentGuide, describeChanges, hasChanges, inspectElement, settings, type AspectChanges } from "./aspects";
 import { findElement } from "./preview";
+import { runtimeNotes } from "./runtime-notes";
+
+/**
+ * What the CSS and the build can't see around the changed element, read from
+ * the page while the preview shows: the aspects' own checks, and the tokens and
+ * backgrounds only the page shows.
+ */
+function notesFor(selector: string | undefined, changes: AspectChanges): string[] {
+  const element = findElement(selector);
+  if (!element) return [];
+  const keys = Object.keys(changes);
+  return [...inspectElement(element, keys), ...runtimeNotes(element, keys, changes)];
+}
 
 /** Instruction + note for one annotation. */
 export function composeComment(annotation: Pick<Annotation, "comment" | "aspects" | "cssClasses" | "selector">): string {
   if (!hasChanges(annotation.aspects)) return annotation.comment;
   const lines = describeChanges(annotation.aspects, annotation.cssClasses ?? "");
-  // What the CSS can't see around the element, read from the page while the preview shows.
-  const element = findElement(annotation.selector);
-  if (element) lines.push(...inspectElement(element, Object.keys(annotation.aspects)));
+  lines.push(...notesFor(annotation.selector, annotation.aspects));
   if (annotation.comment) lines.push(`Note: ${annotation.comment}`);
   return lines.join("\n");
 }
@@ -27,13 +38,12 @@ export function serverFields(annotation: Annotation): Partial<Annotation> {
   if (!hasChanges(annotation.aspects)) {
     return { comment: annotation.comment, note: annotation.comment, intents: null, notes: null, aspects: null };
   }
-  const element = findElement(annotation.selector);
   return {
     comment: composeComment(annotation),
     note: annotation.comment,
     intent: annotation.intent ?? "change",
     intents: annotation.aspects,
-    notes: element ? inspectElement(element, Object.keys(annotation.aspects)) : [],
+    notes: notesFor(annotation.selector, annotation.aspects),
     aspects: annotation.aspects,
   };
 }

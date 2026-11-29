@@ -8,12 +8,16 @@
 // Options: --port <n> (default 4848, or SURFACENT_PORT), --store <file>
 // (default ~/.surfacent/annotations.json). If the port is taken by another
 // surfacent server, the tools use that one. Logs go to stderr: stdout is MCP.
+//
+// surfacent lint [root]: checks every data-* attribute under the root (the
+// current folder by default), for CI: exits 1 when it finds an error.
 
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { Api } from "./api.ts";
 import { createHttpServer, NAME } from "./http.ts";
+import { lint } from "./lint.ts";
 import { createMcpServer } from "./mcp.ts";
 import { Store } from "./store.ts";
 
@@ -27,8 +31,9 @@ const flag = (name: string) => process.argv.includes(`--${name}`);
 
 // `server` was the command before the package was published; agent configs may still use it.
 const command = process.argv[2] ?? "mcp";
+if (command === "lint") process.exit(await lint(process.argv[3] ?? "."));
 if (command !== "mcp" && command !== "server") {
-  log("Usage: surfacent mcp [--http-only | --mcp-only] [--port 4848] [--store <file>]");
+  log("Usage: surfacent mcp [--http-only | --mcp-only] [--port 4848] [--store <file>]\n       surfacent lint [root]");
   process.exit(command === "help" ? 0 : 1);
 }
 

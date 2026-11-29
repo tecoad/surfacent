@@ -1,0 +1,25 @@
+/* main.css with Tailwind's `important` flag: every utility is !important. */
+@import "tailwindcss" important;
+@plugin "../../../../core/src/tailwind.ts" {
+  surface-ground-min: 0.17;
+  surface-ground-max: 0.97;
+  surface-step: 0.03;
+  surface-chroma: 0.008;
+  surface-hue: 260;
+  surface-highlight: 0.6;
+  surface-motion: 1;
+  surface-up: 60;
+  surface-down: 60;
+  color-accent-hue: 262;
+  color-chroma: 0.19;
+  color-tone: 0.58;
+  color-step-scale: 0.5;
+  color-tint: 0.15;
+  corner-radius: 12;
+  corner-min: 0.66;
+  density-base: 1;
+  density-step: 0.25;
+  density-control: 9;
+  text-size: 14;
+  text-hierarchy: 1.2;
+}

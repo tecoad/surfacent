@@ -1,4 +1,4 @@
-// Suggestion mode's review bar, attached above the dock: while the agent
+// Suggestion mode's review bar, under the drawer's header: while the agent
 // works, then to walk through its suggestions and accept or reject them.
 
 import { ChevronLeft, ChevronRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
@@ -38,64 +38,65 @@ export function SuggestBar({
   onStop: () => void;
 }) {
   if (state === "idle" && !count && !notice) return null;
+  const working =
+    state === "scanning"
+      ? { title: "Reading the page", detail: "Finding the elements an intent would fit." }
+      : state === "taken" || agentListening
+        ? { title: "The agent is on it", detail: "Its suggestions show on the page as they come." }
+        : { title: "Waiting for an agent", detail: <>Ask yours to listen: <code className="font-mono text-chrome-soft">surfacent_listen</code></> };
   return (
-    <div
-      data-feedback-toolbar
-      className={cx(
-        "absolute right-0 bottom-[calc(100%+8px)] flex max-w-[calc(100vw-32px)] items-center gap-1 rounded-[14px] bg-[#1a1a1a] p-1.5 pl-3",
-        "font-chrome text-ag-sm text-chrome-soft shadow-[0_2px_8px_rgb(0_0_0/0.2),0_4px_16px_rgb(0_0_0/0.1)]",
-      )}
-    >
+    <div data-feedback-toolbar className="mx-3 mb-1.5 rounded-[10px] bg-chrome-control font-chrome text-ag-sm text-chrome-soft">
       {state !== "idle" ? (
-        <>
-          <LoaderCircle aria-hidden="true" absoluteStrokeWidth strokeWidth={1.5} className="size-3.5 shrink-0 animate-spin text-chrome-muted" />
-          <span className="mr-1 truncate" role="status">
-            {state === "scanning"
-              ? "Reading the page…"
-              : state === "taken" || agentListening
-                ? "The agent is looking at this page…"
-                : "Waiting for an agent: ask yours to listen (surfacent_listen)."}
+        <div className="flex items-center gap-2.5 py-2 pr-2 pl-3">
+          <LoaderCircle aria-hidden="true" absoluteStrokeWidth strokeWidth={1.5} className="size-4 shrink-0 animate-spin text-chrome-accent" />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5" role="status">
+            <span className="font-medium text-chrome-text">{working.title}</span>
+            <span className="text-ag-xs text-chrome-muted">{working.detail}</span>
           </span>
-          <button type="button" className={secondaryButton} onClick={onStop}>
+          <button type="button" className={cx(secondaryButton, "shrink-0")} onClick={onStop}>
             Stop
           </button>
-        </>
+        </div>
       ) : count ? (
-        <>
-          <button type="button" aria-label="Previous suggestion" className={iconButtonClass} onClick={onPrevious}>
-            <ChevronLeft aria-hidden="true" absoluteStrokeWidth strokeWidth={1.5} className="size-4" />
-          </button>
-          <span className="tabular-nums whitespace-nowrap" role="status">
-            {index + 1} of {count} {count === 1 ? "suggestion" : "suggestions"}
-          </span>
-          <button type="button" aria-label="Next suggestion" className={iconButtonClass} onClick={onNext}>
-            <ChevronRight aria-hidden="true" absoluteStrokeWidth strokeWidth={1.5} className="size-4" />
-          </button>
-          <button
-            type="button"
-            aria-pressed={showOriginal}
-            title="Show the page without the suggestions"
-            className={cx(secondaryButton, "ml-1")}
-            onClick={onToggleOriginal}
-          >
-            {showOriginal ? (
-              <EyeOff aria-hidden="true" absoluteStrokeWidth strokeWidth={1.5} className="size-3.5" />
-            ) : (
-              <Eye aria-hidden="true" absoluteStrokeWidth strokeWidth={1.5} className="size-3.5" />
-            )}
-            Before
-          </button>
-          <button type="button" className={secondaryButton} onClick={onRejectAll}>
-            Reject all
-          </button>
-          <button type="button" className={primaryButton} onClick={onAcceptAll}>
-            Accept all
-          </button>
-        </>
+        <div className="flex flex-col gap-1.5 p-1.5">
+          <div className="flex items-center gap-0.5">
+            <button type="button" aria-label="Previous suggestion" className={iconButtonClass} onClick={onPrevious}>
+              <ChevronLeft aria-hidden="true" absoluteStrokeWidth strokeWidth={1.5} className="size-4" />
+            </button>
+            <span className="px-1 font-medium whitespace-nowrap text-chrome-text tabular-nums" role="status">
+              {index + 1} of {count} {count === 1 ? "suggestion" : "suggestions"}
+            </span>
+            <button type="button" aria-label="Next suggestion" className={iconButtonClass} onClick={onNext}>
+              <ChevronRight aria-hidden="true" absoluteStrokeWidth strokeWidth={1.5} className="size-4" />
+            </button>
+            <button
+              type="button"
+              aria-pressed={showOriginal}
+              title="Show the page without the suggestions"
+              className={cx(secondaryButton, "ml-auto")}
+              onClick={onToggleOriginal}
+            >
+              {showOriginal ? (
+                <EyeOff aria-hidden="true" absoluteStrokeWidth strokeWidth={1.5} className="size-3.5" />
+              ) : (
+                <Eye aria-hidden="true" absoluteStrokeWidth strokeWidth={1.5} className="size-3.5" />
+              )}
+              Before
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button type="button" className={secondaryButton} onClick={onRejectAll}>
+              Reject all
+            </button>
+            <button type="button" className={primaryButton} onClick={onAcceptAll}>
+              Accept all
+            </button>
+          </div>
+        </div>
       ) : (
-        <span className="mr-1.5" role="status">
+        <p className="m-0 px-3 py-2.5" role="status">
           {notice}
-        </span>
+        </p>
       )}
     </div>
   );

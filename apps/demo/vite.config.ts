@@ -7,8 +7,9 @@ import { defineConfig } from "vite";
 
 const page = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
-// Four pages: /demo (the default: `/` redirects there), an app UI with the
-// toolbar running on it; /suggest, a small screen before its migration, for
+// Five pages: /demo (the default: `/` redirects there), an app UI with the
+// toolbar running on it; /demo2, its replacement in progress, a grid of cards
+// to paint (`src/demo2/`); /suggest, a small screen before its migration, for
 // trying suggestion mode; /composer, a two-column layout; and /toolbar (the
 // playground, `src/playground/`), every part of the toolbar's UI in every state.
 // surfacent-ui is a linked workspace package, so Vite only finds the ui-sdk
@@ -65,6 +66,7 @@ export default defineConfig({
       input: {
         index: page("./index.html"),
         demo: page("./demo/index.html"),
+        demo2: page("./demo2/index.html"),
         suggest: page("./suggest/index.html"),
         composer: page("./composer/index.html"),
         toolbar: page("./toolbar/index.html"),

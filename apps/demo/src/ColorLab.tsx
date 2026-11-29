@@ -1,23 +1,35 @@
 import type { Ref } from "react";
 import { Lab, type Sample } from "./Lab";
 
-const COLORS = ["Accent", "Red", "Orange", "Yellow", "Green", "Teal", "Blue", "Purple", "Pink"];
+/** Each color as its pigment and its dye, written whole. */
+const COLORS = [
+  { label: "Accent", solid: "accent", tint: "accent-tint" },
+  { label: "Red", solid: "red", tint: "red-tint" },
+  { label: "Orange", solid: "orange", tint: "orange-tint" },
+  { label: "Yellow", solid: "yellow", tint: "yellow-tint" },
+  { label: "Green", solid: "green", tint: "green-tint" },
+  { label: "Teal", solid: "teal", tint: "teal-tint" },
+  { label: "Blue", solid: "blue", tint: "blue-tint" },
+  { label: "Purple", solid: "purple", tint: "purple-tint" },
+  { label: "Pink", solid: "pink", tint: "pink-tint" },
+];
 
-/** Every color side by side; the row's readout follows the accent. */
-function Palette({ target, tint, ink }: { target: Ref<HTMLElement>; tint?: boolean; ink?: boolean }) {
+/** Every color side by side, as a flat surface (solid or tint) or as ink; the row's readout follows the accent. */
+function Palette({ target, kind }: { target: Ref<HTMLElement>; kind: "solid" | "tint" | "ink" }) {
   return (
     <div className="flex max-w-72 flex-wrap justify-center gap-1.5">
-      {COLORS.map((label) => {
-        const color = label.toLowerCase();
+      {COLORS.map(({ label, solid, tint }) => {
+        const ref = solid === "accent" ? (target as Ref<HTMLSpanElement>) : undefined;
+        if (kind === "ink") {
+          return (
+            <span key={label} ref={ref} data-color={solid} data-text="caption" className="font-medium">
+              {label}
+            </span>
+          );
+        }
+        const color = kind === "tint" ? tint : solid;
         return (
-          <span
-            key={label}
-            ref={color === "accent" ? (target as Ref<HTMLSpanElement>) : undefined}
-            data-surface={ink ? undefined : "flat"}
-            data-color={tint ? `${color} tint` : color}
-            data-text="caption"
-            className={ink ? "font-medium" : "rounded-md px-1.5 py-0.5 font-medium"}
-          >
+          <span key={label} ref={ref} data-surface="flat" data-color={color} data-corner="concentric" data-text="caption" className="px-1.5 py-0.5 font-medium">
             {label}
           </span>
         );
@@ -29,29 +41,29 @@ function Palette({ target, tint, ink }: { target: Ref<HTMLElement>; tint?: boole
 const SAMPLES: Sample[] = [
   {
     name: "Palette · solid",
-    code: 'data-surface="flat" data-color="<color>"',
-    render: (ref) => <Palette target={ref} />,
+    code: 'data-surface="flat" data-color="red", and each color',
+    render: (ref) => <Palette target={ref} kind="solid" />,
   },
   {
     name: "Palette · tint",
-    code: 'data-surface="flat" data-color="<color> tint"',
-    render: (ref) => <Palette target={ref} tint />,
+    code: 'data-surface="flat" data-color="red-tint", and each color',
+    render: (ref) => <Palette target={ref} kind="tint" />,
   },
   {
     name: "Palette · ink",
-    code: 'data-color="<color>", no surface',
-    render: (ref) => <Palette target={ref} ink />,
+    code: 'data-color="red", and each color, no surface',
+    render: (ref) => <Palette target={ref} kind="ink" />,
   },
   {
     name: "Button",
-    code: 'data-surface="raised" data-color="accent" data-response="hover focus press"',
+    code: 'data-surface="raised hover:up focus-visible:up active:down" data-color="accent"',
     render: (ref) => (
       <button
         ref={ref as Ref<HTMLButtonElement>}
-        data-surface="raised"
+        data-surface="raised hover:up focus-visible:up active:down"
         data-color="accent"
-        data-response="hover focus press"
-        data-text="label" className="h-control rounded-lg px-4 font-medium"
+        data-corner="concentric"
+        className="h-(--density-control) px-4 font-medium"
       >
         Deploy
       </button>
@@ -65,7 +77,9 @@ const SAMPLES: Sample[] = [
         ref={ref as Ref<HTMLSpanElement>}
         data-surface="flat"
         data-color="accent"
-        data-text="caption" className="rounded-full px-2.5 py-0.5 font-medium"
+        data-corner="pill"
+        data-text="caption"
+        className="px-2.5 py-0.5 font-medium"
       >
         New
       </span>
@@ -73,14 +87,14 @@ const SAMPLES: Sample[] = [
   },
   {
     name: "Soft button · tint",
-    code: 'data-surface="raised" data-color="accent tint" data-response="hover focus press"',
+    code: 'data-surface="raised hover:up focus-visible:up active:down" data-color="accent-tint"',
     render: (ref) => (
       <button
         ref={ref as Ref<HTMLButtonElement>}
-        data-surface="raised"
-        data-color="accent tint"
-        data-response="hover focus press"
-        data-text="label" className="h-control rounded-lg px-4 font-medium"
+        data-surface="raised hover:up focus-visible:up active:down"
+        data-color="accent-tint"
+        data-corner="concentric"
+        className="h-(--density-control) px-4 font-medium"
       >
         Invite
       </button>
@@ -88,16 +102,18 @@ const SAMPLES: Sample[] = [
   },
   {
     name: "Callout · tint",
-    code: 'data-surface="flat" data-color="accent tint", a solid button inside',
+    code: 'data-surface="flat" data-color="accent-tint", a solid button inside',
     render: (ref) => (
-      <div ref={ref as Ref<HTMLDivElement>} data-surface="flat" data-color="accent tint" className="grid w-64 gap-1 rounded-xl p-3">
-        <span data-text="label" className="font-medium">Heads up</span>
-        <span data-text="caption" className="">Builds move to the new runtime on Monday.</span>
+      <div ref={ref as Ref<HTMLDivElement>} data-surface="flat" data-color="accent-tint" data-corner="concentric" className="grid w-64 gap-1 p-3">
+        <span className="font-medium">Heads up</span>
+        <span data-text="caption">Builds move to the new runtime on Monday.</span>
         <button
-          data-surface="raised"
+          data-surface="raised hover:up active:down"
           data-color="accent"
-          data-response="hover press"
-          data-text="caption" data-density="tight" className="mt-1 h-control justify-self-start rounded-md px-2.5 font-medium"
+          data-corner="concentric"
+          data-text="caption"
+          data-density="tight"
+          className="mt-1 h-(--density-control) justify-self-start px-2.5 font-medium"
         >
           Review
         </button>
@@ -108,8 +124,8 @@ const SAMPLES: Sample[] = [
     name: "Switch, on",
     code: 'track: sunken, accent · knob: raised, data-color="neutral"',
     render: (ref) => (
-      <span ref={ref as Ref<HTMLSpanElement>} data-surface="sunken" data-color="accent" className="relative block h-6 w-10 rounded-full">
-        <span data-surface="raised" data-color="neutral" className="absolute top-0.5 left-[18px] size-5 rounded-full" />
+      <span ref={ref as Ref<HTMLSpanElement>} data-surface="sunken" data-color="accent" data-corner="pill" className="relative block h-6 w-10">
+        <span data-surface="raised" data-color="neutral" data-corner="pill" className="absolute top-0.5 left-[18px] size-5" />
       </span>
     ),
   },
@@ -118,13 +134,13 @@ const SAMPLES: Sample[] = [
     code: 'count: data-surface="sunken", no color: takes the color below',
     render: (ref) => (
       <button
-        data-surface="raised"
+        data-surface="raised hover:up active:down"
         data-color="accent"
-        data-response="hover press"
-        data-text="label" className="inline-flex h-control items-center gap-2 rounded-lg pr-1.5 pl-3.5 font-medium"
+        data-corner="concentric"
+        className="inline-flex h-(--density-control) items-center gap-2 pr-1.5 pl-3.5 font-medium"
       >
         Inbox
-        <span ref={ref as Ref<HTMLSpanElement>} data-surface="sunken" data-text="caption" className="rounded-md px-1.5 py-0.5 tabular-nums">
+        <span ref={ref as Ref<HTMLSpanElement>} data-surface="sunken" data-corner="concentric" data-text="caption" className="px-1.5 py-0.5 tabular-nums">
           12
         </span>
       </button>
@@ -132,14 +148,14 @@ const SAMPLES: Sample[] = [
   },
   {
     name: "Field",
-    code: 'data-surface="sunken" data-response="focus", no color',
+    code: 'data-surface="sunken focus:up", no color',
     render: (ref) => (
       <input
         ref={ref as Ref<HTMLInputElement>}
-        data-surface="sunken"
-        data-response="focus"
+        data-surface="sunken focus:up"
+        data-corner="concentric"
         placeholder="Search…"
-        data-text="label" className="h-control w-48 rounded-lg px-3 placeholder:text-ink-faint outline-none"
+        className="h-(--density-control) w-48 px-3 outline-none"
       />
     ),
   },
@@ -147,9 +163,9 @@ const SAMPLES: Sample[] = [
     name: "Neutral card",
     code: 'data-surface="raised" data-color="neutral"',
     render: (ref) => (
-      <div ref={ref as Ref<HTMLDivElement>} data-surface="raised" data-color="neutral" className="grid w-48 gap-0.5 rounded-xl p-3">
-        <span data-text="label" className="font-medium">Card</span>
-    <span data-text="caption muted">Neutral on any color</span>
+      <div ref={ref as Ref<HTMLDivElement>} data-surface="raised" data-color="neutral" data-corner="concentric" className="grid w-48 gap-0.5 p-3">
+        <span className="font-medium">Card</span>
+        <span data-text="caption-muted">Neutral on any color</span>
       </div>
     ),
   },
@@ -162,21 +178,22 @@ const SAMPLES: Sample[] = [
         href="#"
         onClick={(event) => event.preventDefault()}
         data-color="accent"
-        data-text="label" className="font-medium underline-offset-2 hover:underline"
+        className="font-medium underline-offset-2 hover:underline"
       >
         View invoices
       </a>
     ),
   },
   {
-    name: "Ghost button · no surface",
-    code: 'data-color="accent" data-response="hover press"',
+    name: "Ghost button · no position",
+    code: 'data-surface="hover:up active:down" data-color="accent"',
     render: (ref) => (
       <button
         ref={ref as Ref<HTMLButtonElement>}
+        data-surface="hover:up active:down"
         data-color="accent"
-        data-response="hover press"
-        data-text="label" className="h-control rounded-lg px-4 font-medium"
+        data-corner="concentric"
+        className="h-(--density-control) px-4 font-medium"
       >
         Learn more
       </button>

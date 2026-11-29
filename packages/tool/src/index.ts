@@ -20,13 +20,6 @@ export { aspects, settings, settingGroups, type Aspect, type AspectSetting, type
 export { PageFeedbackToolbarCSS } from "./components/page-toolbar-css";
 export type { SurfacentProps } from "./components/page-toolbar-css";
 
-// Shared components (for building custom UIs)
-export { AnnotationPopupCSS } from "./components/annotation-popup-css";
-export type {
-  AnnotationPopupCSSProps,
-  AnnotationPopupCSSHandle,
-} from "./components/annotation-popup-css";
-
 // Utilities (for building custom UIs)
 export {
   identifyElement,

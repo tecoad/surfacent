@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { AddColorButton, AdjustRange, AdjustSlider, BackButton, ColorSelect, ColorsSection, EDIT_SECTIONS, EditSectionBody, EditSections, FieldGroup, fieldRow, FONT_ROLES, FontPicker, type FontRole, FontWeights, HexRow, ICON_FAMILIES, ICON_WEIGHTS, ImportThemeButton, labelText, type Motion, MotionField, MOTIONS, PanelTitle, ScaleTable, Segmented, type Shadow, SHADOW_POSITIONS, ShadowField, SHADOWS, TokenSelect, TYPE_SCALE, TypeScaleSection, ValueField } from "surfacent-ui"
+import { AddColorButton, AdjustRange, AdjustSlider, LiftPad, LightPad, type LightValue, BackButton, ColorSelect, ColorsSection, EDIT_SECTIONS, EditSectionBody, EditSections, FieldGroup, fieldRow, FONT_ROLES, FontPicker, type FontRole, FontWeights, HexRow, ICON_FAMILIES, ICON_WEIGHTS, ImportThemeButton, labelText, type Motion, MotionField, MOTIONS, PanelTitle, ScaleTable, Segmented, type Shadow, SHADOW_POSITIONS, ShadowField, SHADOWS, TokenSelect, TYPE_SCALE, TypeScaleSection, ValueField } from "surfacent-ui"
 import { Frozen, MenuRoom, PanelFrame, PopupRoom } from "../shell/frames"
 import { StatePage } from "../shell/StatePage"
 import type { PageProps } from "../shell/types"
@@ -973,6 +973,143 @@ export function MotionPage(props: PageProps) {
           code: motionCode("MOTIONS[1]", { pinnedOpen: true }),
         },
       ]}
+    />
+  )
+}
+
+/* Light pad */
+
+const PAD_MAX = { distance: 40, strength: 2 }
+const PAD_STEP = { direction: 1, distance: 0.5, strength: 0.05 }
+
+function LivePad({ start }: { start: LightValue }) {
+  const [light, setLight] = useState(start)
+  return <LightPad label="Light" value={light} max={PAD_MAX} step={PAD_STEP} onValueChange={setLight} />
+}
+
+const padCode = (start: LightValue) =>
+  snippet(
+    [USE_STATE, ui("LightPad"), uiType("LightValue")],
+    jsx("LightPad", { label: "Light", value: "{light}", max: "{{ distance: 40, strength: 2 }}", step: "{{ direction: 1, distance: 0.5, strength: 0.05 }}", onValueChange: "{setLight}" }),
+    [`const [light, setLight] = useState<LightValue>({ direction: ${start.direction}, distance: ${start.distance}, strength: ${start.strength} })`],
+  )
+
+const PAD_STATES: { id: string; label: string; note: string; start: LightValue }[] = [
+  {
+    id: "above",
+    label: "Light above",
+    note: "The defaults: 90°, 16px, strength 1. The surface's top edge is lit and its five shadow layers fall down, the near ones bunched under the edge, the far ones spread and faded. Drag the light around, or the handle on its stem for the strength.",
+    start: { direction: 90, distance: 16, strength: 1 },
+  },
+  {
+    id: "far",
+    label: "Far, low light",
+    note: "From the top left and far: a long, soft shadow toward the bottom right, its far layers apart.",
+    start: { direction: 135, distance: 40, strength: 1.5 },
+  },
+  {
+    id: "close",
+    label: "Close, faint light",
+    note: "Close and weak: a short, crisp, light shadow, the handle near the light.",
+    start: { direction: 90, distance: 4, strength: 0.4 },
+  },
+]
+
+export function LightPadPage(props: PageProps) {
+  return (
+    <StatePage
+      {...props}
+      states={PAD_STATES.map(({ id, label, note, start }) => ({
+        id,
+        label,
+        note,
+        frame: "bare",
+        render: () => (
+          <PanelFrame>
+            <LivePad start={start} />
+          </PanelFrame>
+        ),
+        code: padCode(start),
+      }))}
+    />
+  )
+}
+
+/* Lift pad */
+
+/** What the pad sits on, and a raised surface's tone at a lift: lighter as it comes closer. A ghost paints nothing where it rests. */
+const LIFT_PLANE = "oklch(0.935 0.004 90)"
+const liftTone = (value: number) => `oklch(${(0.965 + value * 0.0003).toFixed(4)} 0.004 90)`
+const liftPaintCode = (ghost: boolean) =>
+  `{(value) => ({ fill: ${ghost ? "value === 0 ? null : " : ""}\`oklch(\${(0.965 + value * 0.0003).toFixed(4)} 0.004 90)\`, shadow: "none", lifted: value > ${ghost ? 0 : -100} })}`
+
+function LiveLift({ start, ghost }: { start: number | null; ghost: boolean }) {
+  const [lift, setLift] = useState<number | null>(start)
+  return (
+    <LiftPad
+      label="Hover move"
+      value={lift}
+      plane={LIFT_PLANE}
+      paintAt={(value) => ({ fill: ghost && value === 0 ? null : liftTone(value), shadow: "none", lifted: value > (ghost ? 0 : -100) })}
+      onValueChange={setLift}
+    />
+  )
+}
+
+const liftCode = (start: number | null, ghost: boolean) =>
+  snippet(
+    [USE_STATE, ui("LiftPad")],
+    jsx("LiftPad", { label: "Hover move", value: "{lift}", plane: LIFT_PLANE, paintAt: liftPaintCode(ghost), onValueChange: "{setLift}" }),
+    [`const [lift, setLift] = useState<number | null>(${start})`],
+  )
+
+const LIFT_STATES: { id: string; label: string; note: string; start: number | null; ghost: boolean }[] = [
+  {
+    id: "rises",
+    label: "Rises",
+    note: "A raised button on hover: 60% of a level toward you, the share every element moves by. Drag the slab, or anywhere on the pad, up or down: it moves 10% at a time along the ruler, from the dashed outline where it rests. The toolbar paints it as the page does at each step.",
+    start: 60,
+    ghost: false,
+  },
+  {
+    id: "sinks",
+    label: "Sinks",
+    note: "Pressed: 30% of a level away, so the outline where it rests shows over it.",
+    start: -30,
+    ghost: false,
+  },
+  {
+    id: "same",
+    label: "Same",
+    note: "No move in this state: it goes where another state takes it (pressed, a button keeps its hover's rise). The slab shows faded where it rests; drag it to give it one. 0 is a move too: back where it rests, whatever else would move it. Same clears it.",
+    start: null,
+    ghost: false,
+  },
+  {
+    id: "ghost",
+    label: "Ghost",
+    note: "No position: it paints nothing where it rests (a dashed slab) and shows its fill once it moves.",
+    start: 0,
+    ghost: true,
+  },
+]
+
+export function LiftPadPage(props: PageProps) {
+  return (
+    <StatePage
+      {...props}
+      states={LIFT_STATES.map(({ id, label, note, start, ghost }) => ({
+        id,
+        label,
+        note,
+        frame: "bare",
+        render: () => (
+          <PanelFrame>
+            <LiveLift start={start} ghost={ghost} />
+          </PanelFrame>
+        ),
+        code: liftCode(start, ghost),
+      }))}
     />
   )
 }

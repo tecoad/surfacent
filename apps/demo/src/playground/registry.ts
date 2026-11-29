@@ -1,21 +1,8 @@
 import type { ComponentType } from "react"
 import { PanelPage } from "./pages/dock"
-import {
-  AddColorPage,
-  ColorSelectPage,
-  EditSectionsPage,
-  FontPage,
-  HexFieldPage,
-  ImportThemePage,
-  MotionPage,
-  NumberFieldPage,
-  SegmentedPage,
-  ShadowPage,
-  SliderPage,
-  TokenSelectPage,
-} from "./pages/edit"
+import { AddColorPage, ColorSelectPage, EditSectionsPage, FontPage, HexFieldPage, ImportThemePage, LiftPadPage, LightPadPage, MotionPage, NumberFieldPage, SegmentedPage, ShadowPage, SliderPage, TokenSelectPage } from "./pages/edit"
 import { TokensPage } from "./pages/foundation"
-import { ButtonsPage, ChipsPage, StepperRowPage, SwatchSelectPage, ToggleRowPage } from "./pages/toolbar"
+import { ButtonsPage, ChipsPage, MaterialTilesPage, StateListPage, StepperRowPage, SwatchSelectPage, ToggleRowPage } from "./pages/toolbar"
 import {
   BackButtonPage,
   CharacterPage,
@@ -141,6 +128,20 @@ export const PAGES: PageEntry[] = [
     component: SliderPage,
   },
   {
+    id: "light-pad",
+    group: "Edit fields",
+    title: "Light pad",
+    description: "A light as one control, like the surface's: drag it around the surface for its direction and distance, and the handle on its stem for its strength. The surface shows its layered shadow.",
+    component: LightPadPage,
+  },
+  {
+    id: "lift-pad",
+    group: "Edit fields",
+    title: "Lift pad",
+    description: "How far an element moves from where it rests, dragged on the element itself: its slab over what it sits on, a ruler a step a tick, painted as the page paints it.",
+    component: LiftPadPage,
+  },
+  {
     id: "segmented",
     group: "Edit fields",
     title: "Segmented control",
@@ -200,7 +201,7 @@ export const PAGES: PageEntry[] = [
     id: "toggle-row",
     group: "Toolbar",
     title: "Toggle row",
-    description: "A setting that's on or off: its label, its help behind a ?, and a switch. ui-sdk Switch and Tooltip.",
+    description: "A setting that's on or off: its label, which shows its help after half a second on hover and keyboard focus, and a switch. ui-sdk Switch and Tooltip.",
     component: ToggleRowPage,
   },
   {
@@ -221,8 +222,22 @@ export const PAGES: PageEntry[] = [
     id: "chips",
     group: "Toolbar",
     title: "Chips",
-    description: "Options that each switch on and off: the states an element responds to, a text's modifiers. ui-sdk Toggle Group.",
+    description: "Options that each switch on and off: how a surface moves (Hover, Focus, Press), a text's ink. ui-sdk Toggle Group.",
     component: ChipsPage,
+  },
+  {
+    id: "material-tiles",
+    group: "Toolbar",
+    title: "Material tiles",
+    description: "Picks a value that paints the element's material, like a surface's position: each a card on a tilted plane painted like what the element sits on, the card painted the way that value paints it there. ui-sdk Toggle Group.",
+    component: MaterialTilesPage,
+  },
+  {
+    id: "state-list",
+    group: "Toolbar",
+    title: "State list",
+    description: "The states an element responds to, a row each with what it changes in words; one opens to its controls, × takes it away. ui-sdk Accordion.",
+    component: StateListPage,
   },
   {
     id: "buttons",

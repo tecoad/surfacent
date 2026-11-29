@@ -1,9 +1,11 @@
 // The published package, built from the workspaces' sources: the toolbar for
 // the browser (its stylesheets compiled in, React left to the app), and the
 // Tailwind plugin, the Vite plugin and the CLI for Node. Only the MCP SDK and
-// zod stay dependencies; everything else is bundled.
+// zod stay dependencies; everything else is bundled, but for the app's own
+// Tailwind: the engine compiles variants with its @tailwindcss/node.
 
 import fs from "node:fs";
+import path from "node:path";
 import type { Plugin } from "esbuild";
 import { defineConfig } from "tsup";
 import { compileScss, compileUiCss, UI_MODULE } from "../tool/styles.ts";
@@ -20,6 +22,23 @@ const toolbarStyles = (): Plugin => ({
   },
 });
 
+/**
+ * React for the CommonJS modules bundled into the toolbar (Base UI's
+ * use-sync-external-store): their `require("react")` gets an ES module that
+ * re-exports the app's React, since an ES bundle can't require it.
+ */
+const reactForCommonJs = (): Plugin => ({
+  name: "react-for-commonjs",
+  setup(build) {
+    build.onLoad({ filter: /[\\/]use-sync-external-store[\\/].*\.js$/ }, async (args) => ({
+      contents: (await fs.promises.readFile(args.path, "utf8")).replaceAll('require("react")', 'require("virtual:react-esm")'),
+      loader: "js",
+      resolveDir: path.dirname(args.path),
+    }));
+    build.onResolve({ filter: /^virtual:react-esm$/ }, () => ({ path: "react", namespace: "react-esm" }));
+    build.onLoad({ filter: /.*/, namespace: "react-esm" }, () => ({ contents: 'export * from "react";', loader: "js", resolveDir: "." }));
+  },
+});
 
 export default defineConfig([
   {
@@ -31,7 +50,7 @@ export default defineConfig([
     clean: false,
     external: ["react", "react-dom", "react/jsx-runtime"],
     noExternal: [/^(?!react($|\/)|react-dom($|\/)).*/],
-    esbuildPlugins: [toolbarStyles()],
+    esbuildPlugins: [reactForCommonJs(), toolbarStyles()],
     define: { __VERSION__: JSON.stringify(version) },
     banner: { js: '"use client";' },
   },
@@ -47,7 +66,7 @@ export default defineConfig([
     // The Tailwind plugin is loaded by `@plugin` in CSS: only the Vite plugin needs types.
     dts: { entry: { vite: "../tool/vite.ts" } },
     clean: false,
-    external: ["tailwindcss", "vite", "@modelcontextprotocol/sdk", "zod"],
+    external: ["tailwindcss", "@tailwindcss/node", "vite", "@modelcontextprotocol/sdk", "zod"],
     noExternal: [/^surfacent-/],
   },
 ]);

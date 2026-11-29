@@ -2,13 +2,14 @@
   "name": "surfacent-ui",
   "version": "0.1.0",
   "private": true,
-  "description": "The toolbar's UI: a compact dark look on ui-sdk parts (panels, controls, the dock, scroll areas).",
+  "description": "The toolbar's UI: a compact dark look on ui-sdk parts (panels, controls, the dock, the drawer, scroll areas).",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./styles.css": "./src/styles.css"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
     "@ui-sdk/core": "0.1.0-beta.14",
     "@ui-sdk/react": "0.1.0-beta.14",
     "lucide-react": "^1.77.0"

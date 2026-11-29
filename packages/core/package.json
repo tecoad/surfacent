@@ -6,9 +6,11 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./tailwind": "./src/tailwind.ts"
+    "./tailwind": "./src/tailwind.ts",
+    "./engine": "./src/engine/index.ts"
   },
   "peerDependencies": {
+    "@tailwindcss/node": "^4.0.0",
     "tailwindcss": "^4.0.0"
   }
 }

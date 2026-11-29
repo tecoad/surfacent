@@ -12,8 +12,61 @@ export const GROUND = "--_surface-ground";
 export const DARK_SELECTOR = ':root:where(.dark, [data-theme="dark"])';
 
 /**
- * Ariakit Tailwind's DARK_THRESHOLD_L: above this OKLCH lightness a fill reads
- * as light and takes dark ink, below it takes light ink. A ground below it is
- * a dark page.
+ * The setting every eased change takes, surface-motion: a duration and an
+ * easing. Whatever a prefix changes, on any attribute, eases over it.
  */
-export const LIGHT_FILL_L = 0.645;
+export const MOTION = "--config-surface-motion";
+
+/**
+ * The relative luminance where black and white text have the same contrast
+ * (4.58:1, WCAG's): on a lighter fill dark ink can reach more, on a darker
+ * one light ink. Six decimals, as CSS takes it.
+ */
+export const LIGHT_FILL_Y = Number((Math.sqrt(0.05 * 1.05) - 0.05).toFixed(6));
+
+/**
+ * The OKLCH lightness of a neutral fill at that luminance (0.5637): above it a
+ * fill reads as light and takes dark ink, below it light ink. A ground below
+ * it is a dark page.
+ */
+export const LIGHT_FILL_L = Number(Math.cbrt(LIGHT_FILL_Y).toFixed(4));
+
+/** OKLab's three cone responses before they're cubed: the lightness plus these multiples of a and b. */
+export const CONES = [
+  [0.3963377774, 0.2158037573],
+  [-0.1055613458, -0.0638541728],
+  [-0.0894841775, -1.291485548],
+];
+/** What each cone, cubed, adds to the luminance: sRGB's channels, weighted as WCAG weighs them. */
+const CONE_LUMINANCE = [-0.040775, 1.112492, -0.071718];
+
+/**
+ * The relative luminance WCAG measures contrast with (0 black, 1 white), as
+ * CSS, of an OKLCH color given as numbers: lightness, chroma and hue in
+ * degrees. Exact inside sRGB; for a neutral it's the lightness cubed.
+ */
+export function luminance(l: string, c: string, h: string): string {
+  const cubes = CONES.map(
+    ([a, b], index) => `${CONE_LUMINANCE[index]} * pow((${l}) + ${a} * (${c}) * cos((${h}) * 1deg) + ${b} * (${c}) * sin((${h}) * 1deg), 3)`,
+  );
+  return `max(0, ${cubes.join(" + ")})`;
+}
+
+/** Of the luminance, the terms in a hue's cosine and sine, and their squares and product. */
+const sum = (term: (cone: readonly number[]) => number) => CONES.reduce((total, cone, index) => total + CONE_LUMINANCE[index]! * term(cone), 0);
+const [A, B] = [sum(([a]) => a!), sum(([, b]) => b!)];
+const [AA, AB, BB] = [sum(([a]) => a! * a!), sum(([a, b]) => 2 * a! * b!), sum(([, b]) => b! * b!)];
+const round = (value: number) => Number(value.toFixed(4));
+
+/**
+ * How a hue's chroma moves its luminance, as CSS: a color at lightness L and
+ * chroma C, at the hue whose cosine and sine are `cos` and `sin`, has about the
+ * luminance of a neutral at L + lift × C (a luminance's cube root), where its
+ * chroma per lightness is about `slope`. It's the first two terms of that
+ * cube root's expansion in chroma: within a fraction of a percent of it inside
+ * sRGB.
+ */
+export function hueLift(slope: string, cos: string, sin: string): string {
+  const curve = [round(BB - B * B), round(AA - A * A - (BB - B * B)), round(AB - 2 * A * B)];
+  return `calc(${round(A)} * ${cos} + ${round(B)} * ${sin} + ${slope} * (${curve[0]} + ${curve[1]} * ${cos} * ${cos} + ${curve[2]} * ${cos} * ${sin}))`;
+}

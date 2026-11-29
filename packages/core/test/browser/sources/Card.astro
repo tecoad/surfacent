@@ -1,0 +1,5 @@
+---
+// A source the build scans: its prefixed token is written only here, passed as Astro passes a value.
+const surface = "flat data-[from=astro]:raised";
+---
+<article data-surface={surface}><slot /></article>

@@ -2,35 +2,36 @@
 // right away, so the page shows the result before the agent edits the source.
 // The attribute the source had is remembered, so a preview can be undone.
 //
-// The element may still carry classes the agent will remove (bg-white,
-// shadow-sm…) that outrank the aspect CSS. Previewed elements are marked with
-// `data-design-preview="<aspect> …"`, and each aspect's previewCss wins over
-// those classes until the change is settled or undone.
+// The attribute wins over the element's classes by itself (what it owns is
+// !important), so a preview needs no overrides. A token with a prefix the code
+// doesn't have yet has no CSS: the dev server compiles it (./token-css), for
+// the previewed elements alone, which are marked with the aspects they
+// preview. While the picker hovers a state (its `hover:up`, `hover:accent`),
+// the element shows its tokens as if their prefix applied. Undone or settled,
+// the page is as the build makes it: the marks and the CSS that came for them
+// go.
 
-import { previewStylesheet } from "surfacent-core";
+import { cssContext, parseAttribute, type Aspect, type CssRules } from "surfacent-core";
 import { aspects, type AspectChanges } from "./aspects";
+import { addCss, ensureTokenCss, pruneCss } from "./token-css";
 
+// The aspects the element previews, `surface color`: the CSS a preview fetches applies to them alone.
 const MARK = "data-design-preview";
-// The value hovered in the picker, `<aspect>:<value>`, so an aspect can show
-// that state (a response simulates hover, focus or press).
+// The tokens hovered in the picker, `<aspect>:<token>` each, which the element shows as if their prefix applied.
 const TRY = "data-design-try";
 const originals = new WeakMap<Element, Map<string, string | null>>();
 
-let stylesInjected = false;
-function ensurePreviewStyles(doc: Document) {
-  if (stylesInjected || doc.querySelector("style[data-surfacent-preview]")) return;
-  const style = doc.createElement("style");
-  style.setAttribute("data-surfacent-preview", "");
-  style.textContent = previewStylesheet();
-  doc.head.appendChild(style);
-  stylesInjected = true;
+/** `text` as a CSS string: `"…"`, with what would end or break it escaped. */
+function cssString(text: string): string {
+  const escaped = text.replace(/["\\]/g, "\\$&").replace(/[\n\r\f]/g, (char) => `\\${char.charCodeAt(0).toString(16)} `);
+  return `"${escaped}"`;
 }
 
 function mark(element: Element, key: string, on: boolean) {
-  const tokens = new Set((element.getAttribute(MARK) ?? "").split(/\s+/).filter(Boolean));
-  if (on) tokens.add(key);
-  else tokens.delete(key);
-  if (tokens.size) element.setAttribute(MARK, [...tokens].join(" "));
+  const keys = new Set((element.getAttribute(MARK) ?? "").split(/\s+/).filter(Boolean));
+  if (on) keys.add(key);
+  else keys.delete(key);
+  if (keys.size) element.setAttribute(MARK, [...keys].join(" "));
   else element.removeAttribute(MARK);
 }
 
@@ -56,16 +57,20 @@ export function originalValue(element: Element, attribute: string): string | nul
 
 /** Shows exactly `changes` on the element; aspects not in `changes` go back to their original value. */
 export function previewChanges(element: Element, changes: AspectChanges = {}) {
-  ensurePreviewStyles(element.ownerDocument);
+  const doc = element.ownerDocument;
   for (const aspect of aspects) {
-    if (aspect.key in changes) {
-      remember(element, aspect.attribute);
-      write(element, aspect.attribute, changes[aspect.key]);
-      mark(element, aspect.key, changes[aspect.key] != null);
-    } else {
-      revertAspect(element, aspect.key, aspect.attribute);
+    if (!(aspect.key in changes)) {
+      revertAspect(element, aspect);
+      continue;
     }
+    const value = changes[aspect.key] ?? null;
+    remember(element, aspect.attribute);
+    write(element, aspect.attribute, value);
+    mark(element, aspect.key, value !== null);
+    // The previewed elements that show this value: the CSS it gets keeps to them.
+    if (value !== null) ensureTokenCss(doc, aspect, value, `[${MARK}~=${cssString(aspect.key)}][${aspect.attribute}=${cssString(value)}]`);
   }
+  pruneCss(doc);
 }
 
 /**
@@ -82,31 +87,83 @@ function renderedValue(element: Element, attribute: string, before: string | nul
   return value == null || value === false ? null : String(value);
 }
 
-function revertAspect(element: Element, key: string, attribute: string) {
-  mark(element, key, false);
+function revertAspect(element: Element, aspect: Aspect) {
+  mark(element, aspect.key, false);
   const saved = originals.get(element);
-  if (!saved?.has(attribute)) return;
-  write(element, attribute, renderedValue(element, attribute, saved.get(attribute)!));
-  saved.delete(attribute);
+  if (!saved?.has(aspect.attribute)) return;
+  write(element, aspect.attribute, renderedValue(element, aspect.attribute, saved.get(aspect.attribute)!));
+  saved.delete(aspect.attribute);
 }
 
-/** Marks the value hovered in the picker on the element, or clears it. */
-export function previewTry(element: Element, key?: string, value?: string) {
-  if (key && value) element.setAttribute(TRY, `${key}:${value}`);
+/** `rules` as flat CSS on `selector`: rules on the same element (`&[data-surface]`) beside it, at-rules around it. */
+function flatten(selector: string, rules: CssRules): string {
+  let own = "";
+  let more = "";
+  for (const [key, value] of Object.entries(rules)) {
+    if (typeof value === "string") own += `${key}: ${value}; `;
+    else if (key.startsWith("@")) more += `${key} { ${flatten(selector, value)}} `;
+    else more += flatten(key.replaceAll("&", selector), value);
+  }
+  return `${own ? `${selector} { ${own}} ` : ""}${more}`;
+}
+
+/** One token the element shows as if its prefix applied, as its mark holds it. */
+const tryEntry = (aspect: Aspect, token: string) => `${aspect.key}:${token}`;
+
+/** The elements marked to show `token` as if its prefix applied. */
+const trying = (aspect: Aspect, token: string) => `[${TRY}~=${cssString(tryEntry(aspect, token))}]`;
+
+/**
+ * The CSS that shows `token` on an element marked with it, as if its prefix
+ * applied: its word's rules, from the registry, one attribute more specific
+ * than any token's rule, so it wins over them. Null when it isn't one token of
+ * the aspect.
+ */
+export function situationCss(aspect: Aspect, token: string): string | null {
+  const [read, ...more] = parseAttribute(aspect, token).tokens;
+  if (!read || more.length) return null;
+  // A movement still skips what it skips in the page (a disabled element).
+  const when = read.value.part === "move" && aspect.moves?.when ? `:where(${aspect.moves.when})` : "";
+  const selector = `[${aspect.attribute}]${trying(aspect, token)}${when}`;
+  return `@layer base { ${flatten(selector, aspect.rules(read.value, cssContext(aspect)))}}\n`;
+}
+
+/**
+ * Shows the tokens hovered in the picker on the element as if their prefix
+ * applied: `tokens` for the aspect `key`, in place of what it showed for it,
+ * what it shows for the others kept. Without a key, it stops for every aspect.
+ */
+export function previewTry(element: Element, key?: string, tokens: readonly string[] = []) {
+  const doc = element.ownerDocument;
+  const aspect = aspects.find((entry) => entry.key === key);
+  const others = aspect ? (element.getAttribute(TRY) ?? "").split(/\s+/).filter((entry) => entry && !entry.startsWith(`${aspect.key}:`)) : [];
+  const own = aspect
+    ? tokens.flatMap((token) => {
+        const css = situationCss(aspect, token);
+        if (!css) return [];
+        addCss(doc, `${TRY} ${tryEntry(aspect, token)}`, css, trying(aspect, token));
+        return [tryEntry(aspect, token)];
+      })
+    : [];
+  const entries = [...others, ...own];
+  if (entries.length) element.setAttribute(TRY, entries.join(" "));
   else element.removeAttribute(TRY);
+  pruneCss(doc);
 }
 
 /** Undoes every preview on the element. */
 export function revertPreview(element: Element) {
-  for (const aspect of aspects) revertAspect(element, aspect.key, aspect.attribute);
+  for (const aspect of aspects) revertAspect(element, aspect);
   element.removeAttribute(TRY);
+  pruneCss(element.ownerDocument);
 }
 
-/** Keeps the previewed values and drops the overrides, e.g. once the agent applied them in source. */
+/** Keeps the previewed values, e.g. once the agent applied them in source: they're the source's now, with the CSS the build gives them. */
 export function settlePreview(element: Element) {
   originals.delete(element);
   element.removeAttribute(MARK);
   element.removeAttribute(TRY);
+  pruneCss(element.ownerDocument);
 }
 
 /** Finds the element an annotation points to, for previews restored after a reload. */

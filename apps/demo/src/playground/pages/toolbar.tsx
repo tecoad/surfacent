@@ -2,18 +2,22 @@ import { useState } from "react"
 import {
   Chips,
   dangerButton,
+  MaterialTiles,
   primaryButton,
   secondaryButton,
+  StateList,
   StepperRow,
   SwatchSelect,
   textButton,
   ToggleRow,
   type ChipItem,
+  type MaterialTile,
+  type StateListItem,
   type SwatchOption,
 } from "surfacent-ui"
 import { StatePage } from "../shell/StatePage"
 import type { PageProps } from "../shell/types"
-import { jsx, lines, ui, USE_STATE, type Snippet } from "../snippet"
+import { jsx, lines, ui, uiType, USE_STATE, type Snippet } from "../snippet"
 
 /* Toggle row */
 
@@ -45,7 +49,7 @@ export function ToggleRowPage(props: PageProps) {
         {
           id: "help",
           label: "With help",
-          note: "The ? shows the description after half a second, on hover and on focus.",
+          note: "The label shows the description after half a second, on hover and on keyboard focus.",
           render: () => <ToggleDemo {...help} />,
           code: toggleCode(help),
         },
@@ -70,7 +74,7 @@ export function ToggleRowPage(props: PageProps) {
 
 /* Stepper row */
 
-/** A surface's steps: one (no modifier), then 2 and 3. */
+/** A surface's steps: one (no suffix), then 2 and 3. */
 const STEPS = ["1", "2", "3"]
 
 type StepperProps = { label: string; start: number; modified?: boolean }
@@ -198,13 +202,13 @@ export function SwatchSelectPage(props: PageProps) {
 
 /* Chips */
 
-const RESPONSES: ChipItem[] = [
-  { value: "hover", label: "Hover" },
-  { value: "focus", label: "Focus" },
-  { value: "press", label: "Press" },
+/** The surface's movement presets: each chip turns a whole token on and off. */
+const MOVES: ChipItem[] = [
+  { value: "up", label: "Up" },
+  { value: "down", label: "Down" },
 ]
 
-const MODIFIERS: ChipItem[] = [
+const INKS: ChipItem[] = [
   { value: "muted", label: "Muted" },
   { value: "faint", label: "Faint" },
 ]
@@ -235,41 +239,108 @@ const chipsCode = (label: string, items: ChipItem[], start: string[], grow?: boo
 })
 
 export function ChipsPage(props: PageProps) {
-  const disabled = MODIFIERS.map((item) => ({ ...item, disabled: true, title: "Pick a text first" }))
+  const disabled = INKS.map((item) => ({ ...item, disabled: true, title: "Pick a text first" }))
   return (
     <StatePage
       {...props}
       states={[
         {
           id: "some",
-          label: "Hover and Focus on",
-          note: "Each chip switches on and off on its own. Arrows move between them.",
-          render: () => <ChipsDemo label="Response" items={RESPONSES} start={["hover", "focus"]} />,
-          code: chipsCode("Response", RESPONSES, ["hover", "focus"]),
+          label: "One on",
+          note: "Each chip switches on and off on its own; a state's Move in the picker keeps one on at most. Arrows move between them.",
+          render: () => <ChipsDemo label="Move" items={MOVES} start={["up"]} />,
+          code: chipsCode("Move", MOVES, ["up"]),
         },
         {
           id: "grow",
           label: "Filling the row",
-          note: "With grow, the chips share the row's width: the aspect picker's Response.",
+          note: "With grow, the chips share the row's width: a state's Move in the aspect picker.",
           render: () => (
             <div className="w-[248px]">
-              <ChipsDemo label="Response" items={RESPONSES} start={["hover"]} grow />
+              <ChipsDemo label="Move" items={MOVES} start={["up"]} grow />
             </div>
           ),
-          code: { ...chipsCode("Response", RESPONSES, ["hover"], true), jsx: jsx("div", { className: "w-[248px]" }, jsx("Chips", { grow: true, label: "Response", items: "{options}", value: "{on}", onPress: "{(next) => setOn((current) => current.includes(next) ? current.filter((item) => item !== next) : [...current, next])}" })) },
+          code: { ...chipsCode("Move", MOVES, ["up"], true), jsx: jsx("div", { className: "w-[248px]" }, jsx("Chips", { grow: true, label: "Move", items: "{options}", value: "{on}", onPress: "{(next) => setOn((current) => current.includes(next) ? current.filter((item) => item !== next) : [...current, next])}" })) },
         },
         {
           id: "none",
           label: "All off",
-          render: () => <ChipsDemo label="Response" items={RESPONSES} start={[]} />,
-          code: chipsCode("Response", RESPONSES, []),
+          render: () => <ChipsDemo label="Move" items={MOVES} start={[]} />,
+          code: chipsCode("Move", MOVES, []),
         },
         {
           id: "disabled",
           label: "Disabled",
           note: "A chip that doesn't apply yet stays at 35%.",
-          render: () => <ChipsDemo label="Text modifiers" items={disabled} start={[]} />,
-          code: chipsCode("Text modifiers", disabled, []),
+          render: () => <ChipsDemo label="Ink" items={disabled} start={[]} />,
+          code: chipsCode("Ink", disabled, []),
+        },
+      ]}
+    />
+  )
+}
+
+/* Material tiles */
+
+// What the toolbar reads from the page for a surface: on the page itself, then in a raised card.
+const line = (alpha: number) => `oklch(1 0 0 / ${alpha}) 0px 0px 0px 1px inset`
+const light = "oklch(1 0 0 / 0.12) 0px 1px 0px 0px inset"
+const recess = "oklch(0 0 0 / 0.5) 0px 1px 2px 0px inset"
+
+const tilesOn = (plane: number): MaterialTile[] => [
+  { value: "none", label: "Not set", paint: { fill: null, shadow: "none", lifted: false } },
+  { value: "flat", label: "Flat", paint: { fill: `oklch(${plane} 0 0)`, shadow: line(0.1), lifted: false } },
+  { value: "raised", label: "Raised", paint: { fill: `oklch(${plane + 0.06} 0 0)`, shadow: `${light}, ${line(0.08)}`, lifted: true } },
+  { value: "sunken", label: "Sunken", paint: { fill: `oklch(${(plane - 0.06).toFixed(2)} 0 0)`, shadow: recess, lifted: false } },
+  { value: "ground", label: "Ground", paint: { fill: "oklch(0.2 0 0)", shadow: "none", lifted: false } },
+]
+
+function MaterialTilesDemo({ plane, items, start }: { plane: string; items: MaterialTile[]; start: string }) {
+  const [value, setValue] = useState(start)
+  return (
+    <div className="w-[254px]">
+      <MaterialTiles label="Surface" plane={plane} items={items} value={value} onValueChange={setValue} />
+    </div>
+  )
+}
+
+const tilesCode = (plane: string, items: MaterialTile[], start: string): Snippet => ({
+  imports: [USE_STATE, ui("MaterialTiles")],
+  setup: [`const tiles = ${itemsCode(items)}`, `const [value, setValue] = useState(${JSON.stringify(start)})`],
+  jsx: jsx(
+    "div",
+    { className: "w-[254px]" },
+    jsx("MaterialTiles", { label: "Surface", plane, items: "{tiles}", value: "{value}", onValueChange: "{setValue}" })
+  ),
+})
+
+export function MaterialTilesPage(props: PageProps) {
+  const page = tilesOn(0.2)
+  const card = tilesOn(0.26)
+  return (
+    <StatePage
+      {...props}
+      states={[
+        {
+          id: "page",
+          label: "On the page",
+          note: "The plane is what the element sits on. Ground is the page tone, so here it differs from Flat only by the line.",
+          render: () => <MaterialTilesDemo plane="oklch(0.2 0 0)" items={page} start="raised" />,
+          code: tilesCode("oklch(0.2 0 0)", page, "raised"),
+        },
+        {
+          id: "card",
+          label: "In a raised card",
+          note: "One step down from the card is the page tone again: Sunken matches Ground but for its inner shadow.",
+          render: () => <MaterialTilesDemo plane="oklch(0.26 0 0)" items={card} start="sunken" />,
+          code: tilesCode("oklch(0.26 0 0)", card, "sunken"),
+        },
+        {
+          id: "none",
+          label: "Not set",
+          note: "No value paints nothing: an outline over the plane.",
+          render: () => <MaterialTilesDemo plane="oklch(0.2 0 0)" items={page} start="none" />,
+          code: tilesCode("oklch(0.2 0 0)", page, "none"),
         },
       ]}
     />
@@ -351,6 +422,77 @@ export function ButtonsPage(props: PageProps) {
           note: "Small actions inside a row, like the aspect picker's Undo and Remove.",
           render: () => <ButtonRow buttons={text} />,
           code: buttonsCode(text),
+        },
+      ]}
+    />
+  )
+}
+
+/* State list */
+
+const STATE_ITEMS: StateListItem[] = [
+  { value: "hover", label: "Hover", summary: "Up", changes: true },
+  { value: "invalid", label: "Invalid", summary: "Red", changes: true, modified: true },
+  { value: "disabled", label: "Disabled", summary: "No change", changes: false },
+]
+
+function StateListDemo({ start }: { start: string | null }) {
+  const [items, setItems] = useState(STATE_ITEMS)
+  const [open, setOpen] = useState(start)
+  return (
+    <div className="w-[248px]">
+      <StateList
+        label="States"
+        items={items}
+        open={open}
+        onOpenChange={setOpen}
+        onRemove={(value) => setItems((current) => current.filter((item) => item.value !== value))}
+        renderPanel={() => <Chips grow label="Move" items={MOVES} value={["up"]} onPress={() => {}} />}
+      />
+    </div>
+  )
+}
+
+const stateListCode = (start: string | null): Snippet => ({
+  imports: [USE_STATE, ui("Chips", "StateList"), uiType("StateListItem")],
+  setup: [
+    `const states: StateListItem[] = ${itemsCode(STATE_ITEMS)}`,
+    `const moves = ${itemsCode(MOVES)}`,
+    "const [items, setItems] = useState(states)",
+    `const [open, setOpen] = useState<string | null>(${JSON.stringify(start)})`,
+  ],
+  jsx: jsx(
+    "div",
+    { className: "w-[248px]" },
+    jsx("StateList", {
+      label: "States",
+      items: "{items}",
+      open: "{open}",
+      onOpenChange: "{setOpen}",
+      onRemove: "{(value) => setItems((current) => current.filter((item) => item.value !== value))}",
+      renderPanel: '{() => <Chips grow label="Move" items={moves} value={["up"]} onPress={() => {}} />}',
+    })
+  ),
+})
+
+export function StateListPage(props: PageProps) {
+  return (
+    <StatePage
+      {...props}
+      states={[
+        {
+          id: "open",
+          label: "One open",
+          note: "Each state the element responds to, with what it changes in words. One opens at a time to the picker's controls for that state; × takes the state away. A state changed from source shows its name in blue.",
+          render: () => <StateListDemo start="hover" />,
+          code: stateListCode("hover"),
+        },
+        {
+          id: "closed",
+          label: "All closed",
+          note: "A state that changes nothing yet says so, dimmer: one just added, before a value is picked.",
+          render: () => <StateListDemo start={null} />,
+          code: stateListCode(null),
         },
       ]}
     />

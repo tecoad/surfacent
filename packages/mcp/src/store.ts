@@ -19,6 +19,27 @@ const DROPPED_KINDS = new Set(["placement", "rearrange"]);
 /** Candidates one suggestion request may hold: a page's worth, within what an agent reads at once. */
 const MAX_CANDIDATES = 150;
 
+/**
+ * What's wrong with a note's or a suggestion's intents (by aspect, the
+ * attribute's whole value, null to remove it), one message each. Each value is
+ * read as the lint reads the attribute in the source: a value that doesn't
+ * exist, a suffix where it doesn't fit, a move without a prefix, two values in
+ * one situation. Whether a prefix exists only the build knows, from the
+ * project's variants.
+ */
+function intentProblems(intents: unknown): string[] {
+  if (intents === undefined || intents === null) return [];
+  if (typeof intents !== "object" || Array.isArray(intents)) return ['intents map each aspect to its attribute\'s value, like { "surface": "raised hover:up" }.'];
+  return Object.entries(intents).flatMap(([key, value]) => {
+    if (value !== null && typeof value !== "string") return [`${key}: the value is the attribute's text, or null to remove it.`];
+    const error = intentError(key, value);
+    return error ? [error] : [];
+  });
+}
+
+/** A note whose intents aren't valid isn't kept: it would ask an agent to write an attribute the lint rejects. */
+const invalidIntents = (problems: string[]) => `Invalid intents: ${problems.join(" ")}`;
+
 export class Store {
   #file: string | undefined;
   #sessions = new Map<string, Session>();
@@ -90,11 +111,14 @@ export class Store {
    * Adds an annotation to a session, or updates the one with the same id (the
    * toolbar uploads its notes again after reconnecting). The lifecycle (status,
    * thread, resolution) belongs to the server: an upload never resets it.
-   * Returns an error message when the body isn't a valid annotation.
+   * Returns an error message when the body isn't a valid annotation, its
+   * intents included.
    */
   addAnnotation(sessionId: string, body: Partial<Annotation>): Annotation | string {
     if (!this.#sessions.has(sessionId)) return `No session ${sessionId}`;
     for (const field of REQUIRED) if (typeof body[field] !== "string" || !body[field]) return `Missing ${field}`;
+    const problems = intentProblems(body.intents);
+    if (problems.length) return invalidIntents(problems);
     const existing = body.id ? this.#annotations.get(body.id) : undefined;
     const annotation: Annotation = {
       ...existing,
@@ -116,9 +140,12 @@ export class Store {
     return annotation;
   }
 
-  updateAnnotation(annotationId: string, patch: Partial<Annotation>): Annotation | undefined {
+  /** Changes an annotation: undefined when there's none with that id, an error message when the patch's intents aren't valid. */
+  updateAnnotation(annotationId: string, patch: Partial<Annotation>): Annotation | string | undefined {
     const existing = this.#annotations.get(annotationId);
     if (!existing) return undefined;
+    const problems = intentProblems(patch.intents);
+    if (problems.length) return invalidIntents(problems);
     const annotation: Annotation = { ...existing, ...patch, id: existing.id, sessionId: existing.sessionId, updatedAt: now() };
     if ((patch.status === "resolved" || patch.status === "dismissed") && !patch.resolvedAt) annotation.resolvedAt = now();
     this.#annotations.set(annotationId, annotation);
@@ -190,12 +217,9 @@ export class Store {
     const errors: string[] = [];
     for (const suggestion of suggestions) {
       if (!candidates.has(suggestion.candidateId)) errors.push(`${suggestion.candidateId}: not a candidate of this request`);
-      const entries = Object.entries(suggestion.intents ?? {});
-      if (!entries.length) errors.push(`${suggestion.candidateId}: no intents (leave the candidate out instead)`);
-      for (const [key, value] of entries) {
-        const error = intentError(key, value);
-        if (error) errors.push(`${suggestion.candidateId}: ${error}`);
-      }
+      const problems = intentProblems(suggestion.intents);
+      if (!problems.length && !Object.keys(suggestion.intents ?? {}).length) problems.push("no intents (leave the candidate out instead)");
+      for (const problem of problems) errors.push(`${suggestion.candidateId}: ${problem}`);
     }
     if (errors.length) return `Nothing was saved. Fix these and call again:\n${errors.map((error) => `- ${error}`).join("\n")}`;
 

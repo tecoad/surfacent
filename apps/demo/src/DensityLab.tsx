@@ -33,7 +33,7 @@ function useLive<T>(read: () => T, interval = 150): T | undefined {
 /** A region's density, its spacing unit and its label size, from invisible probes inside it. */
 function readRegion(region: HTMLElement | null): string {
   if (!region) return "";
-  const density = Number.parseFloat(getComputedStyle(region).getPropertyValue("--density"));
+  const density = Number.parseFloat(getComputedStyle(region).getPropertyValue("--_density-scale"));
   const unit = region.querySelector<HTMLElement>("[data-probe='spacing']")?.getBoundingClientRect().height ?? 0;
   const text = region.querySelector<HTMLElement>("[data-probe='text']");
   const size = text ? Number.parseFloat(getComputedStyle(text).fontSize) : 0;
@@ -45,7 +45,7 @@ function Region({ value, refFn, children }: { value: string; refFn: (element: HT
   return (
     <div ref={refFn} data-density={densityOf(value)} className="relative">
       <span data-probe="spacing" aria-hidden className="pointer-events-none absolute h-1 w-px opacity-0" />
-      <span data-probe="text" data-text="label" aria-hidden className="pointer-events-none absolute opacity-0">
+      <span data-probe="text" data-text="body" aria-hidden className="pointer-events-none absolute opacity-0">
         Ag
       </span>
       {children}
@@ -54,7 +54,7 @@ function Region({ value, refFn, children }: { value: string; refFn: (element: HT
 }
 
 function Subtitle({ children }: { children: ReactNode }) {
-  return <h3 data-text="caption faint" className="font-semibold tracking-wide uppercase">{children}</h3>;
+  return <h3 data-text="caption-faint" className="font-semibold uppercase">{children}</h3>;
 }
 
 /** The same small piece of UI in every row of Steps. */
@@ -90,8 +90,8 @@ function Sheet() {
     <div className="grid gap-5">
       <div className="grid gap-1">
         <h4 data-text="title">New project</h4>
-    <p data-text="body muted">Deploy a repository in a few steps.</p>
-    <p data-text="caption faint">Drafts are saved automatically.</p>
+        <p data-text="prose-muted">Deploy a repository in a few steps.</p>
+        <p data-text="caption-faint">Drafts are saved automatically.</p>
       </div>
 
       <div className="grid gap-3">
@@ -145,22 +145,22 @@ function Sheet() {
       </div>
 
       <div data-surface="flat" data-corner="concentric" className="overflow-hidden">
-        <table data-text="label" className="w-full text-left">
-     <thead data-text="caption muted">
+        <table className="w-full text-left">
+          <thead data-text="caption-muted">
             <tr>
               <th className="px-3 py-2 font-medium">Project</th>
               <th className="px-3 py-2 font-medium">Status</th>
               <th className="px-3 py-2 font-medium">Updated</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-edge border-t border-edge">
+          <tbody className="divide-y border-t">
             {PROJECTS.map((project) => (
               <tr key={project.name}>
                 <td className="px-3 py-2 font-medium">{project.name}</td>
                 <td className="px-3 py-2">
                   <Badge tone={project.tone}>{project.status}</Badge>
                 </td>
-                <td data-text="label muted" className="px-3 py-2">{project.updated}</td>
+                <td data-text="muted" className="px-3 py-2">{project.updated}</td>
               </tr>
             ))}
           </tbody>
@@ -184,9 +184,9 @@ export function DensityLab() {
 
   const stripReadings = useLive(() =>
     strips.current.map((region) => {
-      const button = region ? [...region.querySelectorAll<HTMLElement>('button[data-surface="raised"]')].at(-1) : undefined;
+      const button = region ? [...region.querySelectorAll<HTMLElement>('button[data-surface~="raised"]')].at(-1) : undefined;
       if (!region || !button) return "";
-      const density = Number.parseFloat(getComputedStyle(region).getPropertyValue("--density"));
+      const density = Number.parseFloat(getComputedStyle(region).getPropertyValue("--_density-scale"));
       return `×${density.toFixed(2)} · button ${round(button.getBoundingClientRect().height)}px · text ${round(Number.parseFloat(getComputedStyle(button).fontSize))}px`;
     }),
   );
@@ -220,12 +220,12 @@ export function DensityLab() {
 
       <section className="grid gap-2">
         <Subtitle>Steps</Subtitle>
-        <div data-surface="sunken" data-corner="concentric" className="grid divide-y divide-edge px-4">
+        <div data-surface="sunken" data-corner="concentric" className="grid divide-y px-4">
           {STEPS.map((step, index) => (
             <div key={step.value} className="grid grid-cols-[12rem_minmax(0,1fr)] items-center gap-4 py-4">
               <div className="grid gap-0.5">
-                <span data-text="label" className="font-medium">{step.label}</span>
-                <span className="font-mono text-[11px] text-ink-faint tabular-nums">{stripReadings?.[index]}</span>
+                <span className="font-medium">{step.label}</span>
+                <span data-text="caption-faint" className="font-mono tabular-nums">{stripReadings?.[index]}</span>
               </div>
               <div
                 ref={(region) => {
@@ -245,7 +245,7 @@ export function DensityLab() {
         <div data-surface="sunken" data-corner="concentric" className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="font-mono text-[11px] whitespace-nowrap text-ink-faint">
+              <tr data-text="caption-faint" className="font-mono whitespace-nowrap">
                 <th className="px-4 py-2 font-medium">Role</th>
                 {STEPS.map((step) => (
                   <th key={step.value} className="px-4 py-2 font-medium">
@@ -254,10 +254,10 @@ export function DensityLab() {
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-edge border-t border-edge">
+            <tbody className="divide-y border-t">
               {ROLES.map((role) => (
                 <tr key={role.value}>
-                  <td className="px-4 py-2 align-baseline font-mono text-[11px] whitespace-nowrap text-ink-muted" title={role.description}>
+                  <td data-text="caption-muted" className="px-4 py-2 align-baseline font-mono whitespace-nowrap" title={role.description}>
                     data-text="{role.value}"
                   </td>
                   {STEPS.map((step) => {
@@ -267,7 +267,7 @@ export function DensityLab() {
                         <span ref={cell(key)} data-text={role.value}>
                           Ag
                         </span>
-                        <span className="ml-2 font-mono text-[11px] text-ink-faint tabular-nums">{cellSizes?.[key]}</span>
+                        <span data-text="caption-faint" className="ml-2 font-mono tabular-nums">{cellSizes?.[key]}</span>
                       </td>
                     );
                   })}
@@ -281,7 +281,7 @@ export function DensityLab() {
       <section className="grid gap-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Subtitle>Components</Subtitle>
-          <label data-text="caption muted" className="flex items-center gap-2">
+          <label data-text="caption-muted" className="flex items-center gap-2">
             Compare
             <Segmented
               label="Compare with Same"
@@ -295,8 +295,8 @@ export function DensityLab() {
           {[STEPS.find((step) => step.value === DEFAULT)!, compared].map((step, index) => (
             <div key={`${index}:${step.value}`} data-surface="sunken" data-corner="concentric" className="grid content-start gap-3 p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span data-text="label" className="font-medium">{step.label}</span>
-                <span className="font-mono text-[11px] text-ink-faint tabular-nums">{sheetReadings?.[index]}</span>
+                <span className="font-medium">{step.label}</span>
+                <span data-text="caption-faint" className="font-mono tabular-nums">{sheetReadings?.[index]}</span>
               </div>
               <Region
                 value={step.value}

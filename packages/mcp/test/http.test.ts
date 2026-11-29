@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { intentError } from "surfacent-core";
 import { isDevOrigin, isLocalHost, isLoopbackAddress } from "../src/policy.ts";
 import { note, openStream, raw, startServer } from "./helpers.ts";
 
@@ -87,6 +88,43 @@ test("routes validate their input and answer 404 for anything else", async () =>
   assert.equal((await raw(server.port, { path: "/sessions/nope" })).status, 404);
   assert.equal((await raw(server.port, { path: "/actions" })).status, 404);
   assert.equal((await raw(server.port, { method: "POST", path: `/sessions/${session.id}/action`, body: "{}" })).status, 404);
+});
+
+test("a note's intents are checked as the lint checks the attribute, when the note comes in and when it changes", async () => {
+  const session = server.store.createSession("http://localhost:5287/");
+  const json = { "Content-Type": "application/json" };
+  const post = (body: unknown) => raw(server.port, { method: "POST", path: `/sessions/${session.id}/annotations`, headers: json, body: JSON.stringify(body) });
+  const error = (response: { body: string }) => (JSON.parse(response.body) as { error: string }).error;
+
+  // What the toolbar sends: whole values with prefixed tokens, a removal, and a plain note without intents.
+  const intents = { surface: "hover:up active:down aria-[current=page]:raised", text: "muted aria-[current=page]:body", corner: null };
+  const saved = await post(note({ intents }));
+  assert.equal(saved.status, 201, saved.body);
+  const { id } = JSON.parse(saved.body) as { id: string };
+  assert.equal((await post({ ...note(), intents: null })).status, 201);
+
+  // A move without a prefix, a suffix where it doesn't fit, two inks, the removed response aspect.
+  for (const [key, value] of [
+    ["surface", "raised up"],
+    ["color", "neutral-tint"],
+    ["text", "caption-muted-faint"],
+    ["response", "hover press"],
+  ] as const) {
+    const refused = await post(note({ intents: { [key]: value } }));
+    assert.equal(refused.status, 400, `${key}="${value}"`);
+    assert.equal(error(refused), `Invalid intents: ${intentError(key, value)}`);
+  }
+  // Uploaded again with a wrong intent, the note stays as it was.
+  assert.equal((await post(note({ id, intents: { surface: "flat raised" } }))).status, 400);
+  assert.deepEqual(server.store.annotation(id)?.intents, intents);
+
+  const patch = (body: unknown) => raw(server.port, { method: "PATCH", path: `/annotations/${id}`, headers: json, body: JSON.stringify(body) });
+  const refused = await patch({ intents: { surface: "raised/50" } });
+  assert.equal(refused.status, 400);
+  assert.equal(error(refused), `Invalid intents: ${intentError("surface", "raised/50")}`);
+  assert.equal((await patch({ intents: { surface: "raised md:sunken" } })).status, 200);
+  assert.equal((await patch({ status: "acknowledged" })).status, 200);
+  assert.deepEqual(server.store.annotation(id)?.intents, { surface: "raised md:sunken" });
 });
 
 test("the policy's building blocks", () => {

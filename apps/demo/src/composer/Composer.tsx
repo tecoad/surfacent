@@ -55,21 +55,17 @@ function useHashState() {
 }
 
 /**
- * The left column's data-surface at a level: flat on the page at 0, then
- * raised or sunken by that many steps (`raised 2`), the same attribute and
- * steps the toolbar sets.
+ * The left column's data-surface at each level, from -MAX_LEVEL: flat on the
+ * page at 0, then raised or sunken by that many steps (`raised-2`), the same
+ * values and steps the toolbar sets.
  */
-function surfaceOf(level: number) {
-  const value = level > 0 ? "raised" : level < 0 ? "sunken" : "flat";
-  return Math.abs(level) > 1 ? `${value} ${Math.abs(level)}` : value;
-}
+const SURFACES = ["sunken-3", "sunken-2", "sunken", "flat", "raised", "raised-2", "raised-3"];
 
 function LevelButton({ label, children, ...props }: { label: string; children: ReactNode; disabled: boolean; onClick: () => void }) {
   return (
     <button
       aria-label={label}
-      data-surface="flat"
-      data-response="hover press"
+      data-surface="flat hover:up active:down"
       data-corner="concentric"
       className="grid size-(--density-control) place-items-center focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
       {...props}
@@ -82,7 +78,7 @@ function LevelButton({ label, children, ...props }: { label: string; children: R
 export default function Composer() {
   const { active, level, go } = useHashState();
   const Component = active.component;
-  const surface = surfaceOf(level);
+  const surface = SURFACES[level + MAX_LEVEL];
 
   return (
     <div data-surface="ground" data-corner="0" className="flex h-dvh gap-8 p-8">
@@ -110,12 +106,12 @@ export default function Composer() {
           <button
             key={entry.id}
             onClick={() => go({ id: entry.id })}
-            data-response="hover press"
-            data-corner="concentric"
-            data-text="muted"
             aria-current={entry === active ? "page" : undefined}
             // At rest a muted ghost; the current page a raised surface in full ink.
-            className="flex h-(--density-control) items-center px-(--density-inset) text-left hover:text-body aria-[current=page]:surface-raised aria-[current=page]:text-body aria-[current=page]:font-medium"
+            data-surface="hover:up active:down aria-[current=page]:raised"
+            data-corner="concentric"
+            data-text="muted hover:body aria-[current=page]:body"
+            className="flex h-(--density-control) items-center px-(--density-inset) text-left aria-[current=page]:font-medium"
           >
             {entry.label}
           </button>

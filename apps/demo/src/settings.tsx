@@ -2,11 +2,11 @@
 // :root, the one the Design panel edits: the whole page follows it, and the
 // panel shows the value to save it.
 
-import { cssValue, getSetting } from "surfacent-core";
+import { cssValue, getSetting, settingVar } from "surfacent-core";
 import { useEffect, useState } from "react";
 
 function readRoot(key: string, fallback: number): number {
-  const value = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--${key}`));
+  const value = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(settingVar(key)));
   return Number.isFinite(value) ? value : fallback;
 }
 
@@ -27,7 +27,7 @@ function useSetting(key: string): [number, (value: number) => void] {
   }, [key, setting]);
   const set = (next: number) => {
     setValue(next);
-    document.documentElement.style.setProperty(`--${key}`, cssValue(setting, next));
+    document.documentElement.style.setProperty(settingVar(key), cssValue(setting, next));
   };
   return [value, set];
 }
@@ -52,10 +52,10 @@ export function Slider({
   onChange: (value: number) => void;
 }) {
   return (
-    <label data-text="caption muted" className="grid w-44 gap-1.5" title={hint}>
+    <label data-text="caption-muted" className="grid w-44 gap-1.5" title={hint}>
       <span className="flex justify-between gap-2">
         {label}
-        <span className="font-mono text-ink-faint tabular-nums">
+        <span data-text="faint" className="font-mono tabular-nums">
           {value}
           {unit}
         </span>
@@ -67,7 +67,6 @@ export function Slider({
         step={step}
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
-        className="accent-accent"
       />
     </label>
   );

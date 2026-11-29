@@ -1,17 +1,18 @@
-// The design settings of one group of aspects, as a dock panel: live on the
-// page, saved back to the @plugin block of the app's CSS.
+// The design settings of one group of aspects, as a section of the drawer
+// (one of its parts at a time): live on the page, saved back to the @plugin
+// block of the app's CSS.
 
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import {
   AdjustRange,
   AdjustSlider,
   cx,
-  DockCard,
-  FieldGroup,
   fieldRow,
   HexRow,
   LabelTip,
   labelText,
+  LightPad,
+  type LightValue,
   ResetButton,
   primaryButton,
   secondaryButton,
@@ -20,8 +21,8 @@ import {
   toOklch,
 } from "surfacent-ui";
 import { copyTextToClipboard } from "../utils/clipboard";
-import { cssValue, normalizeSetting, settings, settingVar, type AspectSetting, type ColorField, type RangeField } from "./aspects";
-import { DESIGN_PANELS, panelGroups, type DesignPanelId } from "./design-panels";
+import { cssValue, normalizeSetting, settings, settingVar, type AspectSetting, type ColorField, type LightField, type RangeField } from "./aspects";
+import { panelGroups, type DesignPanelId } from "./design-panels";
 import { settingsPrompt } from "./prompt";
 import { formatSetting, HUE_TRACK } from "./setting-format";
 import { clearOverrides, clearOverridesAfterUpdate, ENDPOINT, readPersisted, readVars, root, saveOptions, type Status, type Values } from "./setting-values";
@@ -147,6 +148,53 @@ function RangeSetting({
   );
 }
 
+/** The setting a light field keeps a part in. */
+const part = (field: LightField, name: keyof LightField["parts"]) => settings.find((setting) => setting.key === field.parts[name])!;
+
+/**
+ * A light field (the surface's light): one pad, full width under the label,
+ * where the light dragged around a surface sets its direction and distance,
+ * and the handle on it its strength. The label is blue while unsaved.
+ */
+function LightSetting({
+  field,
+  value,
+  dirty,
+  onChange,
+  onReset,
+}: {
+  field: LightField;
+  value: LightValue;
+  dirty: boolean;
+  /** Back to the saved value. */
+  onReset: () => void;
+  onChange: (value: LightValue) => void;
+}) {
+  const [direction, distance, strength] = (["direction", "distance", "strength"] as const).map((name) => part(field, name));
+  return (
+    <div className="grid gap-1.5">
+      <span data-modified={dirty || undefined} className={cx(labelText, "flex min-h-6 min-w-0 items-center gap-0.5")}>
+        <LabelTip text={field.label} help={field.description} />
+        {dirty && <ResetButton label={field.label} onReset={onReset} />}
+      </span>
+      <div onKeyDown={keepKeys}>
+        <LightPad
+          label={field.label}
+          value={value}
+          max={{ distance: distance!.max, strength: strength!.max }}
+          step={{ direction: direction!.step, distance: distance!.step, strength: strength!.step }}
+          display={{
+            direction: (next) => formatSetting(next, direction!),
+            distance: (next) => formatSetting(next, distance!),
+            strength: (next) => `${strength!.label} ${formatSetting(next, strength!)}`,
+          }}
+          onValueChange={onChange}
+        />
+      </div>
+    </div>
+  );
+}
+
 /** The setting a color field keeps a channel in. */
 const channel = (field: ColorField, name: keyof ColorField["channels"]) =>
   settings.find((setting) => setting.key === field.channels[name])!;
@@ -186,9 +234,9 @@ function ColorSetting({
   );
 }
 
-export function DesignPanel({ panel }: { panel: DesignPanelId }) {
-  const groups = useMemo(() => panelGroups(panel), [panel]);
-  const title = DESIGN_PANELS.find((entry) => entry.id === panel)!.title;
+/** A design panel's settings: of one of its groups (`group`, a part of its section), or all of them. */
+export function DesignPanel({ panel, group }: { panel: DesignPanelId; group?: string }) {
+  const groups = useMemo(() => panelGroups(panel).filter((entry) => !group || entry.group === group), [panel, group]);
   const [values, setValues] = useState<Values>(readVars);
   const [persisted, setPersisted] = useState<Values>(readPersisted);
   const [source, setSource] = useState<string | null>(null);
@@ -279,39 +327,9 @@ export function DesignPanel({ panel }: { panel: DesignPanelId }) {
               : "No dev server: copy a prompt";
 
   return (
-    <DockCard
-      title={title}
-      // Room for the longest labels (Control height, Text hierarchy) beside a slider.
-      width={304}
-      bodyClassName="flex flex-col gap-3 px-4 py-1.5"
-      footer={
-        <div className="flex items-center gap-1.5">
-          <output
-            title={statusText}
-            className={cx(
-              "min-w-0 flex-1 truncate text-ag-xs font-light",
-              status === "error" ? "text-chrome-red" : status === "saved" || status === "copied" ? "text-chrome-green" : "text-chrome-muted",
-            )}
-          >
-            {statusText}
-          </output>
-          <button type="button" className={secondaryButton} disabled={!dirty.length} onClick={reset}>
-            Reset
-          </button>
-          {source ? (
-            <button type="button" className={primaryButton} disabled={!dirty.length || status === "saving"} onClick={save}>
-              Save
-            </button>
-          ) : (
-            <button type="button" className={primaryButton} onClick={copyPrompt}>
-              Copy prompt
-            </button>
-          )}
-        </div>
-      }
-    >
-      {groups.map(({ group, entries }) => (
-        <FieldGroup key={group} legend={group}>
+    <div className="flex flex-col gap-4">
+      {groups.map(({ group: name, entries }) => (
+        <div key={name} className="flex flex-col gap-2">
           {entries.map((entry) => {
             if ("color" in entry) {
               const { color: field } = entry;
@@ -341,6 +359,25 @@ export function DesignPanel({ panel }: { panel: DesignPanelId }) {
                     change(ends[1], high);
                   }}
                   onReset={() => revert(...ends)}
+                />
+              );
+            }
+            if ("light" in entry) {
+              const { light: field } = entry;
+              const parts = (["direction", "distance", "strength"] as const).map((name) => part(field, name));
+              const [direction, distance, strength] = parts.map(valueOf);
+              return (
+                <LightSetting
+                  key={field.key}
+                  field={field}
+                  value={{ direction: direction!, distance: distance!, strength: strength! }}
+                  dirty={parts.some((setting) => valueOf(setting) !== persisted[setting.key])}
+                  onChange={(next) => {
+                    change(parts[0]!, next.direction);
+                    change(parts[1]!, next.distance);
+                    change(parts[2]!, next.strength);
+                  }}
+                  onReset={() => revert(...parts)}
                 />
               );
             }
@@ -380,8 +417,34 @@ export function DesignPanel({ panel }: { panel: DesignPanelId }) {
               />
             );
           })}
-        </FieldGroup>
+        </div>
       ))}
-    </DockCard>
+      {/* What's unsaved, and where it saves. */}
+      <div className="border-t border-chrome-divider pt-3">
+        <div className="flex items-center gap-1.5">
+          <output
+            title={statusText}
+            className={cx(
+              "min-w-0 flex-1 truncate text-ag-xs font-light",
+              status === "error" ? "text-chrome-red" : status === "saved" || status === "copied" ? "text-chrome-green" : "text-chrome-muted",
+            )}
+          >
+            {statusText}
+          </output>
+          <button type="button" className={secondaryButton} disabled={!dirty.length} onClick={reset}>
+            Reset
+          </button>
+          {source ? (
+            <button type="button" className={primaryButton} disabled={!dirty.length || status === "saving"} onClick={save}>
+              Save
+            </button>
+          ) : (
+            <button type="button" className={primaryButton} onClick={copyPrompt}>
+              Copy prompt
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

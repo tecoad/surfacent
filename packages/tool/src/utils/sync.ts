@@ -68,9 +68,7 @@ export async function syncAnnotation(
     body: JSON.stringify(toServerAnnotation(annotation)),
   });
 
-  if (!response.ok) {
-    throw new Error(`Failed to sync annotation: ${response.status}`);
-  }
+  if (!response.ok) throw await failure(response, "sync annotation");
 
   // The server's copy, with the person's note and the intents as the toolbar keeps them.
   return { ...fromServerAnnotation(await response.json()), comment: annotation.comment, aspects: annotation.aspects };
@@ -90,10 +88,7 @@ export async function requestSuggestions(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!response.ok) {
-    const detail = (await response.json().catch(() => ({}))) as { error?: string };
-    throw new Error(detail.error ?? `Failed to request suggestions: ${response.status}`);
-  }
+  if (!response.ok) throw await failure(response, "request suggestions");
   return response.json();
 }
 
@@ -111,9 +106,7 @@ export async function updateAnnotation(
     body: JSON.stringify(data),
   });
 
-  if (!response.ok) {
-    throw new Error(`Failed to update annotation: ${response.status}`);
-  }
+  if (!response.ok) throw await failure(response, "update annotation");
 
   return response.json();
 }
@@ -132,4 +125,10 @@ export async function deleteAnnotation(
   if (!response.ok) {
     throw new Error(`Failed to delete annotation: ${response.status}`);
   }
+}
+
+/** Why the server refused a request, in its own words (invalid intents say which), or its status. */
+async function failure(response: Response, action: string): Promise<Error> {
+  const detail = (await response.json().catch(() => ({}))) as { error?: string };
+  return new Error(detail.error ?? `Failed to ${action}: ${response.status}`);
 }

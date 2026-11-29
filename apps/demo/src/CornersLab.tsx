@@ -88,12 +88,12 @@ export function CornersLab() {
                 const next = STOPS[Number(event.target.value)]?.value ?? "1";
                 setCorners((previous) => previous.map((item, at) => (at === index ? next : item)));
               }}
-              className="w-24 accent-accent"
+              className="w-24"
             />
             <span className="w-24 font-medium">{STOPS[stop]?.label}</span>
           </label>
           {reading && (
-            <span className="flex items-center gap-2 font-mono text-[11px] text-ink-faint tabular-nums">
+            <span data-text="caption-faint" className="flex items-center gap-2 font-mono tabular-nums">
               {reading.text}
               <Badge tone={TONES[reading.rule]}>{reading.rule}</Badge>
             </span>

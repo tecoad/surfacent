@@ -4,10 +4,10 @@
 
 import {
   aspects,
-  intentClasses,
   settings,
   type AspectChanges,
   type RegisteredColorField,
+  type RegisteredLightField,
   type RegisteredRangeField,
   type RegisteredSetting,
 } from "surfacent-core";
@@ -16,6 +16,7 @@ export {
   agentGuide,
   aspects,
   colorFields,
+  lightFields,
   rangeFields,
   cssValue,
   DIMMER,
@@ -25,14 +26,13 @@ export {
   STRICT,
   strictTheme,
   describeChanges,
-  
   inspectElement,
   migrationPrompt,
   normalizeSetting,
   settingFromCss,
   settings,
 } from "surfacent-core";
-export type { Aspect, AspectChanges,  ModifierGroup } from "surfacent-core";
+export type { Aspect, AspectChanges } from "surfacent-core";
 
 /** A setting as the toolbar shows it: with the aspect that owns it. */
 export type AspectSetting = RegisteredSetting;
@@ -40,20 +40,28 @@ export type AspectSetting = RegisteredSetting;
 export type ColorField = RegisteredColorField;
 /** Settings the toolbar edits as one range (a low and a high end), with the aspect that owns them. */
 export type RangeField = RegisteredRangeField;
+/** Settings the toolbar edits as one light (its direction, distance and strength), with the aspect that owns them. */
+export type LightField = RegisteredLightField;
 
-/** An intent on an element: an aspect attribute (`data-surface="raised"`), or a class that switches one under a variant (`aria-selected:surface-raised`), with no value. */
-export type IntentAttribute = { name: string; value?: string };
+/** An intent on an element: an aspect's attribute and its whole value, prefixed tokens included (`data-surface="flat md:sunken"`). */
+export type IntentAttribute = { name: string; value: string };
 
-/** The intents on an element, in registry order, then the classes that switch them in a state: what the hover label shows. */
+/** The intents on an element, in registry order: what the hover label shows. */
 export function intentAttributes(element: Element): IntentAttribute[] {
-  const attributes = aspects.flatMap((aspect) => {
+  return aspects.flatMap((aspect) => {
     const value = element.getAttribute(aspect.attribute);
     return value === null ? [] : [{ name: aspect.attribute, value }];
   });
-  const classes = typeof element.className === "string" ? element.className.split(/\s+/) : [];
-  // Only under a variant: the class's last part, after the variants, is an intent class.
-  const states = classes.filter((name) => name.includes(":") && intentClasses.has(name.slice(name.lastIndexOf(":") + 1)));
-  return [...attributes, ...states.map((name) => ({ name }))];
+}
+
+/** `changes` with `updates` applied, by aspect key: `undefined` drops an aspect's change. */
+export function withChanges(changes: AspectChanges | null | undefined, updates: Record<string, string | null | undefined>): AspectChanges {
+  const next: AspectChanges = { ...changes };
+  for (const [key, value] of Object.entries(updates)) {
+    if (value === undefined) delete next[key];
+    else next[key] = value;
+  }
+  return next;
 }
 
 export function hasChanges(changes: AspectChanges | null | undefined): changes is AspectChanges {

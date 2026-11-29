@@ -1,4 +1,4 @@
-import { previewStylesheet } from "surfacent-core";
+import { cssContext, getAspect, moveWords, parseWord, toCss, type CssRules } from "surfacent-core";
 import {
   useEffect,
   useRef,
@@ -21,15 +21,44 @@ const STAGES: Record<Stage, { surface: string; color?: string }> = {
   Brand: { surface: "ground", color: "accent" },
 };
 
+/** Each state the rows can be held in, and the variants a sample's moves write it with. */
+const HELD: Record<Exclude<State, "Off">, string[]> = {
+  Hover: ["hover"],
+  Focus: ["focus", "focus-visible"],
+  Press: ["active"],
+};
+
+/**
+ * Holds a state without the pointer: an element with `data-held="Hover"`
+ * moves as its `hover:` moves say, from the surface's own move rules, so it
+ * moves exactly as the state would.
+ */
+function heldStylesheet(): string {
+  const surface = getAspect("surface")!;
+  const context = cssContext(surface);
+  const enabled = surface.moves?.when ? `:where(${surface.moves.when})` : "";
+  const rules: CssRules = {};
+  for (const [state, variants] of Object.entries(HELD)) {
+    for (const variant of variants) {
+      for (const word of moveWords(surface)) {
+        const read = parseWord(surface, word);
+        if ("value" in read) rules[`[data-held="${state}"]${context.is(`${variant}:${word}`)}${enabled}`] = surface.rules(read.value, context);
+      }
+    }
+  }
+  return toCss(rules);
+}
+
 export type Sample = {
   name: string;
   /** The attributes that matter, shown under the name. */
   code: string;
   /**
-   * The element whose readout the row shows gets `ref`. `tried` holds the
-   * element in a state (`response:hover`…), like the toolbar's picker does.
+   * The element whose readout the row shows gets `ref`, and `held` as its
+   * `data-held`: the state the row holds it in (`Hover`…), like the toolbar's
+   * picker did.
    */
-  render: (ref: Ref<HTMLElement>, tried?: string) => ReactNode;
+  render: (ref: Ref<HTMLElement>, held?: string) => ReactNode;
 };
 
 /**
@@ -85,16 +114,16 @@ export function Lab({
   const [state, setState] = useState<State>("Off");
   const [stage, setStage] = useState<Stage>("Card");
   const [slow, setSlow] = useState(false);
-  const tried = state === "Off" ? undefined : `response:${state.toLowerCase()}`;
+  const held = state === "Off" ? undefined : state;
   const elements = useRef(new Map<string, HTMLElement>());
   const [readings, setReadings] = useState<Record<string, string>>({});
 
-  // Held states use the toolbar's preview rules; make sure they are on the page.
+  // Held states move the rows with their own rules; make sure they are on the page.
   useEffect(() => {
-    if (document.querySelector("style[data-surfacent-preview]")) return;
+    if (document.querySelector("style[data-lab-held]")) return;
     const style = document.createElement("style");
-    style.setAttribute("data-surfacent-preview", "");
-    style.textContent = previewStylesheet();
+    style.setAttribute("data-lab-held", "");
+    style.textContent = heldStylesheet();
     document.head.appendChild(style);
   }, []);
 
@@ -123,7 +152,7 @@ export function Lab({
 
       {controls && (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <label data-text="caption muted" className="flex items-center gap-2">
+          <label data-text="caption-muted" className="flex items-center gap-2">
             State
             <Segmented
               label="State"
@@ -132,7 +161,7 @@ export function Lab({
               onChange={setState}
             />
           </label>
-          <label data-text="caption muted" className="flex items-center gap-2">
+          <label data-text="caption-muted" className="flex items-center gap-2">
             Sits on
             <Segmented
               label="Sits on"
@@ -141,7 +170,7 @@ export function Lab({
               onChange={setStage}
             />
           </label>
-          <label data-text="caption muted" className="flex items-center gap-2">
+          <label data-text="caption-muted" className="flex items-center gap-2">
             Slow motion
             <Switch label="Slow motion" checked={slow} onChange={setSlow} />
           </label>
@@ -151,7 +180,8 @@ export function Lab({
       <div
         data-surface={STAGES[stage].surface}
         data-color={STAGES[stage].color}
-        className="grid divide-y divide-edge rounded-xl px-4"
+        data-corner="concentric"
+        className="grid divide-y px-4"
         style={
           slow ? ({ "--config-surface-motion": "900ms ease-out" } as CSSProperties) : undefined
         }
@@ -162,13 +192,13 @@ export function Lab({
             className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 py-4"
           >
             <div className="grid gap-0.5">
-              <span data-text="label" className="font-medium">{sample.name}</span>
-              <code className="text-[11px] text-ink-faint">{sample.code}</code>
+              <span className="font-medium">{sample.name}</span>
+              <code data-text="caption-faint">{sample.code}</code>
             </div>
             <div className="flex justify-center">
-              {sample.render(register(sample.name), tried)}
+              {sample.render(register(sample.name), held)}
             </div>
-            <span className="justify-self-end text-right font-mono text-[11px] text-ink-faint tabular-nums">
+            <span data-text="caption-faint" className="justify-self-end text-right font-mono tabular-nums">
               {readings[sample.name] ?? ""}
             </span>
           </div>

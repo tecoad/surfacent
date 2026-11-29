@@ -1,5 +1,5 @@
 // The dimmer: where the page sits between its darkest ground (0) and its
-// lightest (100). The dock's slider previews the control a visitor would get:
+// lightest (100). The drawer's slider previews the control a visitor would get:
 // it writes `--config-surface-dimmer` on <html>, kept in this browser, never saved to
 // the @plugin block. Light and dark follow from the ground: below the ink
 // threshold the page gets the `dark` class and a dark color-scheme, so `dark:`
@@ -49,7 +49,7 @@ function apply(value: number) {
 }
 
 /**
- * The dimmer as the dock's slider sees it: the page's value, and a setter that
+ * The dimmer as the drawer's slider sees it: the page's value, and a setter that
  * writes it. On mount it restores the value kept in this browser; it follows
  * the page when something else moves it (the design panel's ground, a theme
  * class, the system's scheme).

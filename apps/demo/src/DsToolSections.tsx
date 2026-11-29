@@ -28,28 +28,24 @@ function Sheet({
     <Tag
       data-sheet=""
       data-surface={elevation} data-corner="concentric"
-      className={cx(INSET[inset], border && "border border-edge", className)}
+      className={cx(INSET[inset], border && "border", className)}
       {...rest}
     />
   );
 }
 
-/** ds-tool's button kinds on our one Button: primary is the ink of what it sits on, accent the brand color. */
+/**
+ * ds-tool's button kinds on our one Button. ds-tool's primary is the ink of
+ * what it sits on; nothing paints that here, so it is our primary, the accent,
+ * like ds-tool's accent.
+ */
 function Button({
   variant = "secondary",
   size = "md",
-  className,
   ...rest
 }: ComponentProps<"button"> & { variant?: "secondary" | "primary" | "accent" | "ghost"; size?: Size }) {
-  const kind = variant === "accent" ? "primary" : variant === "ghost" ? "ghost" : "raised";
-  return (
-    <BaseButton
-      variant={kind}
-      data-density={SIZE[size]}
-      className={cx(variant === "primary" && "bg-ink text-surface", className)}
-      {...rest}
-    />
-  );
+  const kind = variant === "secondary" ? "raised" : variant === "ghost" ? "ghost" : "primary";
+  return <BaseButton variant={kind} data-density={SIZE[size]} {...rest} />;
 }
 
 const PHOTOS = {
@@ -63,7 +59,7 @@ function Photo({ tone, label }: { tone: keyof typeof PHOTOS; label: string }) {
       role="img"
       aria-label={label}
       data-corner="concentric"
-      className="relative aspect-[16/9] overflow-hidden outline-1 -outline-offset-1 outline-black/10"
+      className="relative aspect-[16/9] overflow-hidden border"
       style={{ background: PHOTOS[tone] }}
     >
       <div className="absolute -inset-x-[10%] -bottom-[46%] h-4/5 rounded-[50%] bg-black/45" />
@@ -71,7 +67,8 @@ function Photo({ tone, label }: { tone: keyof typeof PHOTOS; label: string }) {
   );
 }
 
-const HUES = ["bg-amber-200 text-amber-900", "bg-sky-200 text-sky-900", "bg-emerald-200 text-emerald-900", "bg-rose-200 text-rose-900", "bg-violet-200 text-violet-900"];
+/** ds-tool's avatar colors, as dyes: a surface leaning toward the color, with text in it. */
+const HUES = ["amber-tint", "blue-tint", "emerald-tint", "rose-tint", "violet-tint"];
 
 function Avatar({ name }: { name: string }) {
   const initials = name
@@ -81,7 +78,14 @@ function Avatar({ name }: { name: string }) {
     .join("");
   const hue = HUES[[...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % HUES.length];
   return (
-    <span aria-hidden data-corner="concentric" data-text="caption" className={cx("grid size-9 shrink-0 place-items-center font-semibold", hue)}>
+    <span
+      aria-hidden
+      data-surface="flat"
+      data-color={hue}
+      data-corner="concentric"
+      data-text="caption"
+      className="grid size-9 shrink-0 place-items-center font-semibold"
+    >
       {initials}
     </span>
   );
@@ -91,13 +95,13 @@ function Section({ index, title, lede, children }: { index: string; title: strin
   return (
     <section className="grid min-w-0 gap-6">
       <header className="grid max-w-2xl gap-1.5">
-        <p data-text="caption muted" className="font-mono tabular-nums">
+        <p data-text="caption-muted" className="font-mono tabular-nums">
           {index}
         </p>
         <h2 data-text="title" className="text-balance">
           {title}
         </h2>
-        <p data-text="body muted" className="text-pretty">
+        <p data-text="prose-muted" className="text-pretty">
           {lede}
         </p>
       </header>
@@ -108,15 +112,15 @@ function Section({ index, title, lede, children }: { index: string; title: strin
 
 function Caption({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <p data-text="caption muted" className="px-1">
-      <span className="font-medium text-ink">{label}</span> {children}
+    <p data-text="caption-muted" className="px-1">
+      <span data-text="caption" className="font-medium">{label}</span> {children}
     </p>
   );
 }
 
 function Meta({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div role="group" aria-label={label} data-text="caption muted" className="flex items-center gap-3 font-mono">
+    <div role="group" aria-label={label} data-text="caption-muted" className="flex items-center gap-3 font-mono">
       <span aria-hidden>{label}</span>
       <span className="inline-flex items-center gap-2.5">{children}</span>
     </div>
@@ -131,11 +135,13 @@ function MetaButton({ label, pressed, disabled, onClick, children }: { label?: s
       aria-pressed={pressed}
       aria-disabled={disabled || undefined}
       onClick={() => !disabled && onClick()}
+      // Pressed, it's in full ink.
+      data-text="aria-pressed:caption"
       className={cx(
         "relative cursor-pointer underline decoration-dotted underline-offset-4 outline-offset-4",
         "before:absolute before:-inset-x-1.5 before:-inset-y-2.5",
         "focus-visible:outline-2 aria-disabled:cursor-default aria-disabled:opacity-50",
-        pressed && "font-medium text-ink decoration-solid",
+        "aria-pressed:font-medium aria-pressed:decoration-solid",
       )}
     >
       {children}
@@ -163,9 +169,7 @@ function EventCard({ tone, title, detail, decline, accept, size = "md" }: { tone
       <Photo tone={tone} label={`${title}, cover photo`} />
       <div className="grid gap-0.5 px-2 pt-3.5 pb-4">
         <h3 data-text="heading">{title}</h3>
-    <p data-text="label muted">
-          {detail}
-        </p>
+        <p data-text="muted">{detail}</p>
       </div>
       <div className="grid grid-cols-[1fr_1.5fr] items-center gap-2">
         <Button size={size}>{decline}</Button>
@@ -254,10 +258,10 @@ function Level({ depth, max }: { depth: number; max: number }) {
   return (
     <Sheet inset="sm" elevation={depth % 2 ? "raised" : "sunken"}>
       <div className="flex items-center justify-between gap-3 px-2.5 pt-1.5 pb-2">
-        <p data-text="label" className="min-w-0 truncate">
-          <span className="text-ink-muted">{level.kind}</span> <span className="font-medium">{level.name}</span>
+        <p className="min-w-0 truncate">
+          <span data-text="muted">{level.kind}</span> <span className="font-medium">{level.name}</span>
         </p>
-        <p data-text="caption muted" className="shrink-0 tabular-nums">
+        <p data-text="caption-muted" className="shrink-0 tabular-nums">
           {level.meta}
         </p>
       </div>
@@ -292,7 +296,7 @@ function Depth() {
             <MetaButton label="Remove a level" onClick={() => setDepth((d) => Math.max(1, d - 1))} disabled={depth === 1}>
               remove
             </MetaButton>
-            <span className="text-ink tabular-nums">{depth}</span>
+            <span data-text="caption" className="tabular-nums">{depth}</span>
             <MetaButton label="Add a level" onClick={() => setDepth((d) => Math.min(LEVELS.length, d + 1))} disabled={depth === LEVELS.length}>
               add
             </MetaButton>
@@ -328,10 +332,8 @@ function Team() {
       <div className="grid max-w-2xl gap-3">
         <Sheet as="article" border>
           <div className="flex items-baseline justify-between gap-3 px-2 pt-1 pb-3">
-            <h3 data-text="label" className="font-semibold">
-              Members
-            </h3>
-            <p data-text="caption muted" className="tabular-nums">
+            <h3 className="font-semibold">Members</h3>
+            <p data-text="caption-muted" className="tabular-nums">
               {members.length} of {MEMBERS.length + POOL.length}
             </p>
           </div>
@@ -340,14 +342,12 @@ function Team() {
               <Sheet as="li" elevation="sunken" inset="sm" key={member.email} className="flex items-center gap-3">
                 <Avatar name={member.name} />
                 <div className="grid min-w-0 flex-1">
-                  <p data-text="label" className="truncate font-medium">
-                    {member.name}
-                  </p>
-                  <p data-text="caption muted" className="truncate">
+                  <p className="truncate font-medium">{member.name}</p>
+                  <p data-text="caption-muted" className="truncate">
                     {member.email}
                   </p>
                 </div>
-                <p data-text="caption muted" className="hidden sm:block">
+                <p data-text="caption-muted" className="hidden sm:block">
                   {member.role}
                 </p>
                 <Button
@@ -376,7 +376,7 @@ function Team() {
             <MetaButton label="Remove a member" onClick={() => setMembers((list) => list.slice(0, -1))} disabled={members.length <= 1}>
               remove
             </MetaButton>
-            <span className="text-ink tabular-nums">{members.length}</span>
+            <span data-text="caption" className="tabular-nums">{members.length}</span>
             <MetaButton label="Add a member" onClick={() => next && setMembers((list) => [...list, next])} disabled={!next}>
               add
             </MetaButton>
@@ -400,15 +400,14 @@ function Breaking() {
       <div className="grid max-w-2xl gap-3">
         <Sheet as="article">
           <div className="grid gap-1 px-2 pt-1.5 pb-3.5">
-            <h3 data-text="label" className="font-semibold">
-              Team plan
-            </h3>
-      <p data-text="label muted">
-              Billed yearly. Renews on 1 March.
-            </p>
+            <h3 className="font-semibold">Team plan</h3>
+            <p data-text="muted">Billed yearly. Renews on 1 March.</p>
           </div>
           <Sheet elevation="sunken" inset="sm" className="flex flex-wrap items-center gap-1.5">
-            <Button data-corner={broken === "on" ? "0" : undefined}>Change plan</Button>
+            {/* Concentric like the others, until the radius is hard-coded. */}
+            <Button data-broken={broken} data-corner="data-[broken=on]:0">
+              Change plan
+            </Button>
             <Button>Download invoices</Button>
             <Button variant="primary" data-corner="pill" className="ml-auto">
               Upgrade
@@ -438,7 +437,7 @@ function Invoice({ elevation }: { elevation: Elevation }) {
   return (
     <Sheet as="article" elevation={elevation} border inset="lg">
       <div className="flex items-start justify-between gap-3">
-        <p data-text="caption faint" className="pt-0.5 pl-1 font-mono">
+        <p data-text="caption-faint" className="pt-0.5 pl-1 font-mono">
           INV-2041
         </p>
         <span data-surface="sunken" data-corner="concentric" data-text="caption" className="px-2 py-0.5 font-medium">
@@ -447,14 +446,12 @@ function Invoice({ elevation }: { elevation: Elevation }) {
       </div>
       <div className="grid gap-0.5 px-1 pt-3">
         <h3 data-text="heading">Acme Studio</h3>
-    <p data-text="label muted">
-          Design retainer, November
-        </p>
+        <p data-text="muted">Design retainer, November</p>
       </div>
       <p data-text="figure" className="px-1 pt-5 tabular-nums">
         €1,240.00
       </p>
-      <p data-text="caption faint" className="px-1 pt-1 pb-5">
+      <p data-text="caption-faint" className="px-1 pt-1 pb-5">
         Due 1 December · billing@acme.com
       </p>
       <div className="grid grid-cols-2 gap-2">
@@ -502,9 +499,7 @@ function Checkout() {
     <Sheet as="article" inset="lg">
       <div className="grid gap-0.5 px-1 pb-5">
         <h3 data-text="heading">Acme Studio · INV-2041</h3>
-    <p data-text="label faint">
-          Card ending 4410
-        </p>
+        <p data-text="faint">Card ending 4410</p>
       </div>
       <div className="grid grid-cols-[1fr_1.6fr] gap-2">
         <Button>Pay later</Button>
@@ -553,18 +548,14 @@ function Thread() {
       <div className="flex items-start gap-3">
         <Avatar name="Lena Fischer" />
         <div className="grid min-w-0 gap-0.5 pt-0.5">
-          <p data-text="label">
+          <p>
             <span className="font-semibold">Lena Fischer</span> commented on INV-2041
           </p>
-     <p data-text="caption faint">
-            2 hours ago
-          </p>
+          <p data-text="caption-faint">2 hours ago</p>
         </div>
       </div>
       <Sheet as="blockquote" elevation="sunken" inset="sm" className="mt-3 grid justify-items-start gap-2">
-        <p data-text="label" className="px-1.5 pt-1">
-          Could we split this one into two payments?
-        </p>
+        <p className="px-1.5 pt-1">Could we split this one into two payments?</p>
         <span data-surface="sunken" data-corner="concentric" data-text="caption" className="px-2 py-0.5 font-mono">
           INV-2041 · €620.00 × 2
         </span>
@@ -608,10 +599,9 @@ function BreakingColour() {
         <Sheet as="article" inset="lg">
           <div className="flex items-start justify-between gap-3">
             <div className="grid gap-1 px-1 pt-0.5 pb-5">
-              <h3 data-text="label" className="font-semibold">
-                Team plan
-              </h3>
-              <p data-text={broken === "palette" ? "label" : "label muted"} className={broken === "palette" ? "text-neutral-500" : undefined}>
+              <h3 className="font-semibold">Team plan</h3>
+              {/* Muted, until a grey from the palette is written by hand. */}
+              <p data-broken={broken} data-text="muted data-[broken=palette]:body" className="data-[broken=palette]:text-neutral-500">
                 Billed yearly. Renews on 1 March.
               </p>
             </div>

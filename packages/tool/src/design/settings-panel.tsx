@@ -1,19 +1,10 @@
-// The toolbar's settings, as a dock panel: the markers, the migration prompt,
-// and a page for the MCP server.
+// The toolbar's settings, as a section of the drawer, one part at a time:
+// the toolbar itself and the migration prompt, the markers, and the agent
+// (the MCP server, sending notes).
 
-import { Check, ChevronRight } from "lucide-react";
+import { Check } from "lucide-react";
 import { useState } from "react";
-import {
-  BackButton,
-  ColorControl,
-  cx,
-  DockCard,
-  Group,
-  labelClass,
-  rowClass,
-  secondaryButton,
-  ToggleRow,
-} from "surfacent-ui";
+import { ColorControl, cx, Group, labelClass, rowClass, secondaryButton, ToggleRow } from "surfacent-ui";
 import { copyTextToClipboard } from "../utils/clipboard";
 import { loadAllAnnotations } from "../utils/storage";
 import type { Annotation } from "../types";
@@ -25,17 +16,17 @@ import { McpStart } from "./mcp-start";
 import { useMcpSetup } from "./mcp-setup";
 import { MCP_LABEL, type McpState } from "./mcp-state";
 
-type SettingsPage = "main" | "mcp";
+/** The settings' parts, as the drawer's words under its tabs. */
+export type SettingsPart = "general" | "agent";
 
 export type SettingsPanelProps = {
+  part: SettingsPart;
   settings: ToolbarSettings;
   onSettingsChange: (patch: Partial<ToolbarSettings>) => void;
   /** Marker colors: id, label and the color itself. */
   colors: { id: string; label: string; srgb: string }[];
   mcpState: McpState;
   endpoint?: string;
-  page: SettingsPage;
-  onPageChange: (page: SettingsPage) => void;
   onHideToolbar: () => void;
 };
 
@@ -105,7 +96,7 @@ function StrictToggle() {
   );
 }
 
-/** The MCP side's state, as the dock's dot shows it: red, yellow, the agent's purple. */
+/** The MCP side's state, as the corner button's dot shows it: red, yellow, the agent's purple. */
 function StatusBadge({ state }: { state: McpState }) {
   return (
     <span
@@ -127,21 +118,20 @@ function StatusBadge({ state }: { state: McpState }) {
 }
 
 export function SettingsPanel({
+  part,
   settings,
   onSettingsChange,
   colors,
   mcpState,
   endpoint,
-  page,
-  onPageChange,
   onHideToolbar,
 }: SettingsPanelProps) {
   const mcpSetup = useMcpSetup();
   const running = mcpState !== "not-connected";
 
-  if (page === "mcp") {
+  if (part === "agent") {
     return (
-      <DockCard title="MCP" leading={<BackButton onClick={() => onPageChange("main")} />}>
+      <>
         <Group label="MCP connection">
           <div className={rowClass}>
             <span className={labelClass}>Status</span>
@@ -154,18 +144,32 @@ export function SettingsPanel({
           </p>
           <McpStart setup={mcpSetup} running={running} />
         </Group>
-      </DockCard>
+        <Group label="Notes">
+          <ToggleRow
+            label="Auto send"
+            help="Notes go to a listening agent as you make them. Off, the drawer's Send button sends them."
+            checked={settings.autoSend}
+            onCheckedChange={(autoSend) => onSettingsChange({ autoSend })}
+          />
+        </Group>
+      </>
     );
   }
 
   return (
-    <DockCard title="Surfacent" subtitle={`v${__VERSION__}`}>
+    <>
       <Group>
         <ToggleRow
           label="Hide until restart"
           help="Hides the toolbar until you open a new tab."
           checked={false}
           onCheckedChange={(hide) => hide && onHideToolbar()}
+        />
+        <ToggleRow
+          label="Drawer mode"
+          help="The toolbar floats over the page. Off, it docks beside the page, which narrows to make room."
+          checked={settings.drawerMode}
+          onCheckedChange={(drawerMode) => onSettingsChange({ drawerMode })}
         />
       </Group>
       <Group label="Markers">
@@ -196,34 +200,7 @@ export function SettingsPanel({
         </p>
         <MigrateButton />
       </Group>
-      <Group label="Agent">
-        <button
-          type="button"
-          onClick={() => onPageChange("mcp")}
-          className={cx(
-            rowClass,
-            "group -mx-1.5 w-[calc(100%+12px)] rounded-md px-1.5 text-left transition-colors duration-150",
-            "hov:bg-white/5 outline-chrome-focus fv:outline-2 fv:outline-offset-1",
-          )}
-        >
-          <span className={labelClass}>MCP</span>
-          <span className="flex items-center gap-1.5">
-            {(endpoint || mcpSetup) && <StatusBadge state={mcpState} />}
-            <ChevronRight
-              aria-hidden="true"
-              absoluteStrokeWidth
-              strokeWidth={1.5}
-              className="size-4 text-chrome-faint transition-transform duration-150 group-hov:translate-x-0.5"
-            />
-          </span>
-        </button>
-        <ToggleRow
-          label="Auto send"
-          help="Notes go to a listening agent as you make them. Off, the dock's Send button sends them."
-          checked={settings.autoSend}
-          onCheckedChange={(autoSend) => onSettingsChange({ autoSend })}
-        />
-      </Group>
-    </DockCard>
+      <p className="m-0 mt-4 text-ag-xs font-light text-chrome-faint">Surfacent v{__VERSION__}</p>
+    </>
   );
 }

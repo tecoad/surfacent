@@ -1,7 +1,22 @@
-// surfacent's Vite plugin, for apps in development:
+// surfacent's Vite plugin:
 //
+// - Adds the CSS of every token with a prefix written in the code (`md:raised`,
+//   `hover:up`) to the CSS that loads surfacent's Tailwind plugin, which only
+//   writes the words at rest. The code is where that CSS tells Tailwind to
+//   look (`@source`, `source()`), the Vite root by default. The CSS is read
+//   the way Tailwind's Vite plugin reads it, through Vite's aliases. In
+//   development it follows the code and the CSS: a new token, or a
+//   `@custom-variant` in a stylesheet it imports or a plugin it loads, applies
+//   without a restart.
+// - Checks every data-* attribute (the lint), as `surfacent lint` does: a
+//   prefix any CSS file that loads the plugin knows is the project's. In
+//   development in the terminal, errors also on Vite's overlay unless it's
+//   off; in the build as warnings. It never fails a build: `surfacent lint`
+//   does, in CI.
 // - Serves /__surfacent/settings so the toolbar can read and write the
-//   settings in the `@plugin "surfacent/tailwind"` block of your CSS (Save).
+//   settings in the `@plugin "surfacent/tailwind"` block of your CSS (Save),
+//   and /__surfacent/css, the CSS of tokens of one aspect, for the toolbar's
+//   preview of a token the code doesn't have yet.
 // - Serves /__surfacent/mcp for the toolbar's MCP page: whether surfacent's
 //   MCP server is running, and the commands that start it.
 // - Adds surfacent's MCP server to the project's .mcp.json, which Claude Code
@@ -15,13 +30,24 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import type { Plugin } from "vite";
-
-// `@plugin "surfacent/tailwind"` in apps, or a relative path where aspects are
-// developed (Tailwind only hot-reloads plugins imported by relative path): to
-// core/src/tailwind.ts here, to surfacent/dist/tailwind.js in an app linked to
-// a local build.
-const PLUGIN_BLOCK = /(@plugin\s+(["'])[^"']*(?:surfacent\/tailwind|surfacent\/dist\/tailwind\.js|core\/src\/tailwind\.ts)\2\s*)(\{[^}]*\}|;)/;
+import { aspects, parseAttribute, STRICT } from "surfacent-core";
+import {
+  defaultEngine,
+  extractTokens,
+  findPluginCss,
+  formatDiagnostic,
+  generate,
+  lintProject,
+  lintSource,
+  listFiles,
+  loadEngine,
+  PLUGIN_BLOCK,
+  pluginOptions,
+  sourceFilter,
+  sourceFolders,
+} from "surfacent-core/engine";
+import type { Diagnostic, Engine, FoundToken, Resolvers } from "surfacent-core/engine";
+import type { HmrOptions, Logger, Plugin, ResolvedConfig, ViteDevServer } from "vite";
 
 type PluginBlockOptions = Record<string, string>;
 
@@ -30,6 +56,9 @@ type PluginBlockOptions = Record<string, string>;
 const OPTION_KEY = /^[a-z][a-z0-9-]*$/;
 const OPTION_VALUE = /^-?(?:\d+\.?\d*|\.\d+)$/;
 
+/** Problems the terminal shows at once; `surfacent lint` lists them all. */
+const SHOWN = 30;
+
 export interface SurfacentOptions {
   /** CSS file with the `@plugin` block, relative to the Vite root. */
   css?: string;
@@ -37,36 +66,309 @@ export interface SurfacentOptions {
   mcpPort?: number;
   /** Add surfacent's MCP server to the project's .mcp.json. Defaults to true. */
   mcpConfig?: boolean;
+  /**
+   * Show the lint's errors on Vite's error overlay in development, besides
+   * the terminal. Defaults to Vite's own setting, `server.hmr.overlay`.
+   */
+  overlay?: boolean;
 }
 
-export function surfacent({ css = "src/index.css", mcpPort = Number(process.env.SURFACENT_PORT) || 4848, mcpConfig = true }: SurfacentOptions = {}): Plugin {
+/** The files one CSS reads tokens from: where its sources say, and a check for a file that appears. */
+interface Scope {
+  /** Its sources, as JSON: a new engine with the same ones keeps the scope. */
+  key: string;
+  files: Set<string>;
+  accepts: (file: string) => boolean;
+}
+
+export function surfacent({ css = "src/index.css", mcpPort = Number(process.env.SURFACENT_PORT) || 4848, mcpConfig = true, overlay }: SurfacentOptions = {}): Plugin {
+  let root = process.cwd();
   let cssFile = "";
+  let building = false;
+  let logger: Logger | undefined;
+  let server: ViteDevServer | undefined;
+  // Vite's resolvers, for the files the CSS names (its aliases).
+  let resolvers: Resolvers | undefined;
+  // Whether the lint's errors go to Vite's overlay as well.
+  let overlaid = false;
+  // The CSS modules that load surfacent's plugin (they declare its strict
+  // variable), by id, with their file: the build adds its CSS to these.
+  const tracked = new Map<string, string>();
+  // The CSS files under the root that load the plugin, as `surfacent lint`
+  // finds them: found again when one appears, goes, or adds or drops it.
+  let rootCss: string[] | undefined;
+  // The files each of those CSS files reads tokens from, by file.
+  const scopes = new Map<string, Scope>();
+  // The tokens with a prefix in each file read.
+  const fileTokens = new Map<string, FoundToken[]>();
+  // The diagnostics last shown for each file, so a save without changes shows nothing again.
+  const shown = new Map<string, string>();
+  // The engine each CSS file last had: a new one (a new @custom-variant) checks the code again.
+  const engines = new Map<string, Engine>();
+  // The files the lint checks: where the sources of its engines say.
+  let checked: { engines: Engine[]; accepts: (file: string) => boolean } | undefined;
+  const warned = new Set<string>();
+  let linted = false;
+  let reloading: ReturnType<typeof setTimeout> | undefined;
+  const pending = new Set<string>();
+
+  const warn = (message: string) => {
+    if (warned.has(message)) return;
+    warned.add(message);
+    logger?.warn(`[surfacent] ${message}`, { timestamp: true });
+  };
+
+  /** Reads a file's tokens again (none with null). Whether they changed. */
+  const index = (file: string, content: string | null): boolean => {
+    const found = content === null ? [] : extractTokens(content);
+    const before = fileTokens.get(file) ?? [];
+    fileTokens.set(file, found);
+    return tokenKeys(before) !== tokenKeys(found);
+  };
+
+  /** The files a CSS reads tokens from, read the first time, and watched where Vite doesn't watch already. */
+  const scopeOf = (file: string, engine: Engine): Scope => {
+    const key = JSON.stringify(engine.sources);
+    const current = scopes.get(file);
+    if (current?.key === key) return current;
+    const files = new Set(listFiles(root, engine.sources));
+    for (const source of files) if (!fileTokens.has(source)) index(source, read(source));
+    const scope = { key, files, accepts: sourceFilter(root, engine.sources) };
+    scopes.set(file, scope);
+    // Vite watches its root: sources outside it are watched here, so their
+    // tokens apply without a restart too. A folder above the root would be
+    // too much to watch, so only the files found there are.
+    const outside = [
+      ...sourceFolders(root, engine.sources).filter((folder) => !within(root, folder) && !within(folder, root)),
+      ...[...files].filter((source) => !within(root, source)),
+    ];
+    if (server && outside.length) server.watcher.add(outside);
+    return scope;
+  };
+
+  const engineFor = async (file: string): Promise<Engine | null> => {
+    try {
+      const engine = await loadEngine(file, resolvers);
+      if (engine.error) {
+        warn(
+          `${path.relative(root, file)} didn't load whole (${engine.error}), so Tailwind's own variants stand in for its own and its plugins': tokens behind those get no CSS, and the lint only warns about them.`,
+        );
+      }
+      for (const warning of engine.warnings) warn(`${path.relative(root, file)}: ${warning}`);
+      return engine;
+    } catch (error) {
+      warn(`couldn't load Tailwind's variants from ${path.relative(root, file)} (${message(error)}): tokens with a prefix get no CSS.`);
+      return null;
+    }
+  };
+
+  /** The CSS files that load surfacent's plugin: those Vite loaded, the configured one, and those under the root. Sorted, as `surfacent lint` reads them. */
+  const pluginCssFiles = (): string[] => {
+    rootCss ??= findPluginCss(root);
+    return [...new Set([...tracked.values(), ...(carriesPlugin(cssFile) ? [cssFile] : []), ...rootCss])].sort();
+  };
+
+  /** The engines of those files, or Tailwind's own variants when none loads the plugin: a prefix any of them knows is the project's. */
+  const currentEngines = async (): Promise<Engine[]> => {
+    const files = pluginCssFiles();
+    if (!files.length) return defaultEngine(root).then((engine) => [engine], () => []);
+    return (await Promise.all(files.map(engineFor))).filter((engine) => engine !== null);
+  };
+
+  /** Shows diagnostics in the terminal, and their errors on the overlay. */
+  const show = (diagnostics: Diagnostic[]) => {
+    if (!diagnostics.length) return;
+    const lines = diagnostics.slice(0, SHOWN).map((diagnostic) => `[surfacent] ${formatDiagnostic(diagnostic, root)}`);
+    if (diagnostics.length > SHOWN) lines.push(`[surfacent] …and ${diagnostics.length - SHOWN} more: \`npx surfacent lint\` lists them all.`);
+    logger?.warn(lines.join("\n"), { timestamp: true });
+    const errors = diagnostics.filter((diagnostic) => diagnostic.severity === "error");
+    if (!errors.length || !server || !overlaid) return;
+    const [first] = errors;
+    server.ws.send({
+      type: "error",
+      err: {
+        message: errors.map((diagnostic) => formatDiagnostic(diagnostic, root)).join("\n"),
+        stack: "",
+        plugin: "surfacent",
+        id: first.file,
+        loc: { file: first.file, line: first.line, column: first.column },
+        frame: frame(first),
+      },
+    });
+  };
+
+  const remember = (file: string, diagnostics: Diagnostic[]): boolean => {
+    const text = diagnostics.map((diagnostic) => formatDiagnostic(diagnostic, root)).join("\n");
+    if ((shown.get(file) ?? "") === text) return false;
+    if (text) shown.set(file, text);
+    else shown.delete(file);
+    return true;
+  };
+
+  /** Checks every file, and returns the diagnostics of those that changed since they were last shown: all of them the first time. */
+  const lintAll = async () => {
+    const byFile = new Map<string, Diagnostic[]>();
+    for (const diagnostic of lintProject({ root, engines: await currentEngines() })) {
+      byFile.set(diagnostic.file, [...(byFile.get(diagnostic.file) ?? []), diagnostic]);
+    }
+    for (const file of shown.keys()) if (!byFile.has(file)) byFile.set(file, []);
+    return [...byFile].flatMap(([file, diagnostics]) => (remember(file, diagnostics) ? diagnostics : []));
+  };
+
+  /** Checks a file again, when it's one of the lint's: `content` reads it. */
+  const lintChanged = async (file: string, content: () => string | null) => {
+    const current = await currentEngines();
+    if (!checked || checked.engines.length !== current.length || checked.engines.some((engine, index) => engine !== current[index])) {
+      const filters = current.length ? current.map((engine) => sourceFilter(root, engine.sources)) : [sourceFilter(root)];
+      checked = { engines: current, accepts: (candidate) => filters.some((accepts) => accepts(candidate)) };
+    }
+    if (!checked.accepts(file)) return;
+    const text = content();
+    const diagnostics = text === null ? [] : lintSource(current, file, text);
+    if (remember(file, diagnostics)) show(diagnostics);
+  };
+
+  /** Has Vite update a CSS that loads the plugin, so a token just written gets its CSS. */
+  const reload = (file: string) => {
+    pending.add(file);
+    clearTimeout(reloading);
+    reloading = setTimeout(() => {
+      for (const [id, css] of tracked) {
+        if (!pending.has(css)) continue;
+        for (const environment of Object.values(server?.environments ?? {})) {
+          const module = environment.moduleGraph.getModuleById(id);
+          if (module) environment.reloadModule(module).catch(() => {});
+        }
+      }
+      pending.clear();
+    }, 30);
+  };
+
   return {
+    // Named for its first job: the package's check looks it up by this name.
     name: "surfacent:settings",
-    apply: "serve",
     configResolved(config) {
-      cssFile = path.resolve(config.root, css);
+      root = config.root;
+      cssFile = path.resolve(root, css);
+      building = config.command === "build";
+      logger = config.logger;
+      resolvers = viteResolvers(config);
     },
-    configureServer(server) {
-      if (mcpConfig) addMcpConfig(server.config.root, mcpPort, (message) => server.config.logger.info(message));
-      server.middlewares.use("/__surfacent/settings", async (req, res) => {
+    async buildStart() {
+      if (!building || linted) return;
+      linted = true;
+      // A build only warns: `surfacent lint` is the check that fails.
+      const diagnostics = await lintAll();
+      for (const diagnostic of diagnostics.slice(0, SHOWN)) this.warn(formatDiagnostic(diagnostic, root));
+      if (diagnostics.length > SHOWN) this.warn(`…and ${diagnostics.length - SHOWN} more: \`npx surfacent lint\` lists them all.`);
+    },
+    // After @tailwindcss/vite (enforce: "pre") wrote the CSS, before Vite bundles it.
+    transform: {
+      filter: { id: /\.css(?:$|\?)/ },
+      async handler(code, id) {
+        const file = id.split("?")[0];
+        if (id.startsWith("\0") || id.includes("/.vite/") || /[?&](?:raw|url)\b/.test(id) || !file.endsWith(".css") || !code.includes(STRICT.variable)) return;
+        tracked.set(id, file);
+        const engine = await engineFor(file);
+        if (!engine) return;
+        const previous = engines.get(file);
+        engines.set(file, engine);
+        if (server && previous && previous !== engine) {
+          lintAll()
+            .then(show)
+            .catch((error) => warn(`couldn't check the code's attributes: ${message(error)}`));
+        }
+        // A stylesheet it imports or a plugin it loads changes its variants:
+        // an edit there updates this CSS, and loadEngine loads it again.
+        for (const dependency of engine.dependencies) if (fs.existsSync(dependency)) this.addWatchFile(dependency);
+        const { files } = scopeOf(file, engine);
+        const extra = generate(engine, [...files].flatMap((source) => fileTokens.get(source) ?? []));
+        return extra ? { code: `${code}\n${extra}`, map: null } : undefined;
+      },
+    },
+    configureServer(devServer) {
+      server = devServer;
+      overlaid = overlay ?? viteOverlay(devServer.config.server.hmr);
+      if (mcpConfig) addMcpConfig(devServer.config.root, mcpPort, (message) => devServer.config.logger.info(message));
+      devServer.middlewares.use("/__surfacent/settings", async (req, res) => {
         try {
           if (req.method === "GET") {
-            return send(res, 200, { file: path.relative(server.config.root, cssFile), options: readOptions(cssFile) });
+            return send(res, 200, { file: path.relative(devServer.config.root, cssFile), options: readOptions(cssFile) });
           }
           if (req.method === "POST") {
             const body = JSON.parse(await readBody(req)) as { options?: Record<string, unknown> };
             const options = writeOptions(cssFile, body.options ?? {});
-            return send(res, 200, { file: path.relative(server.config.root, cssFile), options });
+            return send(res, 200, { file: path.relative(devServer.config.root, cssFile), options });
           }
           send(res, 405, { error: "Method not allowed" });
         } catch (error) {
-          send(res, 500, { error: error instanceof Error ? error.message : String(error) });
+          send(res, 500, { error: message(error) });
         }
       });
-      server.middlewares.use("/__surfacent/mcp", async (_req, res) => {
-        send(res, 200, await mcpSetup(server.config.root, mcpPort));
+      // GET ?aspect=surface&token=md:sunken&token=aria-selected:raised → { css, problems, warnings }: what
+      // the build adds for those tokens, in one block in Tailwind's order. A token that doesn't compile is
+      // left out and named in `problems`; with none that does, a 400 with `error`. One that compiles with
+      // the lint's warning on its prefix (a negated :visited) is named in `warnings`, for the toolbar's marks.
+      devServer.middlewares.use("/__surfacent/css", async (req, res) => {
+        try {
+          const query = new URL(req.url ?? "/", "http://localhost").searchParams;
+          const aspect = aspects.find((entry) => entry.key === query.get("aspect"));
+          const tokens = [...new Set(query.getAll("token").map((token) => token.trim()))].filter(Boolean);
+          if (!aspect || !tokens.length) {
+            return send(res, 400, { error: `Pass ?aspect=<${aspects.map((entry) => entry.key).join("|")}> and token=<one token>, once for each token.` });
+          }
+          // The CSS that knows every prefix, or the first one.
+          const current = await currentEngines();
+          const engine = current.find((entry) => tokens.every((token) => "css" in entry.compile(aspect, token))) ?? current[0];
+          if (!engine) return send(res, 500, { error: "Tailwind's variants didn't load: the dev server's terminal says why." });
+          const problems = tokens.flatMap((token) => {
+            const result = engine.compile(aspect, token);
+            return "problem" in result ? [{ token, message: result.problem.message }] : [];
+          });
+          if (problems.length === tokens.length) return send(res, 400, { error: problems.map((problem) => problem.message).join("\n") });
+          const warnings = tokens.flatMap((token) => {
+            const [parsed] = problems.some((problem) => problem.token === token) ? [] : parseAttribute(aspect, token).tokens;
+            const warning = parsed && engine.checkPrefix(aspect, parsed);
+            return warning ? [{ token, message: warning.message }] : [];
+          });
+          send(res, 200, { css: generate(engine, tokens.map((token) => ({ aspect, token }))), problems, warnings });
+        } catch (error) {
+          send(res, 500, { error: message(error) });
+        }
       });
+      devServer.middlewares.use("/__surfacent/mcp", async (_req, res) => {
+        send(res, 200, await mcpSetup(devServer.config.root, mcpPort));
+      });
+
+      // New tokens get their CSS as they're written, in each CSS that reads
+      // the file, and each saved file is checked again.
+      const changed = (file: string) => {
+        if (file.endsWith(".css") && rootCss && carriesPlugin(file) !== rootCss.includes(file)) rootCss = undefined;
+        let content: string | null | undefined;
+        const text = () => (content === undefined ? (content = read(file)) : content);
+        const reading = [...scopes].filter(([, scope]) => scope.files.has(file) || scope.accepts(file));
+        if (reading.length || fileTokens.has(file)) {
+          const differs = index(file, text());
+          for (const [css, scope] of reading) {
+            scope.files.add(file);
+            if (differs) reload(css);
+          }
+        }
+        lintChanged(file, text).catch((error) => warn(`couldn't check ${path.relative(root, file)}: ${message(error)}`));
+      };
+      devServer.watcher.on("add", changed);
+      devServer.watcher.on("change", changed);
+      devServer.watcher.on("unlink", (file) => {
+        if (rootCss?.includes(file)) rootCss = undefined;
+        for (const [id, loaded] of tracked) if (loaded === file) tracked.delete(id);
+        const had = Boolean(fileTokens.get(file)?.length);
+        fileTokens.delete(file);
+        for (const [css, scope] of scopes) if (scope.files.delete(file) && had) reload(css);
+        shown.delete(file);
+      });
+      lintAll()
+        .then(show)
+        .catch((error) => warn(`couldn't check the code's attributes: ${message(error)}`));
     },
   };
 }
@@ -152,28 +454,17 @@ function readBody(req: IncomingMessage): Promise<string> {
   });
 }
 
-function parseBlock(block: string): PluginBlockOptions {
-  const options: PluginBlockOptions = {};
-  if (block === ";") return options;
-  for (const declaration of block.slice(1, -1).split(";")) {
-    const match = declaration.match(/^\s*([\w-]+)\s*:\s*([\s\S]+?)\s*$/);
-    if (match) options[match[1]] = match[2];
-  }
-  return options;
-}
-
 function readOptions(file: string): PluginBlockOptions {
-  const match = fs.readFileSync(file, "utf8").match(PLUGIN_BLOCK);
-  if (!match) throw new Error(`No surfacent @plugin block in ${file}`);
-  return parseBlock(match[3]);
+  const options = pluginOptions(fs.readFileSync(file, "utf8"));
+  if (!options) throw new Error(`No surfacent @plugin block in ${file}`);
+  return options;
 }
 
 /** Merges `@plugin` options (already named and normalized by the toolbar) into the block. */
 function writeOptions(file: string, updates: Record<string, unknown>): PluginBlockOptions {
   const source = fs.readFileSync(file, "utf8");
-  const match = source.match(PLUGIN_BLOCK);
-  if (!match) throw new Error(`No surfacent @plugin block in ${file}`);
-  const options = parseBlock(match[3]);
+  const options = pluginOptions(source);
+  if (!options) throw new Error(`No surfacent @plugin block in ${file}`);
   for (const [key, value] of Object.entries(updates)) {
     const text = String(value);
     if (!OPTION_KEY.test(key) || !OPTION_VALUE.test(text)) throw new Error(`Invalid option ${key}: ${text}`);
@@ -184,4 +475,85 @@ function writeOptions(file: string, updates: Record<string, unknown>): PluginBlo
     .join("\n")}\n}`;
   fs.writeFileSync(file, source.replace(PLUGIN_BLOCK, `$1${block}`));
   return options;
+}
+
+function read(file: string): string | null {
+  try {
+    return fs.readFileSync(file, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Whether a CSS file loads surfacent's plugin. */
+function carriesPlugin(file: string): boolean {
+  return PLUGIN_BLOCK.test(read(file) ?? "");
+}
+
+/** Whether Vite shows its error overlay, as its client reads `server.hmr`: unless `overlay` is false. */
+function viteOverlay(hmr: boolean | HmrOptions | undefined): boolean {
+  return typeof hmr !== "object" || hmr.overlay !== false;
+}
+
+/**
+ * Vite's resolvers for the files a CSS names, made as Tailwind's Vite plugin
+ * makes them: the project's aliases, and a package's `style` entry for a
+ * stylesheet.
+ */
+function viteResolvers(config: ResolvedConfig): Resolvers {
+  const ssr = config.build.ssr !== false && config.build.ssr !== undefined;
+  const stylesheets = config.createResolver({
+    ...config.resolve,
+    extensions: [".css"],
+    mainFields: ["style"],
+    conditions: ["style", "development|production"],
+    tryIndex: false,
+    preferRelative: true,
+  });
+  const modules = config.createResolver(config.resolve);
+  return {
+    css: fromFolder((id, importer) => stylesheets(id, importer, false, ssr), (file) => file.endsWith(".css")),
+    js: fromFolder((id, importer) => modules(id, importer, false, ssr), (file) => !file.endsWith(".css")),
+  };
+}
+
+/** A Vite resolver called from the folder an import is in, as Tailwind calls it: an absolute path that `accepts` takes, or nothing. */
+function fromFolder(resolve: (id: string, importer: string) => Promise<string | undefined>, accepts: (file: string) => boolean): Resolvers["css"] {
+  return async (id, base) => {
+    // Vite resolves from the file that imports: any file in that folder.
+    const resolved = await resolve(id, path.join(base, "__placeholder__.ts"));
+    if (!resolved || resolved === id) return undefined;
+    const file = resolved.startsWith(".") ? path.resolve(base, resolved) : resolved;
+    return path.isAbsolute(file) && accepts(file) ? file : undefined;
+  };
+}
+
+/** A file's tokens as one text, to tell whether they changed. */
+function tokenKeys(found: FoundToken[]): string {
+  return found
+    .map(({ aspect, token }) => `${aspect.key} ${token}`)
+    .sort()
+    .join("\n");
+}
+
+/** Whether `file` is `folder` or below it. */
+function within(folder: string, file: string): boolean {
+  const relative = path.relative(folder, file);
+  return relative === "" || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+}
+
+/** The lines around a diagnostic, for the overlay. */
+function frame({ file, line, column }: Diagnostic): string {
+  const lines = read(file)?.split("\n") ?? [];
+  const width = String(line + 1).length;
+  const shown: string[] = [];
+  for (let number = Math.max(1, line - 1); number <= Math.min(lines.length, line + 1); number++) {
+    shown.push(`${String(number).padStart(width)} | ${lines[number - 1]}`);
+    if (number === line) shown.push(`${" ".repeat(width)} | ${" ".repeat(column - 1)}^`);
+  }
+  return shown.join("\n");
 }

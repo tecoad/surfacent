@@ -151,8 +151,9 @@ export function createHttpServer(store: Store): Server {
           return annotation ? send(response, headers, 200, annotation) : send(response, headers, 404, { error: "Annotation not found" });
         }
         if (method === "PATCH") {
-          const annotation = store.updateAnnotation(annotationId, (await readJson(request)) as Partial<Annotation>);
-          return annotation ? send(response, headers, 200, annotation) : send(response, headers, 404, { error: "Annotation not found" });
+          const updated = store.updateAnnotation(annotationId, (await readJson(request)) as Partial<Annotation>);
+          if (typeof updated === "string") return send(response, headers, 400, { error: updated });
+          return updated ? send(response, headers, 200, updated) : send(response, headers, 404, { error: "Annotation not found" });
         }
         if (method === "DELETE") {
           return store.deleteAnnotation(annotationId) ? send(response, headers, 204) : send(response, headers, 404, { error: "Annotation not found" });

@@ -10,12 +10,17 @@ const content = cx(
   "data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0"
 )
 
-/** A label whose description shows on hover over the label itself, after a moment. Without one, just the label. */
+/**
+ * A label whose description shows on hover over the label itself, after a
+ * moment, and on focus: the label is the tooltip's trigger, a button its text
+ * names, so the keyboard reaches the description too. Without one, just the
+ * label.
+ */
 export function LabelTip({ text, help }: { text: string; help?: ReactNode }) {
   if (!help) return <span className="truncate">{text}</span>
   return (
     <Tooltip delay={500}>
-      <TooltipTrigger render={<span />} className="cursor-help truncate">
+      <TooltipTrigger className="cursor-help truncate rounded-sm text-left outline-chrome-focus fv:outline-2 fv:outline-offset-1">
         {text}
       </TooltipTrigger>
       <TooltipContent side="top" sideOffset={6} collisionPadding={8} className={content}>

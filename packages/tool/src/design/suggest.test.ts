@@ -26,17 +26,20 @@ describe("finding candidates", () => {
     expect(text.text).toBe("Hi");
   });
 
-  it("finds interactive elements without a response, and leaves out what's already converted", async () => {
+  it("finds interactive elements that don't move, and leaves out what's already converted", async () => {
     document.body.innerHTML = `
       <div data-surface="raised" class="bg-white">
         <button id="save">Save</button>
-        <button id="done" data-response="hover press">Done</button>
+        <button id="still" data-surface="raised">Still</button>
+        <button id="done" data-surface="raised hover:up active:down">Done</button>
+        <button id="ghost" data-surface="hover:up">Ghost</button>
       </div>`;
     const { candidates } = await findCandidates([], skipToolbar);
-    expect(candidates.map((candidate) => candidate.selector)).toEqual(["#save"]);
-    expect(candidates[0]!.reasons).toEqual(["interactive, without data-response"]);
+    expect(candidates.map((candidate) => candidate.selector)).toEqual(["#save", "#still"]);
+    expect(candidates[0]!.reasons).toEqual(["interactive, without a move in data-surface"]);
     // What it sits in: the raised surface around it.
     expect(candidates[0]!.context).toEqual({ surface: "raised" });
+    expect(candidates[1]!.current).toEqual({ surface: "raised" });
   });
 
   it("places each note just inside its element's corner", async () => {

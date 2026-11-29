@@ -1,9 +1,10 @@
 import { nestingChain, property } from "../chain.ts";
 import { defineAspect } from "../define.ts";
+import { restToken } from "../syntax.ts";
 import type { AspectValue, CssRules, UtilityHook } from "../types.ts";
 
 // Only data-corner gives an element a radius: no other attribute does, so a
-// surface or an element that moves keeps whatever corners its classes give it.
+// surface keeps whatever corners its classes give it.
 //
 // Every shape (an element with data-corner) reads the radius of the shape it
 // sits in and how far its content sits from that shape's edge (the padding).
@@ -12,6 +13,7 @@ import type { AspectValue, CssRules, UtilityHook } from "../types.ts";
 // and it keeps a minimum share of the parent radius instead. It takes the
 // larger of the two, so it never jumps between them. Any other value is a
 // radius of its own, and the shapes inside follow it: the tree starts over.
+// A shape with only prefixed values (`md:1`) is concentric until one applies.
 //
 // Padding classes publish their value (`utilityHooks` below), so shapes read
 // it. Ariakit Tailwind's ak-frame does the same with radius and padding
@@ -108,7 +110,8 @@ function describe(element: Element): string {
 
 function inspect(element: Element): string[] {
   const view = element.ownerDocument.defaultView;
-  if (!view || element.getAttribute("data-corner") !== "concentric") return [];
+  const word = restToken(corner, element.getAttribute("data-corner"))?.word ?? corner.restDefault;
+  if (!view || !element.hasAttribute("data-corner") || word !== "concentric") return [];
   const notes: string[] = [];
   const shape = element.parentElement?.closest(SHAPES) ?? null;
   const body = element.ownerDocument.body;
@@ -133,23 +136,20 @@ function inspect(element: Element): string[] {
     const real = paddingOf(style);
     const seen = largest(...SIDES.map((side) => style.getPropertyValue(pad(side))));
     if (Math.abs(real - seen) > 0.5) {
+      // A percentage is of the width of the shape's containing block, which what sits in it can't read.
+      const relative = typeof shape.className === "string" ? shape.className.split(/\s+/).filter((name) => PERCENTAGE.test(name)) : [];
       notes.push(
-        `${describe(shape)} has ${px(real)} of padding but its padding classes give ${px(seen)}, so this element follows its curve as if it were ${px(seen)} in. Set that padding with Tailwind classes (p-*, px-*, pt-*…), not inline styles or custom CSS.`,
+        relative.length
+          ? `${describe(shape)} has ${px(real)} of padding, but ${relative.join(" ")} is a percentage of the width of its containing block (what it sits in), which the corners inside can't count, so this element follows its curve as if it were ${px(seen)} in. Use a length (p-12, p-[48px]) where the curve should follow it.`
+          : `${describe(shape)} has ${px(real)} of padding but its padding classes give ${px(seen)}, so this element follows its curve as if it were ${px(seen)} in. Set that padding with Tailwind classes (p-*, px-*, pt-*…), not inline styles or custom CSS.`,
       );
     }
   }
   return notes;
 }
 
-// Important, so the corners win over rounded-* classes, which live in a later
-// layer. It also shows a preview before the agent removes those classes.
-const IMPORTANT = " !important";
-
-/** A shape's value: its radius, and its content starts at its padding. */
-const VALUE: Record<string, string> = {
-  "--_corner-inset": "var(--_corner-pad)",
-  "border-radius": `var(--_corner-r)${IMPORTANT}`,
-};
+/** A padding class the corners read, with an arbitrary value that's a percentage (p-[5%], md:px-[max(8px,2%)]). */
+const PERCENTAGE = new RegExp(`^(?:[\\w-]+:)*(?:${Object.keys(PADDING).join("|")})-\\[[^\\]]*%[^\\]]*\\]$`);
 
 /** Each value's radius. */
 const RADIUS: Record<string, string> = {
@@ -158,9 +158,14 @@ const RADIUS: Record<string, string> = {
   pill: "calc(infinity * 1px)",
 };
 
-export default defineAspect({
+/** What a value sets, whole: its radius, and its content starts at its padding. */
+const shape = (radius: string): Record<string, string> => ({ "--_corner-inset": "var(--_corner-pad)", "--_corner-r": radius });
+
+const corner = defineAspect({
   key: "corner",
   label: "Corners",
+  // A shape is the element's own: a state that changes it is rare, so the toolbar's states leave it out.
+  inStates: "none",
   why: "rounded-* on every element breaks the curves: a rounded button inside a rounded card rarely lines up with it. A shape either follows the curve it sits in (concentric) or takes a radius of its own, which the shapes inside then follow.",
   description: "The element's radius: concentric with the shape it sits in, or its own, which the shapes inside then follow.",
   values,
@@ -168,6 +173,8 @@ export default defineAspect({
   switchValue: "concentric",
   // Turning concentric off gives a radius of its own: the base radius, until the slider says otherwise.
   switchOffValue: "1",
+  // With only prefixed values, a shape follows the curve around it until one applies.
+  restDefault: "concentric",
   settings: [
     {
       key: "corner-radius",
@@ -196,31 +203,29 @@ export default defineAspect({
   agent: {
     migrate: [
       "Every rounded element gets data-corner instead of rounded-*: a shape that starts a tree (a card at the top of a page, a dialog, a popover) data-corner=\"1\", or another multiple of the base radius; one inside a shape that should follow its curve (a card in a panel, a button in a card, an image) `concentric`. Pills: `pill`. Flush or attached shapes: `0`.",
+      "A radius that changes at a breakpoint or with a state is a prefix in the attribute: rounded-none md:rounded-xl becomes data-corner=\"0 md:1\".",
       "Keep paddings as Tailwind classes (p-*, px-*…): they're the distance the corners subtract. A wrapper that adds padding between two shapes gets data-corner=\"concentric\".",
     ],
     find: "\\brounded(-|\\b)",
     replaces: "border-radius utilities (rounded, rounded-*, rounded-t-*, rounded-s-* and the like)",
     notes: [
-      "Radius is all it owns: keep padding, layout, borders and colors.",
-      "Only data-corner sets a radius: data-surface and data-response never do. An element without data-corner keeps its rounded-* classes, and the shapes inside don't see it.",
+      "It owns border-radius, all four corners: on the element it wins over any rounded-* class, whatever its variant (rounded-lg, rounded-t-none, md:rounded-xl). Remove them. Keep padding, layout, borders and colors.",
+      "Only data-corner sets a radius: data-surface never does. An element without data-corner keeps its rounded-* classes, and the shapes inside don't see it.",
       "concentric follows the nearest ancestor with data-corner: its radius minus the padding between them, at least Minimum × its radius. Any other value is a radius of its own, and the shapes inside follow it.",
-      "data-corner wins over rounded-* classes on the same element: remove them.",
-      "The space between a shape and what sits in it comes from Tailwind padding classes (p-*, px-*, pt-*…): keep padding in classes, not inline styles or custom CSS.",
+      "A breakpoint or a state switches the radius with a prefix: data-corner=\"0 md:1\" is square on phones and rounded from md. With only prefixed values (data-corner=\"md:1\"), the shape is concentric until one applies.",
+      "The space between a shape and what sits in it comes from Tailwind padding classes (p-*, px-*, pt-*…, with their variants and arbitrary values): keep padding in classes, not inline styles or custom CSS. A percentage (p-[5%]) doesn't count either: it's a share of the width of the shape's containing block (what the shape sits in), which what sits in the shape can't read, so use a length (p-12, p-[48px]) where the curve should follow it.",
       'A wrapper without data-corner hides the padding it adds between two shapes: give it data-corner="concentric"; it has no paint, so its radius never shows.',
       "A child flush with a shape's edge that paints its own background (an image, a header) follows the shape's curve with data-corner=\"concentric\".",
-      "Under a variant, a value's class switches the radius (md:corner-1, data-open:corner-concentric; corner-concentric, corner-0, corner-0.25, corner-0.5, corner-0.75, corner-1, corner-1.25, corner-1.5, corner-2, corner-pill). The element needs data-corner.",
     ],
   },
   // Corners own radii: strict turns off rounded-sm … rounded-4xl (rounded-none and rounded-full stay).
   strictTheme: ["radius"],
+  eases: ["border-radius"],
   utilityHooks: hooks,
   inspect,
-  // A value under a variant: its radius on a shape, which the shapes inside follow.
-  classes: () =>
-    Object.fromEntries(
-      Object.entries(RADIUS).map(([value, radius]) => [`corner-${value}`, { [`&${SHAPES}`]: { "--_corner-inset": "var(--_corner-pad)", "--_corner-r": radius } }]),
-    ),
-  css: ({ is }): CssRules => ({
+  // A value, whole: its radius, which the shapes inside follow.
+  rules: (value): CssRules => shape(RADIUS[value.base ?? "concentric"] ?? RADIUS.concentric),
+  css: (): CssRules => ({
     // Typed values, so each level resolves to pixels instead of a growing expression.
     ...property("_corner-r", { syntax: "<length>", initial: "0px" }),
     ...Object.assign(
@@ -234,15 +239,21 @@ export default defineAspect({
 
     // Each shape reads the radius and the padding of the shape it sits in. A
     // top-level one sits on the page: a shape of the base radius with no padding.
-    ...nestingChain({ selector: SHAPES, values: { "_corner-r": "var(--config-corner-radius)", "_corner-inset": "0px" } }),
+    // Seven shapes deep, fewer than surfaces nest: every level is a rule, which
+    // the CSS's size pays for. A shape deeper still follows the one two levels up.
+    ...nestingChain({ selector: SHAPES, depth: 7, values: { "_corner-r": "var(--config-corner-radius)", "_corner-inset": "0px" } }),
 
     [SHAPES]: {
       "--_corner-pad": `max(${SIDES.map((side) => `var(${pad(side)})`).join(", ")})`,
       // The parent's curve, or Minimum × its radius when the curve is smaller.
       "--_corner-curve":
         "max(calc(var(--_corner-r-parent) - var(--_corner-inset-parent)), calc(var(--_corner-r-parent) * var(--config-corner-min)))",
+      // Concentric until a value says otherwise.
+      ...shape(RADIUS.concentric),
+      // Important, so the attribute wins over rounded-* classes, whatever their variant.
+      "border-radius": "var(--_corner-r) !important",
     },
-
-    ...Object.fromEntries(Object.entries(RADIUS).map(([value, radius]) => [is(value), { ...VALUE, "--_corner-r": radius }])),
   }),
 });
+
+export default corner;

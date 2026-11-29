@@ -6,16 +6,12 @@ import { createPageEvents, createFrameProjector, viewportRect, parentFrame, capt
 import { deepElementFromPoint, pierceElementFromPoint, annotationElementFromPoint } from "../../utils/hit-testing";
 
 import { useState, useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import type { ComponentType as ReactComponentType, Dispatch, SetStateAction } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import { usePagePath, runPageTask, matchesPage } from "../../utils/page-routing";
 import { createPortal } from "react-dom";
 import { useFeedbackPortal } from "./use-feedback-portal";
 import { ShadowRoot } from "../shadow-root";
 
-import {
-  AnnotationPopupCSS,
-  AnnotationPopupCSSHandle,
-} from "../annotation-popup-css";
 import {
   identifyElement,
   getNearbyText,
@@ -53,52 +49,33 @@ import { generateOutput } from "../../utils/generate-output";
 import { captureElementAttributes, DEFAULT_IDENTIFYING_ATTRIBUTES } from "../../utils/element-attributes";
 import { copyTextToClipboard } from "../../utils/clipboard";
 import { subscribeSessionResolutions } from "../../utils/session-resolutions";
-import { AnnotationCard } from "./annotation-card";
-import { css as annotationCardCss } from "./annotation-card/styles.module.scss";
 import { AnnotationMarker } from "./annotation-marker";
-import { DimmerControl } from "../../design/dimmer-control";
-import { SettingsPanel } from "../../design/settings-panel";
-import { MCP_INDICATOR, MCP_LABEL, type McpState } from "../../design/mcp-state";
+import { MCP_INDICATOR, type McpState } from "../../design/mcp-state";
 import { useMcpSetup } from "../../design/mcp-setup";
 import { HoverTooltip } from "./hover-tooltip";
 
 import { css as resetCss } from "../reset.scss";
 import styles, { css as toolbarCss } from "./styles.module.scss";
 import { css as uiCss, properties as uiProperties } from "virtual:surfacent-ui-css";
-import { css as popupCss } from "../annotation-popup-css/styles.module.scss";
 import { css as annotationMarkerCss } from "./annotation-marker/styles.module.scss";
-import { DesignPanel } from "../../design/design-panel";
-import { DESIGN_PANELS, isDesignPanel, type DesignPanelId } from "../../design/design-panels";
-import {
-  AlignVerticalSpaceAround,
-  Check,
-  Copy,
-  Layers,
-  LoaderCircle,
-  ScanLine,
-  SendHorizontal,
-  Settings,
-  SquareRoundCorner,
-  Trash2,
-  type LucideProps,
-} from "lucide-react";
-import { cx, Dock, type DockItem } from "surfacent-ui";
-import { hasChanges, intentAttributes, type AspectChanges, type IntentAttribute } from "../../design/aspects";
+import { CornerButton, cornerSide, type Corner } from "surfacent-ui";
+import { hasChanges, intentAttributes, withChanges, type AspectChanges, type IntentAttribute } from "../../design/aspects";
 import { findElement, previewChanges, previewTry, revertPreview, settlePreview } from "../../design/preview";
+import { PageMarks } from "../../design/page-marks";
+import { lintNotes } from "../../design/runtime-notes";
 import { fromServerAnnotation, serverFields } from "../../design/prompt";
 import { findCandidates } from "../../design/suggest";
 import { SuggestBar, type SuggestState } from "../../design/suggest-bar";
 import { uniqueSelector } from "../../design/selector";
-import { chooseSide, placeBesideElement, type PopupSide } from "../../design/placement";
+import { readCorner, writeCorner } from "../../design/corner";
+import { ToolbarDrawer, type DrawerSection, type ElementEditing } from "../../design/toolbar-drawer";
 
 // The SCSS the toolbar still uses, in the `legacy` layer that src/design/ui.css places
 // between Tailwind's preflight and its utilities.
 const shadowCss = [
   resetCss,
   toolbarCss,
-  popupCss,
   annotationMarkerCss,
-  annotationCardCss,
 ].join("\n");
 
 // =============================================================================
@@ -108,6 +85,8 @@ const shadowCss = [
 type HoverInfo = {
   /** The surfacent attributes on the hovered element: its label, when it has any. */
   intents: IntentAttribute[];
+  /** What the build didn't see on it, under its attributes in the label. */
+  notes: string[];
   rect: DOMRect | null;
   isPiercing?: boolean;
 };
@@ -117,12 +96,15 @@ export type ToolbarSettings = {
   annotationColorId: string;
   /** Notes go to a listening agent as they're made; off, the Send button sends them. */
   autoSend: boolean;
+  /** The drawer floats over the page; off, it docks beside the page, which narrows to make room. */
+  drawerMode: boolean;
 };
 
 const DEFAULT_SETTINGS: ToolbarSettings = {
   autoClearAfterCopy: true,
   annotationColorId: "blue",
   autoSend: true,
+  drawerMode: false,
 };
 
 /**
@@ -237,7 +219,7 @@ export type PageFeedbackToolbarCSSProps = {
   useHashLocation?: boolean;
   /** Optional app name included in copied and submitted feedback. */
   appName?: string;
-  /** Enable global keyboard shortcuts. Popup Enter/Escape remain available. Defaults to true. */
+  /** Enable global keyboard shortcuts. Escape and the note field's Enter remain available. Defaults to true. */
   enableKeyboardShortcuts?: boolean;
   /** Stable data attributes used in element paths. Replaces the default identifying list. */
   identifyingAttributes?: readonly string[];
@@ -259,18 +241,6 @@ export type SurfacentProps = PageFeedbackToolbarCSSProps;
  * borders rely on them) only take effect in the document, not in the
  * toolbar's shadow root, so they go to the page's head.
  */
-/** The dock icon of each design panel. */
-const DESIGN_PANEL_ICONS: Record<DesignPanelId, ReactComponentType<LucideProps>> = {
-  surface: Layers,
-  corners: SquareRoundCorner,
-  rhythm: AlignVerticalSpaceAround,
-};
-
-/** The suggest button's icon while the agent works. */
-function WorkingIcon({ className, ...props }: LucideProps) {
-  return <LoaderCircle {...props} className={cx(className, "animate-spin")} />;
-}
-
 function usePageProperties(css: string) {
   useEffect(() => {
     let style = document.head.querySelector<HTMLStyleElement>("style[data-surfacent-properties]");
@@ -390,24 +360,17 @@ function PageFeedbackToolbarForRoute({
   // Stop toolbar events after React's portal delegation, before they reach host
   // bubble listeners. Capture-phase dismissal belongs to the host integration.
   const portalWrapperRef = useRef<HTMLDivElement>(null);
-  // The dock renders into the shadow root's wrapper, once it exists.
+  // The drawer and its button render into the shadow root's wrapper, once it exists.
   const [dockContainer, setDockContainer] = useState<HTMLDivElement | null>(null);
   const setPortalWrapper = useCallback((node: HTMLDivElement | null) => {
     portalWrapperRef.current = node;
     setDockContainer(node);
   }, []);
   const launcherRef = useRef<HTMLButtonElement>(null);
-  const controlsRef = useRef<HTMLDivElement | null>(null);
-  const settingsButtonRef = useRef<HTMLButtonElement>(null);
-  const focusControlsOnOpenRef = useRef(false);
   const focusLauncherOnCloseRef = useRef(false);
-  const focusSettingsOnOpenRef = useRef(false);
 
   useLayoutEffect(() => {
-    if (isActive && focusControlsOnOpenRef.current) {
-      focusControlsOnOpenRef.current = false;
-      controlsRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
-    } else if (!isActive && focusLauncherOnCloseRef.current) {
+    if (!isActive && focusLauncherOnCloseRef.current) {
       focusLauncherOnCloseRef.current = false;
       launcherRef.current?.focus();
     }
@@ -449,7 +412,7 @@ function PageFeedbackToolbarForRoute({
     frame?: Annotation["frame"];
     // Element reference for live position queries
     targetElement?: HTMLElement;
-    // Surfacent: intent changes picked in the popup, previewed live.
+    // Surfacent: intent changes picked in the drawer, previewed live.
     aspects?: AspectChanges;
     selector?: string;
   } | null>(null);
@@ -490,13 +453,13 @@ function PageFeedbackToolbarForRoute({
   const [scrollY, setScrollY] = useState(0);
   const [isScrolling, setIsScrolling] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
-  // Which design panel (surface, corners, rhythm) is open, if any.
-  const [designPanel, setDesignPanel] = useState<DesignPanelId | null>(null);
-  const showDesign = designPanel !== null;
-  const [settingsPage, setSettingsPage] = useState<"main" | "mcp">(
-    "main",
-  );
+  // The drawer's tab: the picked element, the notes, a design panel or the settings.
+  const [section, setSection] = useState<DrawerSection>("element");
+  // The corner the toolbar's button sits in: the drawer opens on its side.
+  const [corner, setCorner] = useState<Corner>(readCorner);
+  // The note being written, for the picked element or the saved note open in the drawer: its id and its words.
+  const [pendingNote, setPendingNote] = useState({ id: "", text: "" });
+  const [editingNote, setEditingNote] = useState({ id: "", text: "" });
 
   const [settings, setSettings] = useState<ToolbarSettings>(() => {
     try {
@@ -511,6 +474,7 @@ function PageFeedbackToolbarForRoute({
           ? saved.annotationColorId!
           : DEFAULT_SETTINGS.annotationColorId,
         autoSend: typeof saved.autoSend === "boolean" ? saved.autoSend : DEFAULT_SETTINGS.autoSend,
+        drawerMode: typeof saved.drawerMode === "boolean" ? saved.drawerMode : DEFAULT_SETTINGS.drawerMode,
       };
     } catch {
       return DEFAULT_SETTINGS;
@@ -557,19 +521,8 @@ function PageFeedbackToolbarForRoute({
   const recentlyAddedIdRef = useRef<string | null>(null);
   const prevConnectionStatusRef = useRef<typeof connectionStatus | null>(null);
 
-  const popupRef = useRef<AnnotationPopupCSSHandle>(null);
-  const editPopupRef = useRef<AnnotationPopupCSSHandle>(null);
   const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-
-  useLayoutEffect(() => {
-    if (showSettings && focusSettingsOnOpenRef.current) {
-      focusSettingsOnOpenRef.current = false;
-      portalWrapperRef.current?.querySelector<HTMLButtonElement>(
-        '[data-surfacent-settings-panel] button',
-      )?.focus();
-    }
-  }, [showSettings]);
 
   // Markers show while the toolbar is open: closing it is how to hide them.
   // This single effect handles all marker show/hide animations
@@ -789,7 +742,6 @@ function PageFeedbackToolbarForRoute({
   const hideToolbarTemporarily = useCallback(() => {
     if (isToolbarHiding) return;
     setIsToolbarHiding(true);
-    setShowSettings(false);
     setIsActive(false);
     setTimeout(() => {
       saveToolbarHidden(true);
@@ -837,8 +789,6 @@ function PageFeedbackToolbarForRoute({
     focusLauncherOnCloseRef.current = !!root?.activeElement &&
       !!portalWrapperRef.current?.contains(root.activeElement);
     if (focusLauncherOnCloseRef.current) (root?.activeElement as HTMLElement)?.blur();
-    setShowSettings(false);
-    setDesignPanel(null);
     setIsActive(false);
   }, []);
 
@@ -849,7 +799,6 @@ function PageFeedbackToolbarForRoute({
       setEditingAnnotation(null);
       setEditingTargetElement(null);
       setHoverInfo(null);
-      setShowSettings(false); // Close settings when toolbar closes
     }
   }, [isActive]);
 
@@ -891,11 +840,12 @@ function PageFeedbackToolbarForRoute({
       const normalElement = deepElementFromPoint(x, y);
       const elementUnder = piercing ? pierceElementFromPoint(x, y) : normalElement;
       if (!elementUnder || closestCrossingShadow(elementUnder,
-          "[data-feedback-toolbar], [data-annotation-popup], [data-annotation-marker]")) {
+          "[data-feedback-toolbar], [data-annotation-marker]")) {
         setHoverInfo(null);
         return;
       }
       setHoverInfo({ intents: intentAttributes(elementUnder),
+        notes: lintNotes(elementUnder),
         rect: viewportRect(elementUnder),
         isPiercing: piercing && elementUnder !== normalElement });
       setHoverPosition({ x, y });
@@ -903,7 +853,7 @@ function PageFeedbackToolbarForRoute({
     const handleMouseMove = (e: MouseEvent) => {
       const target = (e.composedPath()[0] || e.target) as HTMLElement;
       if (closestCrossingShadow(target,
-          "[data-feedback-toolbar], [data-annotation-popup], [data-annotation-marker]")) {
+          "[data-feedback-toolbar], [data-annotation-marker]")) {
         lastMouse = null;
         setHoverInfo(null);
         return;
@@ -954,23 +904,13 @@ function PageFeedbackToolbarForRoute({
 
   // Start editing an annotation (right-click or click on drawing stroke).
   // Surfacent: `element` is the annotated element when it's known; the result
-  // says whether the editor opened.
-  const startEditAnnotation = useCallback((annotation: Annotation, trigger?: HTMLButtonElement, element?: HTMLElement) => {
-    if (editingAnnotation && !editExiting) {
-      editPopupRef.current?.shake();
-      return false;
-    }
-    if (pendingAnnotation && !pendingExiting) {
-      // Read the current field rather than mirroring its draft in toolbar state.
-      const draft = portalWrapperRef.current?.querySelector<HTMLTextAreaElement>(
-        "[data-annotation-popup]:not([data-annotation-card]) textarea",
-      );
-      if (draft?.value.trim()) {
-        popupRef.current?.shake();
-        return false;
-      }
-      setPendingExiting(true);
-    }
+  // says whether the editor opened. The note open in the drawer lets go first,
+  // keeping what it says, unless the new one takes over its intents (`carried`:
+  // walking to an annotated parent), which drops it.
+  const startEditAnnotation = useCallback((annotation: Annotation, trigger?: HTMLButtonElement, element?: HTMLElement, carried = false) => {
+    if (carried) setPendingExiting(true);
+    else releaseNoteRef.current();
+    setSection("element");
     editingTriggerRef.current = trigger ?? null;
     editingFromKeyboardRef.current = trigger?.matches(":focus-visible") ?? false;
     setRestoreEditPreview(false);
@@ -1009,7 +949,7 @@ function PageFeedbackToolbarForRoute({
       setEditingTargetElement(null);
     }
     return true;
-  }, [pendingAnnotation, pendingExiting, editingAnnotation, editExiting]);
+  }, []);
 
   // Handle click
   useEffect(() => {
@@ -1020,7 +960,6 @@ function PageFeedbackToolbarForRoute({
       const target = (e.composedPath()[0] || e.target) as HTMLElement;
 
       if (closestCrossingShadow(target, "[data-feedback-toolbar]")) return;
-      if (closestCrossingShadow(target, "[data-annotation-popup]")) return;
       if (closestCrossingShadow(target, "[data-annotation-marker]")) return;
 
       // Picking blocks the page's own handlers. Stop propagation for every
@@ -1030,17 +969,9 @@ function PageFeedbackToolbarForRoute({
       e.preventDefault();
       e.stopPropagation();
 
-      if (pendingAnnotation && !pendingExiting) {
-        // Surfacent: a picked intent is already visible, so clicking away applies it.
-        if (hasChanges(pendingAnnotation.aspects)) popupRef.current?.submit();
-        else popupRef.current?.shake();
-        return;
-      }
-
-      if (editingAnnotation && !editExiting) {
-        editPopupRef.current?.shake();
-        return;
-      }
+      // Surfacent: what the open note says is kept, as picking elsewhere applies it. A new
+      // note kept this way is all this press does; an empty one just goes, and the press picks.
+      if (releaseNoteRef.current()) return;
 
       // ⌘-click picks through overlays, like the ⌘-hover highlight.
       const elementUnder = isPierceModifier(e)
@@ -1071,6 +1002,7 @@ function PageFeedbackToolbarForRoute({
       }
 
       setPendingExiting(false);
+      setSection("element");
       setPendingAnnotation({
         id,
         x,
@@ -1103,10 +1035,6 @@ function PageFeedbackToolbarForRoute({
     return () => pageEvents.removeEventListener("click", handleClick, true);
   }, [
     isActive,
-    pendingAnnotation,
-    pendingExiting,
-    editingAnnotation,
-    editExiting,
     attributeNames,
     annotationOn,
     startEditAnnotation,
@@ -1120,7 +1048,7 @@ function PageFeedbackToolbarForRoute({
     if (!isActive) return;
     const block = (e: Event) => {
       const target = (e.composedPath()[0] || e.target) as HTMLElement;
-      if (closestCrossingShadow(target, "[data-feedback-toolbar], [data-annotation-popup], [data-annotation-marker]")) return;
+      if (closestCrossingShadow(target, "[data-feedback-toolbar], [data-annotation-marker]")) return;
       e.preventDefault();
       e.stopPropagation();
     };
@@ -1178,12 +1106,19 @@ function PageFeedbackToolbarForRoute({
     setPendingExiting(true);
   }, [pendingAnnotation]);
 
-  // Surfacent: an intent picked in the popup shows on the element right away.
-  const changePendingAspect = useCallback((key: string, value: string | null | undefined) => {
+  // Surfacent: the intents picked so far, newer than the state while a change
+  // waits to render, so a preview that ends in the same event (a menu closing
+  // on its pick) shows the change, not what it replaced.
+  const pendingAspectsRef = useRef<AspectChanges | undefined>(undefined);
+  pendingAspectsRef.current = pendingAnnotation?.aspects ?? undefined;
+  const editingAspectsRef = useRef<AspectChanges | undefined>(undefined);
+  editingAspectsRef.current = editingAnnotation?.aspects ?? undefined;
+
+  // Surfacent: an intent picked in the drawer shows on the element right away.
+  const changePendingAspect = useCallback((updates: Record<string, string | null | undefined>) => {
     if (!pendingAnnotation || pendingAnnotation.isSubmitted) return;
-    const aspects = { ...pendingAnnotation.aspects };
-    if (value === undefined) delete aspects[key];
-    else aspects[key] = value;
+    const aspects = withChanges(pendingAspectsRef.current, updates);
+    pendingAspectsRef.current = aspects;
     if (pendingAnnotation.targetElement) previewChanges(pendingAnnotation.targetElement, aspects);
     setPendingAnnotation({ ...pendingAnnotation, aspects });
   }, [pendingAnnotation]);
@@ -1221,7 +1156,7 @@ function PageFeedbackToolbarForRoute({
     const existing = annotationOn(element);
     if (existing) {
       const picked = hasChanges(pendingAnnotation.aspects) ? { ...existing.aspects, ...pendingAnnotation.aspects } : null;
-      if (!startEditAnnotation(picked ? { ...existing, aspects: picked } : existing, undefined, element)) return;
+      if (!startEditAnnotation(picked ? { ...existing, aspects: picked } : existing, undefined, element, true)) return;
       if (pendingAnnotation.targetElement) revertPreview(pendingAnnotation.targetElement);
       if (picked) saveAspects(existing, picked, element);
       return;
@@ -1272,37 +1207,12 @@ function PageFeedbackToolbarForRoute({
       }
     : undefined;
 
-  // Surfacent: measured popup height, to place it beside the selected element.
-  const [pendingPopupHeight, setPendingPopupHeight] = useState(0);
-  const pendingId = pendingAnnotation?.id;
-  useLayoutEffect(() => {
-    const element = popupRef.current?.getElement();
-    if (!element) return;
-    setPendingPopupHeight(element.offsetHeight);
-    const observer = new ResizeObserver(() => setPendingPopupHeight(element.offsetHeight));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [pendingId]);
-
-  // The popup keeps the side it opened on while the page scrolls; a new
-  // selection (or walking to the parent) picks the side again.
-  const popupSideRef = useRef<{ key: string; side: PopupSide; measured: boolean } | null>(null);
-  const placePendingPopup = (target: HTMLElement) => {
-    const rect = viewportRect(target);
-    const key = `${pendingAnnotation?.id}:${pendingAnnotation?.selector}`;
-    const current = popupSideRef.current;
-    if (!current || current.key !== key || (!current.measured && pendingPopupHeight > 0)) {
-      popupSideRef.current = { key, side: chooseSide(rect, pendingPopupHeight), measured: pendingPopupHeight > 0 };
-    }
-    return placeBesideElement(rect, pendingPopupHeight, popupSideRef.current!.side);
-  };
-
   // Hovering an option previews it without picking it.
-  const previewPendingAspect = useCallback((key: string, value: string | null | undefined, tried?: string) => {
+  const previewPendingAspect = useCallback((key: string, value: string | null | undefined, tried?: string[]) => {
     const target = pendingAnnotation?.targetElement;
-    // A popup on its way out still gets a mouseout; it must not re-apply what cancel undid.
+    // A note on its way out still gets a mouseout; it must not re-apply what cancel undid.
     if (!target || pendingExiting || pendingAnnotation.isSubmitted) return;
-    const aspects = { ...pendingAnnotation.aspects };
+    const aspects = { ...pendingAspectsRef.current };
     if (value !== undefined) aspects[key] = value;
     previewChanges(target, aspects);
     previewTry(target, value !== undefined ? key : undefined, value !== undefined ? tried : undefined);
@@ -1388,11 +1298,9 @@ function PageFeedbackToolbarForRoute({
     [],
   );
 
-  // Update annotation (edit mode submit)
-  const updateAnnotation = useCallback(
-    (newComment: string) => {
-      if (!editingAnnotation) return;
-
+  // Keeps a saved note's new words, open or not.
+  const saveNote = useCallback(
+    (editingAnnotation: Annotation, newComment: string) => {
       const current = live(editingAnnotation);
       const updatedAnnotation = { ...editingAnnotation, status: current.status, ...reopened(current), comment: newComment };
       setEditingAnnotation(updatedAnnotation);
@@ -1418,39 +1326,64 @@ function PageFeedbackToolbarForRoute({
           );
         });
       }
+    },
+    [onAnnotationUpdate, endpoint, routeTask],
+  );
 
+  // Update annotation (edit mode submit)
+  const updateAnnotation = useCallback(
+    (newComment: string) => {
+      if (!editingAnnotation) return;
+      saveNote(editingAnnotation, newComment);
       // Return to the anchored preview when focus or the pointer belongs there.
       setRestoreEditPreview(editingFromKeyboardRef.current || !!editingTriggerRef.current?.matches(":hover"));
       setEditExiting(true);
     },
-    [editingAnnotation, onAnnotationUpdate, endpoint, routeTask],
+    [editingAnnotation, saveNote],
   );
 
   // Surfacent: intent changes on a saved annotation apply right away.
-  const changeEditingAspect = useCallback((key: string, value: string | null | undefined) => {
+  const changeEditingAspect = useCallback((updates: Record<string, string | null | undefined>) => {
     if (!editingAnnotation) return;
-    const aspects: AspectChanges = { ...editingAnnotation.aspects };
-    if (value === undefined) delete aspects[key];
-    else aspects[key] = value;
+    const aspects = withChanges(editingAspectsRef.current, updates);
+    editingAspectsRef.current = aspects;
     const element = editingTargetElement?.isConnected ? editingTargetElement : findElement(editingAnnotation.selector);
     setEditingAnnotation(saveAspects(editingAnnotation, aspects, element));
   }, [editingAnnotation, editingTargetElement, saveAspects]);
 
-  const previewEditingAspect = useCallback((key: string, value: string | null | undefined, tried?: string) => {
+  // Surfacent: an option the pointer is over in a note's card shows on its
+  // element, unsaved: the note's id while it does.
+  const editingTriedRef = useRef<string | null>(null);
+  const previewEditingAspect = useCallback((key: string, value: string | null | undefined, tried?: string[]) => {
     if (!editingAnnotation) return;
     const element = editingTargetElement?.isConnected ? editingTargetElement : findElement(editingAnnotation.selector);
     if (!element) return;
-    const aspects: AspectChanges = { ...editingAnnotation.aspects };
+    editingTriedRef.current = value !== undefined ? editingAnnotation.id : null;
+    const aspects: AspectChanges = { ...editingAspectsRef.current };
     if (value !== undefined) aspects[key] = value;
     previewChanges(element, aspects);
     previewTry(element, value !== undefined ? key : undefined, value !== undefined ? tried : undefined);
   }, [editingAnnotation, editingTargetElement]);
+  // What the note saved, on its element again, when its card closes with the pointer still over an option.
+  const endEditingTry = useCallback(() => {
+    if (editingAnnotation && editingTriedRef.current === editingAnnotation.id) previewEditingAspect("", undefined);
+  }, [editingAnnotation, previewEditingAspect]);
 
   // Cancel editing with exit animation
   const cancelEditAnnotation = useCallback(() => {
+    endEditingTry();
     setRestoreEditPreview(editingFromKeyboardRef.current || !!editingTriggerRef.current?.matches(":hover"));
     setEditExiting(true);
-  }, []);
+  }, [endEditingTry]);
+
+  // Surfacent: closing the toolbar takes away the previews no note owns, as
+  // Cancel does: the value picked for a new note, and an option the pointer is
+  // over in a saved one.
+  useEffect(() => {
+    if (isActive) return;
+    if (pendingAnnotation && !pendingAnnotation.isSubmitted && pendingAnnotation.targetElement) revertPreview(pendingAnnotation.targetElement);
+    endEditingTry();
+  }, [isActive]);
 
   const finishEditExit = useCallback(() => {
     if (restoreEditPreview && editingAnnotation && !pendingAnnotation) setHoveredMarkerId(editingAnnotation.id);
@@ -1458,6 +1391,41 @@ function PageFeedbackToolbarForRoute({
     setEditingTargetElement(null);
     setEditExiting(false);
   }, [restoreEditPreview, editingAnnotation, pendingAnnotation]);
+
+  // The drawer has nothing to animate out: a note that's done closes at once.
+  useEffect(() => {
+    if (pendingExiting) finishPendingExit();
+  }, [pendingExiting, finishPendingExit]);
+  useEffect(() => {
+    if (editExiting) finishEditExit();
+  }, [editExiting, finishEditExit]);
+
+  // What each open note's field says.
+  const pendingText = pendingAnnotation && pendingNote.id === pendingAnnotation.id ? pendingNote.text : "";
+  const editingText = editingAnnotation && editingNote.id === editingAnnotation.id ? editingNote.text : (editingAnnotation?.comment ?? "");
+
+  // Lets go of the note open in the drawer before another opens or the page is
+  // picked: a new one with words or intents is kept (true: that's all a press
+  // does then), an empty one goes; a saved one keeps new words and closes.
+  const releaseNote = useCallback((): boolean => {
+    if (pendingAnnotation && !pendingAnnotation.isSubmitted && !pendingExiting) {
+      if (pendingText.trim() || hasChanges(pendingAnnotation.aspects)) {
+        addAnnotation(pendingText.trim());
+        return true;
+      }
+      if (pendingAnnotation.targetElement) revertPreview(pendingAnnotation.targetElement);
+      finishPendingExit();
+    }
+    if (editingAnnotation && !editExiting) {
+      if (editingText.trim() !== editingAnnotation.comment.trim()) saveNote(editingAnnotation, editingText.trim());
+      endEditingTry();
+      setEditingAnnotation(null);
+      setEditingTargetElement(null);
+    }
+    return false;
+  }, [pendingAnnotation, pendingExiting, pendingText, editingAnnotation, editExiting, editingText, addAnnotation, finishPendingExit, saveNote, endEditingTry]);
+  const releaseNoteRef = useRef(releaseNote);
+  releaseNoteRef.current = releaseNote;
 
   // Clear the unsent notes, with staggered animation: an agent's are its own to resolve.
   const clearAll = useCallback(() => {
@@ -1647,11 +1615,13 @@ function PageFeedbackToolbarForRoute({
     setHoveredMarkerId(null);
     setEditingTargetElement(element);
     setEditingAnnotation(note);
+    setSection("element");
   }, [suggestions, reviewIndex]);
 
   // Keyboard shortcuts
   useEffect(() => {
-    if (!enableKeyboardShortcuts) return;
+    // Escape belongs to the open drawer even with the shortcuts off.
+    if (!enableKeyboardShortcuts && !isActive) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.altKey) return;
       // Document listeners see the shadow host as target. Inspect the original
@@ -1663,28 +1633,16 @@ function PageFeedbackToolbarForRoute({
         target.tagName === "SELECT" ||
         target.isContentEditable;
 
-      if (e.key === "Escape") {
-        if (portalContainer && !pendingAnnotation && !editingAnnotation && (isActive || showSettings)) {
-          e.preventDefault();
-          e.stopPropagation();
-        }
-        if (showSettings) {
-          e.preventDefault();
-          setShowSettings(false);
-          settingsButtonRef.current?.focus();
-          return;
-        }
-        if (showDesign) {
-          e.preventDefault();
-          setDesignPanel(null);
-          return;
-        }
-        if (pendingAnnotation || editingAnnotation) {
-          // Let popup handle
-        } else if (isActive) {
-          deactivate();
-        }
+      // Esc lets go of the note open in the drawer, unsaved; with none, it closes the drawer.
+      if (e.key === "Escape" && isActive) {
+        e.preventDefault();
+        if (portalContainer) e.stopPropagation();
+        if (pendingAnnotation && !pendingAnnotation.isSubmitted && !pendingExiting) cancelAnnotation();
+        else if (editingAnnotation && !editExiting) cancelEditAnnotation();
+        else deactivate();
+        return;
       }
+      if (!enableKeyboardShortcuts) return;
 
       // Cmd+Shift+F / Ctrl+Shift+F to toggle feedback mode
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === "f" || e.key === "F")) {
@@ -1693,7 +1651,6 @@ function PageFeedbackToolbarForRoute({
           deactivate();
         } else {
           launcherRef.current?.blur();
-          focusControlsOnOpenRef.current = true;
           setIsActive(true);
         }
         return;
@@ -1706,11 +1663,10 @@ function PageFeedbackToolbarForRoute({
 
       if (e.repeat) return;
 
-      // "D" to toggle the design settings (their first panel, Surface)
+      // "D" to open the design settings (their first panel, Surface)
       if (e.key === "d" || e.key === "D") {
         e.preventDefault();
-        setShowSettings(false);
-        setDesignPanel((open) => (open ? null : "surface"));
+        setSection("surface");
       }
 
       // "S" to ask the agent for suggestions
@@ -1747,11 +1703,13 @@ function PageFeedbackToolbarForRoute({
     editingAnnotation,
     isActive,
     pendingAnnotation,
+    pendingExiting,
+    editExiting,
+    cancelAnnotation,
+    cancelEditAnnotation,
     canCopy,
     copyOutput,
     clearAll,
-    showSettings,
-    showDesign,
     deactivate,
     canSuggest,
     suggesting,
@@ -1801,89 +1759,68 @@ function PageFeedbackToolbarForRoute({
     if (hoveredMarkerId === id) handleMarkerHover(null);
   }, [hoveredMarkerId, handleMarkerHover]);
   const handleMarkerClick = useCallback((annotation: Annotation, trigger: HTMLButtonElement) => {
-    if (editingAnnotation && !editExiting) {
-      editPopupRef.current?.shake();
-      return;
-    }
-    if (pendingExiting) finishPendingExit();
     startEditAnnotation(annotation, trigger);
-  }, [startEditAnnotation, pendingExiting, finishPendingExit, editingAnnotation, editExiting]);
+  }, [startEditAnnotation]);
 
-  const cardAnnotation = editingAnnotation ?? (shouldShowMarkers && !pendingAnnotation && !isClearing
-    ? annotations.find(a => a.id === hoveredMarkerId && !exitingMarkers.has(a.id)) : null);
-
-  const key = (shortcut: string) => (enableKeyboardShortcuts ? shortcut : undefined);
   const mcpState: McpState = !endpoint || connectionStatus !== "connected" ? "not-connected" : listening ? "listening" : "not-listening";
-  const dockItems: DockItem[] = [
-    ...(canSend
-      ? [{
-          id: "send",
-          label: unsentNotes.length === 1 ? "Send the note to the agent" : `Send ${unsentNotes.length} notes to the agent`,
-          icon: SendHorizontal,
-          badge: unsentNotes.length,
-          onPress: () => sendNotes(unsentNotes),
-        }]
-      : []),
-    {
-      id: "suggest",
-      label: !canSuggest ? "Suggest intents (needs the MCP server)" : suggesting === "idle" ? "Suggest intents" : "Stop suggesting",
-      icon: suggesting === "idle" ? ScanLine : WorkingIcon,
-      shortcut: key("S"),
-      pressed: suggesting !== "idle",
-      disabled: !canSuggest,
-      onPress: () => (suggesting === "idle" ? void suggest() : setSuggesting("idle")),
-    },
-    // The design settings, one panel per group of aspects.
-    ...DESIGN_PANELS.map(
-      (entry, index): DockItem => ({
-        id: entry.id,
-        label: entry.label,
-        icon: DESIGN_PANEL_ICONS[entry.id],
-        shortcut: index === 0 ? key("D") : undefined,
-        panel: () => <DesignPanel panel={entry.id} />,
-      }),
-    ),
-    {
-      id: "settings",
-      // Its dot, in words: what to fix to get notes to an agent.
-      label: mcpAvailable ? `Settings · MCP: ${MCP_LABEL[mcpState]}` : "Settings",
-      icon: Settings,
-      indicator: mcpAvailable ? MCP_INDICATOR[mcpState] : undefined,
-      panel: () => (
-        <SettingsPanel
-          settings={settings}
-          onSettingsChange={updateSettings}
-          colors={COLOR_OPTIONS}
-          mcpState={mcpState}
-          endpoint={endpoint}
-          page={settingsPage}
-          onPageChange={setSettingsPage}
-          onHideToolbar={hideToolbarTemporarily}
-        />
-      ),
-    },
-    // The notes no agent has, in a group of their own.
-    ...(canCopy
-      ? [
-          {
-            id: "copy",
-            label: "Copy feedback",
-            icon: copied ? Check : Copy,
-            shortcut: key("C"),
-            separated: true,
-            onPress: () => void copyOutput(),
-          },
-          {
-            id: "clear",
-            label: "Clear all",
-            icon: Trash2,
-            shortcut: key("X"),
-            tone: "danger" as const,
-            onPress: clearAll,
-          },
-        ]
-      : []),
-  ];
+
+  // The note open in the drawer's Element tab: the element just picked, or a saved note.
+  const newNote = pendingAnnotation && !pendingAnnotation.isSubmitted && !pendingExiting ? pendingAnnotation : null;
+  const openNote = !newNote && editingAnnotation && !editExiting ? editingAnnotation : null;
+  const openSource = (sourceFile?: string) => (onOpenSource && sourceFile ? () => onOpenSource(sourceFile) : undefined);
+  const elementEditing: ElementEditing | null = newNote
+    ? {
+        id: newNote.id,
+        name: newNote.element,
+        path: newNote.elementPath,
+        target: newNote.targetElement ?? null,
+        changes: newNote.aspects ?? {},
+        onChange: changePendingAspect,
+        onPreview: previewPendingAspect,
+        onParent: selectPendingParent,
+        onChild: selectPendingChild,
+        onOpenSource: openSource(newNote.sourceFile),
+        sourceFile: newNote.sourceFile,
+        selectedText: newNote.selectedText,
+        note: pendingText,
+        onNoteChange: (text) => setPendingNote({ id: newNote.id, text }),
+        dirty: !!pendingText.trim() || hasChanges(newNote.aspects),
+        placeholder: "What should change?",
+        submitLabel: hasChanges(newNote.aspects) ? "Apply" : "Add",
+        onSubmit: () => addAnnotation(pendingText.trim()),
+        onCancel: cancelAnnotation,
+      }
+    : openNote
+      ? {
+          id: openNote.id,
+          name: openNote.element,
+          path: openNote.elementPath,
+          target: editingTargetElement ?? findElement(openNote.selector),
+          changes: openNote.aspects ?? {},
+          onChange: changeEditingAspect,
+          onPreview: previewEditingAspect,
+          onOpenSource: openSource(openNote.sourceFile),
+          sourceFile: openNote.sourceFile,
+          selectedText: openNote.selectedText,
+          status: openNote.status,
+          note: editingText,
+          onNoteChange: (text) => setEditingNote({ id: openNote.id, text }),
+          // A suggestion is accepted, with any change made here, or rejected.
+          dirty: openNote.status === "suggested" || editingText.trim() !== openNote.comment.trim(),
+          placeholder: openNote.status === "suggested" ? "Why (optional)" : "Edit your feedback...",
+          submitLabel: openNote.status === "suggested" ? "Accept" : "Save",
+          onSubmit:
+            openNote.status === "suggested"
+              ? () => {
+                  acceptSuggestion(openNote, editingText.trim());
+                  setEditExiting(true);
+                }
+              : () => updateAnnotation(editingText.trim()),
+          onCancel: cancelEditAnnotation,
+          onDelete: () => deleteAnnotation(openNote.id),
+          deleteLabel: openNote.status === "suggested" ? "Reject" : undefined,
+        }
+      : null;
 
   // The outline around a picked or annotated element, at its live position when it's on the page.
   const outlineAt = (bb: { x: number; y: number; width: number; height: number }, className: string, fill = true) => (
@@ -1927,33 +1864,48 @@ function PageFeedbackToolbarForRoute({
       <style data-surfacent-styles="ui">{uiCss}</style>
       <style data-surfacent-styles="toolbar">{`@layer legacy {\n${shadowCss}\n${surfacentColorTokensCss}\n}`}</style>
       <div ref={setPortalWrapper} className={styles.positionContext} style={{ display: "contents" }} data-surfacent-theme="dark" data-surfacent-accent={settings.annotationColorId} data-surfacent-root="">
-          {/* Toolbar: the dock. Its buttons run the toolbar's actions, and some
-              of them open panels (design settings, settings). */}
+          {/* The toolbar: a button in a corner of the window, and the drawer it opens on that side. */}
           {dockContainer && (
-            <Dock
-              label="Surfacent"
-              storageKey="surfacent-dock-position"
+            <CornerButton
+              label="Open surfacent"
+              buttonRef={launcherRef}
+              corner={corner}
+              onCornerChange={(next) => {
+                setCorner(next);
+                writeCorner(next);
+              }}
+              onPress={() => setIsActive(true)}
+              hidden={isActive}
+              badge={annotations.length}
+              // The MCP state, seen with the toolbar closed: sending to an agent beats copying.
+              indicator={mcpAvailable ? MCP_INDICATOR[mcpState] : undefined}
               container={dockContainer}
               layer={100000}
               // The page's pointer and key handlers leave the toolbar alone.
               rootProps={{ "data-feedback-toolbar": true, "data-surfacent-toolbar": true }}
-              expanded={isActive}
-              onExpandedChange={(next) => {
-                if (next) setIsActive(true);
-                else deactivate();
+            />
+          )}
+          {dockContainer && (
+            <ToolbarDrawer
+              open={isActive}
+              // Esc is the toolbar's own: it closes the open note before the drawer.
+              onClose={deactivate}
+              side={cornerSide(corner)}
+              container={dockContainer}
+              layer={100000}
+              section={section}
+              onSectionChange={setSection}
+              mcpState={mcpAvailable ? mcpState : null}
+              suggest={{
+                working: suggesting !== "idle",
+                disabled: suggesting === "idle" && !canSuggest,
+                label: suggesting !== "idle" ? "Stop suggesting" : canSuggest ? "Suggest intents" : "Suggest intents (needs the MCP server)",
+                onPress: () => (suggesting === "idle" ? void suggest() : setSuggesting("idle")),
               }}
-              panel={designPanel ?? (showSettings ? "settings" : null)}
-              onPanelChange={(next) => {
-                if (next !== "settings") setSettingsPage("main");
-                setDesignPanel(isDesignPanel(next) ? next : null);
-                setShowSettings(next === "settings");
-              }}
-              badge={annotations.length}
-              // The MCP state, seen with the toolbar closed: sending to an agent beats copying.
-              indicator={mcpAvailable ? MCP_INDICATOR[mcpState] : undefined}
-              items={dockItems}
-              trailing={<DimmerControl />}
-              attached={
+              send={canSend ? { count: unsentNotes.length, onPress: () => sendNotes(unsentNotes) } : null}
+              copy={canCopy ? { copied, onPress: () => void copyOutput() } : null}
+              clear={canCopy ? clearAll : null}
+              notice={
                 <SuggestBar
                   state={suggesting}
                   count={suggestions.length}
@@ -1969,6 +1921,17 @@ function PageFeedbackToolbarForRoute({
                   onStop={() => setSuggesting("idle")}
                 />
               }
+              editing={elementEditing}
+              notes={annotations.flatMap((annotation, index) => (exitingMarkers.has(annotation.id) ? [] : [{ annotation, number: index + 1 }]))}
+              onOpenNote={(annotation) => startEditAnnotation(annotation)}
+              settings={{
+                settings,
+                onSettingsChange: updateSettings,
+                colors: COLOR_OPTIONS,
+                mcpState,
+                endpoint,
+                onHideToolbar: hideToolbarTemporarily,
+              }}
             />
           )}
 
@@ -2037,8 +2000,12 @@ function PageFeedbackToolbarForRoute({
               x={hoverPosition.x}
               y={hoverPosition.y}
               intents={hoverInfo.intents}
+              notes={hoverInfo.notes}
             />
           )}
+
+          {/* What the build didn't see on the page, marked while the toolbar is open. */}
+          {isActive && <PageMarks />}
 
           {/* Interactive overlay */}
           {isActive && (
@@ -2074,65 +2041,13 @@ function PageFeedbackToolbarForRoute({
               {/* Marker hover outline (shows the box of the hovered annotation) */}
               {hoveredBox && outlineAt(hoveredBox, `${styles.singleSelectOutline} ${styles.enter}`)}
 
-              {/* Pending annotation outline + popup */}
+              {/* Pending annotation outline */}
               {pendingAnnotation && (
                 <>
                   {pendingBox && outlineAt(pendingBox,
                     `${styles.singleSelectOutline} ${pendingExiting ? styles.exit : styles.enter}`,
                     !pendingAnnotation.targetElement?.isConnected)}
 
-                  {(() => {
-                    // Use stored coordinates - they match what will be saved
-                    const positioned = projectFrameAnnotation(pendingAnnotation) ?? pendingAnnotation;
-                    const markerX = positioned.x;
-                    const markerY = positioned.isFixed
-                      ? positioned.y
-                      : positioned.y - scrollY;
-
-                    return (
-                      <AnnotationPopupCSS
-                        key={pendingAnnotation.id}
-                        ref={popupRef}
-                        element={pendingAnnotation.element}
-                        selectedText={pendingAnnotation.selectedText}
-                        onOpenSource={onOpenSource && pendingAnnotation.sourceFile
-                          ? () => onOpenSource(pendingAnnotation.sourceFile!) : undefined}
-                        placeholder="What should change?"
-                        onSubmit={addAnnotation}
-                        submitLabel={hasChanges(pendingAnnotation.aspects) ? "Apply" : "Add"}
-                        onExitComplete={finishPendingExit}
-                        onCancel={cancelAnnotation}
-                        aspectElement={pendingAnnotation.targetElement}
-                        aspectChanges={pendingAnnotation.aspects ?? {}}
-                        onAspectChange={pendingAnnotation.targetElement ? changePendingAspect : undefined}
-                        onAspectPreview={previewPendingAspect}
-                        onSelectParent={selectPendingParent}
-                        onSelectChild={selectPendingChild}
-                        isExiting={pendingExiting}
-                        accentColor="var(--surfacent-color-accent)"
-                        style={
-                          // Surfacent: beside the selected element, so its preview stays visible.
-                          pendingAnnotation.targetElement?.isConnected
-                            ? placePendingPopup(pendingAnnotation.targetElement)
-                            : {
-                                // Popup is 280px wide, centered with translateX(-50%), so 140px each side
-                                // Clamp so popup stays 20px from viewport edges
-                                left: Math.max(
-                                  160,
-                                  Math.min(
-                                    window.innerWidth - 160,
-                                    (markerX / 100) * window.innerWidth,
-                                  ),
-                                ),
-                                // Position popup above or below marker to keep marker visible
-                                ...(markerY > window.innerHeight - 290
-                                  ? { bottom: window.innerHeight - markerY + 20 }
-                                  : { top: markerY + 20 }),
-                              }
-                        }
-                      />
-                    );
-                  })()}
                 </>
               )}
 
@@ -2140,39 +2055,6 @@ function PageFeedbackToolbarForRoute({
               {editingBox && outlineAt(editingBox, `${styles.singleSelectOutline} ${styles.enter}`)}
             </div>
           )}
-          <AnnotationCard
-            ref={editPopupRef}
-            annotation={cardAnnotation ? projectFrameAnnotation(cardAnnotation) ?? editingAnnotation : null}
-            editing={!!editingAnnotation}
-            exiting={editExiting}
-            restorePreview={restoreEditPreview}
-            scrollY={scrollY}
-            onExited={finishEditExit}
-            editorProps={cardAnnotation ? {
-              element: cardAnnotation.element,
-              selectedText: cardAnnotation.selectedText,
-              onOpenSource: onOpenSource && cardAnnotation.sourceFile
-                ? () => onOpenSource(cardAnnotation.sourceFile!) : undefined,
-              placeholder: cardAnnotation.status === "suggested" ? "Why (optional)" : "Edit your feedback...",
-              initialValue: cardAnnotation.comment,
-              // A suggestion is accepted, with any change made here, or rejected.
-              submitLabel: cardAnnotation.status === "suggested" ? "Accept" : "Save",
-              onSubmit: cardAnnotation.status === "suggested"
-                ? (note: string) => {
-                    acceptSuggestion(editingAnnotation ?? cardAnnotation, note);
-                    setEditExiting(true);
-                  }
-                : updateAnnotation,
-              onCancel: cancelEditAnnotation,
-              onDelete: () => deleteAnnotation(cardAnnotation.id),
-              deleteLabel: cardAnnotation.status === "suggested" ? "Reject" : undefined,
-              aspectElement: editingTargetElement ?? findElement(cardAnnotation.selector),
-              aspectChanges: cardAnnotation.aspects ?? {},
-              onAspectChange: changeEditingAspect,
-              onAspectPreview: previewEditingAspect,
-              accentColor: "var(--surfacent-color-accent)",
-            } : undefined}
-          />
 
       </div>
     </ShadowRoot>

@@ -119,16 +119,20 @@ export default function App() {
   }, [toast]);
 
   return (
-    <div data-text="label" className="flex min-h-dvh">
+    <div className="flex min-h-dvh">
       <Sidebar active={active} onSelect={setActive} />
 
       <main data-surface="raised" data-corner="1" className="my-2 mr-2 min-w-0 flex-1">
-        {/* Same plane as main: no surface, just its paint (bg-surface) so content scrolls under it. */}
-        <header className="sticky top-0 z-30 mx-px mt-px flex h-14 items-center gap-3 rounded-t-(--_corner-r) border-b border-edge bg-surface px-5">
+        {/* Flat on main, so content scrolls under its paint, and flush with main's curve. */}
+        <header data-surface="flat" data-corner="concentric" className="sticky top-0 z-30 flex h-14 items-center gap-3 px-5">
           <div className="relative w-full max-w-sm">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-faint" />
+            <Search data-text="faint" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
             <Input placeholder="Search deployments, projects…" className="pl-9" />
-            <kbd className="pointer-events-none absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-0.5 rounded border border-edge px-1 text-[10px] text-ink-faint">
+            <kbd
+              data-corner="0.25"
+              data-text="caption-faint"
+              className="pointer-events-none absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-0.5 border px-1"
+            >
               <Command className="size-3" />K
             </kbd>
           </div>
@@ -151,7 +155,7 @@ export default function App() {
         <div data-corner="concentric" className="mx-auto grid max-w-6xl gap-6 p-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p data-text="caption faint" className="font-medium">Acme / Design Systems</p>
+              <p data-text="caption-faint" className="font-medium">Acme / Design Systems</p>
               <h1 data-text="display" className="mt-1">Overview</h1>
             </div>
             <Segmented label="Range" options={["24h", "7d", "30d"] as const} value={range} onChange={setRange} />
@@ -185,7 +189,7 @@ export default function App() {
           <div className="grid gap-20 pt-10">
             <header className="grid max-w-2xl gap-1.5">
               <h2 data-text="title">ds-tool, in this page’s world</h2>
-       <p data-text="body muted">
+              <p data-text="prose-muted">
                 The components of ds-tool’s page, with this page’s settings: its ground, its step, its radius and density. Only the intents
                 are ds-tool’s.
               </p>
@@ -198,14 +202,10 @@ export default function App() {
       {dialogOpen && <NewProjectDialog onClose={() => setDialogOpen(false)} onCreate={() => setToast("Project created")} />}
       {toast &&
         createPortal(
-          <div
-            data-surface="raised"
-            role="status"
-            className="fixed bottom-5 left-5 z-40 flex items-center gap-2.5 rounded-xl py-2.5 pr-3 pl-3.5"
-          >
+          <div data-surface="raised" data-corner="1" role="status" className="fixed bottom-5 left-5 z-40 flex items-center gap-2.5 py-2.5 pr-3 pl-3.5">
             <Check data-color="green" className="size-4" />
-            <span data-text="label">{toast}</span>
-            <button className="ml-2 text-ink-faint hover:text-ink" aria-label="Dismiss" onClick={() => setToast(null)}>
+            <span>{toast}</span>
+            <button data-text="faint hover:body" className="ml-2" aria-label="Dismiss" onClick={() => setToast(null)}>
               <X className="size-3.5" />
             </button>
           </div>,
@@ -217,16 +217,17 @@ export default function App() {
 
 function Sidebar({ active, onSelect }: { active: string; onSelect: (label: string) => void }) {
   return (
-    <aside className="sticky top-0 flex h-dvh w-60 shrink-0 flex-col gap-4 p-3">
-      <button data-surface="flat" data-response="hover press" data-corner="1" className="flex h-control items-center gap-2.5 px-2.5 text-left">
+    // Its padding sits between the page and the rows: concentric, so their corners follow it.
+    <aside data-corner="concentric" className="sticky top-0 flex h-dvh w-60 shrink-0 flex-col gap-4 p-3">
+      <button data-surface="flat hover:up active:down" data-corner="1" className="flex h-(--density-control) items-center gap-2.5 px-2.5 text-left">
         <span data-surface="raised" data-corner="concentric" data-color="accent" className="grid size-7 place-items-center">
           <Box className="size-4" />
         </span>
         <span className="grid leading-tight">
           <span className="font-semibold">Acme</span>
-     <span data-text="caption faint">Pro workspace</span>
+          <span data-text="caption-faint">Pro workspace</span>
         </span>
-        <ChevronDown className="ml-auto size-4 text-ink-faint" />
+        <ChevronDown data-text="faint" className="ml-auto size-4" />
       </button>
 
       <nav className="grid gap-0.5">
@@ -234,11 +235,12 @@ function Sidebar({ active, onSelect }: { active: string; onSelect: (label: strin
           <button
             key={label}
             onClick={() => onSelect(label)}
-            data-response="hover press"
             aria-current={label === active ? "page" : undefined}
-            data-text="label muted"
             // At rest a muted ghost; the current page a raised surface in full ink.
-            className="flex h-control items-center gap-2.5 rounded-lg px-2.5 text-left hover:text-ink aria-[current=page]:surface-raised aria-[current=page]:text-ink aria-[current=page]:font-medium"
+            data-surface="hover:up active:down aria-[current=page]:raised"
+            data-corner="concentric"
+            data-text="muted hover:body aria-[current=page]:body"
+            className="flex h-(--density-control) items-center gap-2.5 px-2.5 text-left aria-[current=page]:font-medium"
           >
             <Icon className="size-4" />
             {label}
@@ -247,12 +249,14 @@ function Sidebar({ active, onSelect }: { active: string; onSelect: (label: strin
       </nav>
 
       <div className="grid gap-1">
-        <p data-text="caption faint" className="px-2.5 font-semibold tracking-wide uppercase">Projects</p>
+        <p data-text="caption-faint" className="px-2.5 font-semibold uppercase">Projects</p>
         {["Marketing site", "Console", "Docs"].map((project, index) => (
           <button
             key={project}
-            data-text="label muted"
-            className="flex h-control items-center gap-2.5 rounded-lg px-2.5 text-left hover:bg-ink/5 hover:text-ink"
+            data-surface="hover:up active:down"
+            data-corner="concentric"
+            data-text="muted hover:body"
+            className="flex h-(--density-control) items-center gap-2.5 px-2.5 text-left"
           >
             <CircleDot data-color={["green", "blue", "yellow"][index]} className="size-3.5" />
             {project}
@@ -263,19 +267,19 @@ function Sidebar({ active, onSelect }: { active: string; onSelect: (label: strin
       <div data-surface="sunken" data-corner="1" className="mt-auto grid gap-2 p-3">
         <div data-text="caption" className="flex items-center justify-between">
           <span className="font-medium">Build minutes</span>
-          <span className="text-ink-faint">72%</span>
+          <span data-text="faint">72%</span>
         </div>
         <div data-surface="sunken" data-corner="pill" className="h-1.5 overflow-hidden">
           <div data-surface="flat" data-corner="concentric" data-color="accent" className="h-full w-[72%]" />
         </div>
-    <p data-text="caption muted">Resets in 9 days.</p>
+        <p data-text="caption-muted">Resets in 9 days.</p>
       </div>
 
       <div className="flex items-center gap-2.5 px-1">
         <Avatar name="Matt Silva" />
         <div className="grid leading-tight">
           <span className="font-medium">Matt Silva</span>
-     <span data-text="caption faint">Owner</span>
+          <span data-text="caption-faint">Owner</span>
         </div>
       </div>
     </aside>
@@ -294,7 +298,7 @@ function Stats() {
       {stats.map((stat) => (
         <Card key={stat.label} className="grid gap-3 p-4">
           <div className="flex items-center justify-between">
-            <span data-text="caption muted" className="font-medium">{stat.label}</span>
+            <span data-text="caption-muted" className="font-medium">{stat.label}</span>
             <Badge tone="success">
               <ArrowUpRight className="size-3" />
               {stat.delta}
@@ -302,9 +306,9 @@ function Stats() {
           </div>
           <div className="flex items-end justify-between gap-3">
             <span data-text="figure" className="tabular-nums">{stat.value}</span>
-            <div data-surface="sunken" className="flex h-9 items-end gap-0.5 rounded-md p-1">
+            <div data-surface="sunken" data-corner="concentric" className="flex h-9 items-end gap-0.5 p-1">
               {stat.bars.map((height, index) => (
-                <span key={index} className="w-1.5 rounded-sm bg-accent/80" style={{ height: `${height * 8}%` }} />
+                <span key={index} data-color="accent" data-corner="concentric" className="w-1.5 bg-current/80" style={{ height: `${height * 8}%` }} />
               ))}
             </div>
           </div>
@@ -330,19 +334,19 @@ function Deployments({ onDeploy }: { onDeploy: (id: string) => void }) {
           </div>
         }
       />
-      <div className="divide-y divide-edge">
+      <div className="divide-y">
         {deployments.map((deployment) => (
           <div key={deployment.id} className="relative flex items-center gap-3 py-2.5">
             <Avatar name={deployment.author} />
             <div className="grid min-w-0 flex-1 leading-tight">
               <span className="truncate font-medium">{deployment.commit}</span>
-              <span data-text="caption faint" className="flex items-center gap-1 truncate">
+              <span data-text="caption-faint" className="flex items-center gap-1 truncate">
                 <GitBranch className="size-3" /> {deployment.branch} · {deployment.id}
               </span>
             </div>
             <Badge tone="neutral">{deployment.env}</Badge>
             <Badge tone={statusTone[deployment.status]}>{deployment.status}</Badge>
-            <span data-text="caption faint" className="w-8 text-right tabular-nums">{deployment.time}</span>
+            <span data-text="caption-faint" className="w-8 text-right tabular-nums">{deployment.time}</span>
             <Button
               variant="ghost"
               data-density="tight"
@@ -362,15 +366,21 @@ function Deployments({ onDeploy }: { onDeploy: (id: string) => void }) {
                       setMenu(null);
                       if (item === "Redeploy") onDeploy(deployment.id);
                     }}
+                    data-surface="hover:up active:down"
                     data-corner="concentric"
-                    className="h-control px-2.5 text-left hover:bg-ink/6"
+                    className="h-(--density-control) px-2.5 text-left"
                   >
                     {item}
                   </button>
                 ))}
-                <div className="my-1 border-t border-edge" />
-                <button role="menuitem" data-color="red" data-corner="concentric"
-                  className="h-control px-2.5 text-left hover:bg-rose-500/10">
+                <div className="my-1 border-t" />
+                <button
+                  role="menuitem"
+                  data-surface="hover:up active:down"
+                  data-color="red-tint"
+                  data-corner="concentric"
+                  className="h-(--density-control) px-2.5 text-left"
+                >
                   Delete
                 </button>
               </div>
@@ -392,15 +402,15 @@ function ActivityFeed() {
             <Avatar name={item.who} data-density="tight" />
             <div className="leading-snug">
               <p>
-                <span className="font-medium">{item.who}</span> <span className="text-ink-muted">{item.what}</span>
+                <span className="font-medium">{item.who}</span> <span data-text="muted">{item.what}</span>
               </p>
-       <p data-text="caption faint">{item.when}</p>
+              <p data-text="caption-faint">{item.when}</p>
             </div>
           </li>
         ))}
       </ul>
-      <div data-surface="sunken" className="rounded-lg p-3 font-mono text-[11px] leading-relaxed">
-        <p className="text-ink-faint">$ acme deploy --prod</p>
+      <div data-surface="sunken" data-corner="concentric" data-text="caption" className="p-3 font-mono">
+        <p data-text="faint">$ acme deploy --prod</p>
         <p>✓ Built in 41s</p>
         <p>✓ Uploaded 128 assets</p>
         <p data-color="green">✓ Ready: acme.app</p>
@@ -426,10 +436,10 @@ function Board() {
           <div key={lane.title} data-surface="sunken" data-corner="1" className="grid content-start gap-2 p-2.5">
             <div className="flex items-center justify-between px-1 pb-1">
               <span data-text="caption" className="font-semibold">{lane.title}</span>
-              <span data-text="caption faint" className="tabular-nums">{lane.cards.length}</span>
+              <span data-text="caption-faint" className="tabular-nums">{lane.cards.length}</span>
             </div>
             {lane.cards.map((card) => (
-              <div key={card.title} data-surface="raised" data-response="hover" data-corner="concentric" className="grid gap-2.5 p-3">
+              <div key={card.title} data-surface="raised hover:up" data-corner="concentric" className="grid gap-2.5 p-3">
                 <span className="font-medium">{card.title}</span>
                 <div className="flex items-center justify-between">
                   <Badge tone={card.tag === "surface" ? "info" : "neutral"}>{card.tag}</Badge>
@@ -441,7 +451,12 @@ function Board() {
                 </div>
               </div>
             ))}
-            <button data-surface="flat" data-response="hover press" data-corner="concentric" data-text="caption muted" className="flex h-control items-center justify-center gap-1">
+            <button
+              data-surface="flat hover:up active:down"
+              data-corner="concentric"
+              data-text="caption-muted"
+              className="flex h-(--density-control) items-center justify-center gap-1"
+            >
               <Plus className="size-3.5" /> Add card
             </button>
           </div>
@@ -488,31 +503,31 @@ function ProjectSettings({ onSave }: { onSave: () => void }) {
               role="radio"
               aria-checked={plan === option.name}
               onClick={() => setPlan(option.name)}
-              data-surface="flat"
-              data-response="hover press"
               // The chosen plan is raised, with an accent ring.
-              className="grid gap-0.5 rounded-lg p-3 text-left aria-checked:surface-raised aria-checked:ring-2 aria-checked:ring-accent"
+              data-surface="flat hover:up active:down aria-checked:raised"
+              data-corner="concentric"
+              className="grid gap-0.5 p-3 text-left aria-checked:outline-2"
             >
               <span className="font-medium">{option.name}</span>
-       <span data-text="caption muted">{option.price}/mo</span>
+              <span data-text="caption-muted">{option.price}/mo</span>
             </button>
           ))}
         </div>
       </div>
 
-      <div data-surface="sunken" className="grid gap-3 rounded-xl p-3.5">
+      <div data-surface="sunken" data-corner="concentric" className="grid gap-3 p-3.5">
         <div className="flex items-center justify-between gap-4">
           <div>
             <p className="font-medium">Preview deployments</p>
-      <p data-text="caption muted">Every branch gets its own URL.</p>
+            <p data-text="caption-muted">Every branch gets its own URL.</p>
           </div>
           <Switch label="Preview deployments" checked={previews} onChange={setPreviews} />
         </div>
-        <div className="border-t border-edge" />
+        <div className="border-t" />
         <div className="flex items-center justify-between gap-4">
           <div>
             <p className="font-medium">Password protection</p>
-      <p data-text="caption muted">Ask for a password on previews.</p>
+            <p data-text="caption-muted">Ask for a password on previews.</p>
           </div>
           <Switch label="Password protection" checked={protect} onChange={setProtect} />
         </div>
@@ -525,15 +540,14 @@ function ProjectSettings({ onSave }: { onSave: () => void }) {
           max={12}
           value={concurrency}
           onChange={(event) => setConcurrency(Number(event.target.value))}
-          className="accent-accent"
         />
       </Field>
 
       <label className="flex items-center gap-2">
-        <input type="checkbox" defaultChecked className="size-4 accent-accent" /> Notify me when builds fail
+        <input type="checkbox" defaultChecked className="size-4" /> Notify me when builds fail
       </label>
 
-      <div className="flex justify-end gap-2 border-t border-edge pt-4">
+      <div className="flex justify-end gap-2 border-t pt-4">
         <Button variant="flat">Cancel</Button>
         <Button variant="primary" onClick={onSave}>
           Save changes
@@ -549,7 +563,7 @@ function ElevationStack() {
       <SectionTitle
         title="Elevation stack"
         description="Each level only says how it sits on its parent. Tones come from Ground and Step."
-        action={<Layers className="size-4 text-ink-faint" />}
+        action={<Layers data-text="faint" className="size-4" />}
       />
       <div data-surface="sunken" data-corner="1" className="grid gap-3 p-3">
         <div data-text="caption" className="flex items-center justify-between">
@@ -598,13 +612,20 @@ function NewProjectDialog({ onClose, onCreate }: { onClose: () => void; onCreate
   return createPortal(
     <div className="fixed inset-0 z-50 grid place-items-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
-      <div data-surface="raised" data-text="label" role="dialog" aria-modal="true" aria-labelledby="new-project-title" className="relative grid w-full max-w-md gap-5 rounded-2xl p-6">
+      <div
+        data-surface="raised"
+        data-corner="1"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="new-project-title"
+        className="relative grid w-full max-w-md gap-5 p-6"
+      >
         <div className="flex items-start justify-between">
           <div>
             <h2 id="new-project-title" data-text="title">
               New project
             </h2>
-            <p data-text="body muted" className="mt-0.5">Dialogs are raised from the ground, wherever they render.</p>
+            <p data-text="prose-muted" className="mt-0.5">Dialogs are raised from the ground, wherever they render.</p>
           </div>
           <Button variant="ghost" data-density="tight" aria-label="Close" onClick={onClose}>
             <X className="size-4" />
@@ -619,8 +640,8 @@ function NewProjectDialog({ onClose, onCreate }: { onClose: () => void; onCreate
             <option>acme/marketing</option>
           </Select>
         </Field>
-        <div data-surface="sunken" className="flex items-center gap-3 rounded-xl p-3">
-          <GitBranch className="size-4 text-ink-faint" />
+        <div data-surface="sunken" data-corner="concentric" className="flex items-center gap-3 p-3">
+          <GitBranch data-text="faint" className="size-4" />
           <span className="flex-1">Deploy on every push to main</span>
           <Badge tone="info">Recommended</Badge>
         </div>

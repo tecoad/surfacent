@@ -1,0 +1,29 @@
+/* The CSS of an app, through the real pipeline: Tailwind, surfacent's plugin at
+   rest, and the CSS surfacent's Vite plugin adds for the prefixed tokens it
+   scans in this folder. Every setting is written out (they are the defaults),
+   so the numbers the tests expect don't move when a default does. */
+@import "tailwindcss";
+@custom-variant selected (&[aria-selected="true"]);
+@plugin "../../../../core/src/tailwind.ts" {
+  surface-ground-min: 0.17;
+  surface-ground-max: 0.97;
+  surface-step: 0.03;
+  surface-chroma: 0.008;
+  surface-hue: 260;
+  surface-highlight: 0.6;
+  surface-motion: 1;
+  surface-up: 60;
+  surface-down: 60;
+  color-accent-hue: 262;
+  color-chroma: 0.19;
+  color-tone: 0.58;
+  color-step-scale: 0.5;
+  color-tint: 0.15;
+  corner-radius: 12;
+  corner-min: 0.66;
+  density-base: 1;
+  density-step: 0.25;
+  density-control: 9;
+  text-size: 14;
+  text-hierarchy: 1.2;
+}

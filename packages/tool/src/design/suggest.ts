@@ -3,9 +3,11 @@
 //
 // A candidate is an element that still carries classes an aspect replaces
 // (each aspect's `find` pattern, the same one the migration prompt uses) or an
-// interactive element without a response. The agent decides; the toolbar only
-// finds and describes.
+// interactive element that doesn't move: no movement in an aspect that has
+// them (`hover:up active:down` in data-surface). The agent decides; the
+// toolbar only finds and describes.
 
+import { parseAttribute } from "surfacent-core";
 import { aspects } from "./aspects";
 import { uniqueSelector } from "./selector";
 import { getElementClasses, identifyElement } from "../utils/element-identification";
@@ -67,7 +69,7 @@ function isFixed(element: HTMLElement): boolean {
   return false;
 }
 
-/** Why an element is a candidate: the classes each aspect would replace, and a missing response. */
+/** Why an element is a candidate: the classes each aspect would replace, and, on an interactive one, no movement. */
 function reasonsFor(element: HTMLElement): string[] {
   const className = typeof element.className === "string" ? element.className : "";
   const reasons: string[] = [];
@@ -77,7 +79,13 @@ function reasonsFor(element: HTMLElement): string[] {
     const matches = [...className.matchAll(new RegExp(`(?:^|\\s)(\\S*?(?:${find})\\S*)`, "g"))].map((match) => match[1]!);
     if (matches.length) reasons.push(`${[...new Set(matches)].join(" ")} (${aspect.key})`);
   }
-  if (element.matches(INTERACTIVE) && !element.hasAttribute("data-response")) reasons.push("interactive, without data-response");
+  if (element.matches(INTERACTIVE)) {
+    for (const aspect of aspects) {
+      if (!aspect.moves) continue;
+      const moves = parseAttribute(aspect, element.getAttribute(aspect.attribute)).tokens.some((token) => token.value.part === "move");
+      if (!moves) reasons.push(`interactive, without a ${aspect.moves.label.toLowerCase()} in ${aspect.attribute}`);
+    }
+  }
   return reasons;
 }
 

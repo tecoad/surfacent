@@ -11,10 +11,14 @@ import type { CssRules } from "../types.ts";
 // Tailwind v4 resolves each spacing utility where it's used, as
 // calc(var(--spacing) * n), and each text size as var(--text-*). A region only
 // redefines those variables; its classes stay as they are. Padding the corners
-// read scales with it, so concentric radii follow.
+// read scales with it, so concentric radii follow. Under a Tailwind prefix the
+// variables are Tailwind's prefixed ones (--tw-spacing): it reads them through
+// Tailwind's --theme(), and writes them under the name `prefix` in the @plugin
+// block gives.
 //
 // Steps are relative: tight inside tight is tighter. Each step multiplies the
-// density of the context by 1 + Step size, or divides it.
+// density of the context by 1 + Step size, or divides it. A region with only
+// prefixed values (`lg:tight`) is as dense as its context until one applies.
 //
 // Heights aren't chosen per component. Every control has one height, the
 // Control height setting (h-(--density-control), size-(--density-control)); a part that divides a
@@ -40,7 +44,7 @@ const STEPS = [
   {
     value: "same",
     label: "Same",
-    when: "The default: leave it unset.",
+    when: "The default: leave it unset. Behind a prefix, it brings a region back to its context's density (tight lg:same).",
     step: 0,
     description: "As dense as its context.",
   },
@@ -63,14 +67,31 @@ const STEPS = [
 /** Tailwind's text sizes, which follow density by its square root. */
 const TEXT = ["xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl", "5xl", "6xl", "7xl", "8xl", "9xl"];
 
-/** How much text follows density, as a power of it: half, so text shrinks less than the space around it. */
-const TEXT_FOLLOWS = 0.5;
+/**
+ * How much text follows a density: by its square root, so text shrinks less
+ * than the space around it. A tight toolbar's spacing is ×0.8, its text ×0.89.
+ */
+export const textScale = (scale: string) => `sqrt(${scale})`;
 /** Density never goes past these, however steps compound. */
 const MIN = 0.5;
 const MAX = 2;
 
-/** The density `step` steps away from the context's. */
-const stepped = (step: number) => `clamp(${MIN}, calc(var(--_density-parent) * pow(calc(1 + var(--config-density-step)), ${step})), ${MAX})`;
+/**
+ * How many regions deep density stays relative, as regions rarely nest: every
+ * level is a rule, which the CSS's size pays for. A region deeper still steps
+ * from the one two levels up, as the deepest one does. The text aspect stops
+ * there too, for the text a region inherits.
+ */
+export const DEPTH = 4;
+
+/** The density `step` steps away from the context's: the context's itself at 0, which the clamp always keeps. */
+const stepped = (step: number) =>
+  step === 0 ? "var(--_density-scale-parent)" : `clamp(${MIN}, calc(var(--_density-scale-parent) * pow(calc(1 + var(--config-density-step)), ${step})), ${MAX})`;
+
+/** What a value sets, whole: the density it steps to from its context. */
+const density = (value: string | null): Record<string, string> => ({
+  "--_density-scale": stepped(STEPS.find((entry) => entry.value === value)?.step ?? 0),
+});
 
 /** Elements people use in a row: they take the control height. Marks (checkbox, radio, switch, slider) don't. */
 const CONTROL =
@@ -140,12 +161,16 @@ function fixedNotes(element: Element): string[] {
 export default defineAspect({
   key: "density",
   label: "Density",
+  // A region keeps its spacing whatever state it's in.
+  inStates: "none",
   why: "Size classes on every control (h-8, px-3, text-sm) make a dense toolbar and a roomy form impossible to change together. Density belongs to a region: everything inside scales with it.",
   description:
     "How much room the element and everything inside take, relative to its context: padding, gaps, control sizes and text. Set it on a region, not on each control.",
   values: STEPS.map(({ value, label, when, description }) => ({ value, label, when, description })),
   ordered: true,
   defaultValue: "same",
+  // With only prefixed values, a region is as dense as its context until one applies.
+  restDefault: "same",
   settings: [
     {
       key: "density-base",
@@ -191,15 +216,15 @@ export default defineAspect({
       "Redefines --spacing and Tailwind's --text-* sizes on <body> from density-base: at 1 nothing changes. Sets --density-control and --density-inset, the height every control takes and its padding inside (h-(--density-control), px-(--density-inset)), wherever density is.",
     migrate: [
       "Remove size props and size variants from components: each keeps one base size, the medium one.",
-      "A small variant becomes data-density=\"tight\": on the region that holds them (a toolbar, a table, a sidebar), or on one control that should recede. A large one becomes `loose`.",
+      "A small variant becomes data-density=\"tight\": on the region that holds them (a toolbar, a table, a sidebar), or on one control that should recede. A large one becomes `loose`. Sizes that change at a breakpoint are a prefix: data-density=\"tight lg:same\".",
       "Keep spacing, sizes and text on Tailwind's scale (p-3, gap-2, size-4); move arbitrary values (h-[34px], p-[13px]) to the nearest step, or they won't follow.",
       "Control heights become h-(--density-control): h-8, h-9 and h-10 on buttons, fields, selects, tabs, menu items and list rows, size-8 or size-9 on icon buttons (size-(--density-control)). Parts with their own height inside a control (h-7 items in a segmented control) become h-full.",
     ],
     find: "\\b(p|px|py|pt|pr|pb|pl|m|mx|my|mt|mr|mb|ml|gap|gap-x|gap-y|w|h|size|min-w|min-h|max-w|max-h|top|right|bottom|left|inset)-\\[[0-9]",
     notes: [
       "Density is a context: set it on the region (a toolbar, a sidebar, a card, a form), not on each control. Everything inside follows it.",
-      "It replaces no classes: padding, gap, size and text classes stay as they are, and scale with it. Keep them on the spacing scale (h-(--density-control), size-4) and text roles: arbitrary values (p-[13px], text-[11px]) don't follow.",
-      "Under a variant, a value's class switches the density (md:density-loose; density-tighter, density-tight, density-same, density-loose, density-looser), like the attribute, relative to the context. The element needs data-density: data-density=\"tight\" class=\"md:density-same\" is tight on small screens.",
+      "It owns no property and replaces no classes: it changes the scale (--spacing and Tailwind's text sizes) that padding, gap, size and text classes read, on the element and inside it, so they stay as they are and scale with it. The text the region inherits is the role around it at the region's density, so plain text in a tight region is data-text=\"body\" there (13px), and text a class sized around it keeps its distance from that role, rescaled by the square root of the change (a class on the region still wins). Keep them on the spacing scale (h-(--density-control), size-4) and text roles: arbitrary values (p-[13px], text-[11px]) don't follow.",
+      "A breakpoint or a state switches the density with a prefix, relative to the context like the value at rest: data-density=\"tight lg:same\" is tight below lg. With only prefixed values (data-density=\"lg:loose\"), the region is as dense as its context until one applies.",
       "Steps are relative to the context: tight inside a tight region is tighter.",
       "Never choose a height. Every control people use in a row (button, field, select, segmented control, tab, menu item, list or nav row, icon button) has the control height: h-(--density-control), or size-(--density-control) when square. There are no small or large sizes: a smaller or larger control is data-density on its region, or on it.",
       "A part that divides a control's surface (a segmented control's items, a button inside a field) fills it: h-full (h-full aspect-square when square). The control's padding sets its size: h-(--density-control) p-1 leaves the control height minus two p-1.",
@@ -209,33 +234,32 @@ export default defineAspect({
     ],
   },
   inspect,
-  // A value under a variant: the density it steps to from the context, on a region.
-  classes: ({ selector: S }) => Object.fromEntries(STEPS.map(({ value, step }) => [`density-${value}`, { [`&${S}`]: { "--_density": stepped(step) } }])),
-  css: ({ selector: S, is }): CssRules => ({
-    ...property("_density", { initial: "1" }),
-    ...property("_density-parent", { inherits: false, initial: "1" }),
+  // A value, whole: the density it steps to from its context.
+  rules: (value): CssRules => density(value.base),
+  css: ({ selector: S, theme }): CssRules => ({
+    ...property("_density-scale", { initial: "1" }),
+    ...property("_density-scale-parent", { inherits: false, initial: "1" }),
 
-    // Tailwind's own scale, read before any region redefines it.
-    ":root": {
-      // Text follows density by its square root: a tight toolbar's spacing is ×0.8, its text ×0.89.
-      "--_density-text": String(TEXT_FOLLOWS),
-      "--_density-spacing": "var(--spacing)",
-      ...Object.fromEntries(TEXT.map((size) => [`--_density-text-${size}`, `var(--text-${size})`])),
-    },
+    // Tailwind's own scale, read before any region redefines it: --theme() is
+    // Tailwind's variable, prefixed or not, and nothing where the theme has none.
+    ":root": { "--_density-spacing": "--theme(--spacing, initial)" },
     // The page has the Density setting; each region steps from what it sits in.
-    body: { "--_density": "var(--config-density-base)" },
-    ...nestingChain({ selector: S, values: { _density: "var(--config-density-base)" } }),
-    ...Object.fromEntries(STEPS.map(({ value, step }) => [is(value), { "--_density": stepped(step) }])),
+    body: { "--_density-scale": "var(--config-density-base)" },
+    ...nestingChain({ selector: S, depth: DEPTH, values: { "_density-scale": "var(--config-density-base)" } }),
+    // A region without a value at rest is as dense as its context. The text it
+    // inherits follows it, as the text aspect says (text.ts).
+    [S]: density("same"),
 
     // Wherever density is set, Tailwind's spacing and text sizes follow it, and
     // so do the control height and its padding inside, the public measures.
     [`body, ${S}`]: {
-      "--spacing": "calc(var(--_density-spacing) * var(--_density))",
-      "--density-control": "calc(var(--spacing) * var(--config-density-control))",
-      "--density-inset": "calc(var(--spacing) * var(--config-density-control) / 3)",
-      ...Object.fromEntries(
-        TEXT.map((size) => [`--text-${size}`, `calc(var(--_density-text-${size}) * pow(var(--_density), var(--_density-text)))`]),
-      ),
+      [theme("--spacing")]: "calc(var(--_density-spacing) * var(--_density-scale))",
+      "--density-control": "calc(var(--_density-spacing) * var(--_density-scale) * var(--config-density-control))",
+      "--density-inset": "calc(var(--_density-spacing) * var(--_density-scale) * var(--config-density-control) / 3)",
+      // How much text follows: by the square root of the density here. Roles read it too.
+      "--_density-text-scale": textScale("var(--_density-scale)"),
+      // Tailwind's text sizes as its theme has them, written in place (`inline`).
+      ...Object.fromEntries(TEXT.map((size) => [theme(`--text-${size}`), `calc(--theme(--text-${size} inline, initial) * var(--_density-text-scale))`])),
     },
   }),
 });

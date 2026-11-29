@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from "react";
-import { CARDS, FILLERS } from "./cards";
+import { CARDS } from "./cards";
 import { useKeys, useWindowWidth } from "./hooks";
 import { SIDEBAR } from "./layout";
 import { Sidebar } from "./Sidebar";
@@ -9,18 +9,19 @@ import Zoom from "./Zoom";
 /** The open card, in the hash: `#/<card>`. */
 const read = () => location.hash.replace(/^#\/?/, "") || null;
 
-// The new demo's board (/demo2): the drafts of the cards in a grid that's
-// always full, at any width (feed cards fill what a row leaves), and a click
-// on one zooms in on it. The toolbar's sidebar (a slot) pushes the page:
-// optional on the grid (S), required while a card is open. Anatomy (A) labels
-// each part with the primitive it will be, and each cell with its card and
-// where it came from: a print of the app, a proposal or a filler. The keys
-// are noted faintly at the bottom left, where the page fades out.
+// The new demo's board (/demo2): the drafts of the cards, one of each kind, in
+// a masonry that's always full at any width (its columns end in cards that
+// show more as they're given room), and a click on one zooms in on it. The
+// toolbar's sidebar (a slot) pushes the page: optional on the grid (S),
+// required while a card is open. Anatomy (A) labels each part with the
+// primitive it will be, and each cell with its card and where it came from: a
+// print of the app, or a proposal. The keys are noted faintly at the bottom
+// left, where the page fades out.
 export default function Demo2() {
   const [openId, setOpenId] = useState(read);
   const [anatomy, setAnatomy] = useState(false);
   const [sidebar, setSidebar] = useState(false);
-  const open = [...CARDS, ...FILLERS].find((card) => card.id === openId) ?? null;
+  const open = CARDS.find((card) => card.id === openId) ?? null;
   const viewport = useWindowWidth();
   const pushed = sidebar || open !== null;
 
@@ -47,7 +48,7 @@ export default function Demo2() {
     if (open) return;
     transition(
       () => setSidebar(!sidebar),
-      () => [...CARDS, ...FILLERS].map((card) => [cellOf(card.id), `cell-${card.id}`] as const),
+      () => CARDS.map((card) => [cellOf(card.id), `cell-${card.id}`] as const),
     );
   };
   useKeys(true, { a: () => setAnatomy((on) => !on), s: toggleSidebar });
@@ -66,9 +67,9 @@ export default function Demo2() {
 
   return (
     <div data-anatomy={anatomy || undefined}>
-      <Zoom cards={CARDS} fillers={FILLERS} pageWidth={viewport - (sidebar ? SIDEBAR : 0)} open={open} setOpen={setOpen} />
-      {/* The page fades into its ground at the bottom edge, under the keys: the ground's own fill, masked. */}
-      <div aria-hidden="true" data-surface="ground" className="pointer-events-none fixed right-(--push) bottom-0 left-0 z-40 h-20 [mask-image:linear-gradient(to_top,rgb(0_0_0/0.9),transparent)]" />
+      <Zoom cards={CARDS} pageWidth={viewport - (sidebar ? SIDEBAR : 0)} open={open} setOpen={setOpen} />
+      {/* The page fades into its ground at the bottom edge, under the keys, as tall as the page's padding: the ground's own fill, masked. */}
+      <div aria-hidden="true" data-surface="ground" className="pointer-events-none fixed right-(--push) bottom-0 left-0 z-40 h-10 [mask-image:linear-gradient(to_top,rgb(0_0_0/0.9),transparent)]" />
       <p data-text="caption-faint" className="pointer-events-none fixed bottom-5 left-10 z-40 flex gap-4">
         {keys.map(([key, label]) => (
           <span key={key}>

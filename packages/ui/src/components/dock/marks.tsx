@@ -14,7 +14,7 @@ export function Badge({ count }: { count: number }) {
       className={cx(
         "pointer-events-none absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-chrome-accent px-1",
         "font-chrome text-[10px]/none font-semibold text-white tabular-nums",
-        "shadow-[0_0_0_2px_#1a1a1a] animate-[swatch-pop_300ms_cubic-bezier(0.34,1.2,0.64,1)]"
+        "shadow-[0_0_0_2px_var(--color-chrome-surface)] animate-[swatch-pop_300ms_cubic-bezier(0.34,1.2,0.64,1)]"
       )}
     >
       {count > 99 ? "99+" : count}
@@ -28,7 +28,7 @@ export function StatusDot({ state, className }: { state: Indicator; className: s
     <span
       aria-hidden="true"
       className={cx(
-        "pointer-events-none absolute size-[7px] rounded-full shadow-[0_0_0_2px_#1a1a1a]",
+        "pointer-events-none absolute size-[7px] rounded-full shadow-[0_0_0_2px_var(--color-chrome-surface)]",
         state === "off" ? "bg-chrome-red" : state === "live" ? "bg-chrome-agent" : "bg-chrome-yellow",
         className
       )}

@@ -44,6 +44,7 @@ import { AspectPicker } from "./aspect-picker";
 import { hasChanges, type AspectChanges } from "./aspects";
 import { DesignPanel } from "./design-panel";
 import { DESIGN_PANELS, type DesignPanelId } from "./design-panels";
+import { useKeptDimmer } from "./dimmer";
 import { DimmerControl } from "./dimmer-control";
 import { MCP_LABEL, type McpState } from "./mcp-state";
 import { usePushPage } from "./push-page";
@@ -380,6 +381,7 @@ export function ToolbarDrawer({
 
   const docked = !settings.settings.drawerMode;
   usePushPage(docked, open, side, DRAWER_WIDTH);
+  useKeptDimmer();
 
   return (
     <ToolDrawer

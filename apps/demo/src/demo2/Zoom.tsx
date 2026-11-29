@@ -74,7 +74,6 @@ function neighbor(board: HTMLElement, id: string, direction: Direction) {
 
 type ZoomProps = {
   cards: readonly CardSpec[];
-  fillers: readonly CardSpec[];
   /** The page's width on the grid: the window's, less the sidebar when it's shown there. */
   pageWidth: number;
   open: CardSpec | null;
@@ -89,7 +88,7 @@ type ZoomProps = {
 // left, and the sidebar covers the rest. The camera moves on the page's curve
 // (--snap, demo2.css). The arrows pan to the nearest card that way and a click
 // on another flies there; Esc or a click on a gap flies back out.
-export default function Zoom({ cards, fillers, pageWidth, open, setOpen }: ZoomProps) {
+export default function Zoom({ cards, pageWidth, open, setOpen }: ZoomProps) {
   const pageRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const [camera, setCamera] = useState("none");
@@ -130,7 +129,7 @@ export default function Zoom({ cards, fillers, pageWidth, open, setOpen }: ZoomP
   return (
     <div
       ref={pageRef}
-      className="overflow-clip px-10 pt-10 pb-24"
+      className="overflow-clip p-10"
       onClick={(event) => {
         if (open && !(event.target as Element).closest("[data-cell]")) setOpen(null);
       }}
@@ -141,7 +140,7 @@ export default function Zoom({ cards, fillers, pageWidth, open, setOpen }: ZoomP
         style={{ transform: camera, width: pageWidth - padding }}
         className="relative origin-top-left transition-transform duration-500 ease-(--snap) motion-reduce:transition-none [&_[data-cell]]:transition-opacity [&_[data-cell]]:duration-300 [&_[data-cell]]:ease-(--snap) [&[data-zoomed]_[data-cell]:not([data-focus])]:opacity-25"
       >
-        <Grid cards={cards} fillers={fillers} width={pageWidth - padding} onOpen={show} focus={open?.id ?? null} />
+        <Grid cards={cards} width={pageWidth - padding} onOpen={show} focus={open?.id ?? null} />
       </div>
     </div>
   );

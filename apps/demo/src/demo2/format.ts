@@ -7,14 +7,14 @@ const dayFormat = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "s
 const usdFormat = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const countFormat = new Intl.NumberFormat("en-US");
 const compactFormat = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 });
-const dateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: zone });
+const monthDayFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: zone });
 
 /** "3:00 PM". */
 export const time = (iso: string) => timeFormat.format(new Date(iso));
 /** "Sun, Nov 29". */
 export const day = (iso: string) => dayFormat.format(new Date(iso));
-/** "Dec 31". */
-export const date = (iso: string) => dateFormat.format(new Date(iso));
+/** "Nov 8". */
+export const monthDay = (iso: string) => monthDayFormat.format(new Date(iso));
 
 /** 0.69 → "69%"; the ends are "<1%" and ">99%", and no price is "–". */
 export function percent(price: number | null) {
@@ -34,14 +34,3 @@ export const signedUsd = (value: number) => `${value > 0 ? "+" : value < 0 ? "�
 export const count = (value: number) => countFormat.format(value);
 /** A volume: "$12.4M". */
 export const volume = (value: number) => compactFormat.format(value);
-
-const NOW = Date.parse("2026-11-29T19:00:00Z");
-
-/** compactTimeAgo, against the demo's fixed now: "18m ago", "3h ago", "1d ago". */
-export function ago(iso: string) {
-  const minutes = Math.round((NOW - Date.parse(iso)) / 60000);
-  if (minutes < 1) return "now";
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  return hours < 24 ? `${hours}h ago` : `${Math.round(hours / 24)}d ago`;
-}

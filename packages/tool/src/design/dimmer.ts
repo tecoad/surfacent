@@ -49,18 +49,28 @@ function apply(value: number) {
 }
 
 /**
+ * Restores the value kept in this browser as soon as the toolbar loads, not
+ * when its slider first shows: the page is at its dimmer before the drawer
+ * opens, so opening it changes nothing.
+ */
+export function useKeptDimmer() {
+  useEffect(() => {
+    const kept = stored();
+    if (kept !== null && Number.isFinite(kept)) apply(kept);
+    else syncPolarity();
+  }, []);
+}
+
+/**
  * The dimmer as the drawer's slider sees it: the page's value, and a setter that
- * writes it. On mount it restores the value kept in this browser; it follows
- * the page when something else moves it (the design panel's ground, a theme
- * class, the system's scheme).
+ * writes it. It follows the page when something else moves it (the design
+ * panel's ground, a theme class, the system's scheme).
  */
 export function useDimmer(): [number, (value: number) => void] {
   const [value, setValue] = useState(readDimmer);
 
   useEffect(() => {
-    const kept = stored();
-    if (kept !== null && Number.isFinite(kept)) apply(kept);
-    else syncPolarity();
+    syncPolarity();
     setValue(readDimmer());
 
     const follow = () => {

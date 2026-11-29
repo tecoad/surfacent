@@ -1,6 +1,10 @@
 // Content for the drafts, shaped like Polymarket US's view models (apps/us):
 // MarketCardVM, TopGame, TradeForm, HeroCard, the order book,
-// PortfolioPositionVM and activities. Only the fields the cards show.
+// PortfolioPositionVM, the deposit flow, settings, the market's info, chat,
+// profile, live vote, search and premade combos. Only the fields the cards
+// show; the samples come from apps/us's fixtures unless a comment says they're
+// the demo's own. The lists run longer than a card shows at its own height:
+// where a column has room, its last card shows more of them.
 // Prices are 0–1 as there, and formatted on screen like formatOddsParts.
 
 type Team = { name: string; abbreviation: string; record: string };
@@ -51,20 +55,36 @@ export const ticket = {
   ],
 };
 
-/** The order book's display rows: price and shares; depth and totals are summed on screen. */
+/** The order book's display rows, from the spread out: price and shares; depth and totals are summed on screen. The demo's own. */
 export const book = {
   outcome: "NE Patriots · Yes",
   asks: [
-    { price: 0.29, size: 1840 },
-    { price: 0.28, size: 920 },
-    { price: 0.27, size: 2410 },
     { price: 0.26, size: 610 },
+    { price: 0.27, size: 2410 },
+    { price: 0.28, size: 920 },
+    { price: 0.29, size: 1840 },
+    { price: 0.3, size: 4120 },
+    { price: 0.31, size: 1350 },
+    { price: 0.32, size: 2780 },
+    { price: 0.33, size: 960 },
+    { price: 0.34, size: 3320 },
+    { price: 0.35, size: 1180 },
+    { price: 0.36, size: 2050 },
+    { price: 0.37, size: 740 },
   ],
   bids: [
     { price: 0.25, size: 1200 },
     { price: 0.24, size: 3050 },
     { price: 0.23, size: 780 },
     { price: 0.22, size: 1990 },
+    { price: 0.21, size: 2640 },
+    { price: 0.2, size: 5100 },
+    { price: 0.19, size: 870 },
+    { price: 0.18, size: 1460 },
+    { price: 0.17, size: 3900 },
+    { price: 0.16, size: 1020 },
+    { price: 0.15, size: 2480 },
+    { price: 0.14, size: 690 },
   ],
   lastPrice: 0.26,
 };
@@ -105,48 +125,135 @@ export const signIn = {
   legal: { text: "By continuing, you agree to Polymarket's legal terms.", link: "Review them here." },
 };
 
-/** PortfolioPositionVM, the numbers before they're labels. */
+/** PortfolioPositionVM, the numbers before they're labels; positions on the board's own markets, the demo's own. */
 export const positions = [
   { id: "nyg", marketTitle: "NY Giants vs IND Colts", sideLabel: "NY Giants", entry: 0.62, current: 0.69, contracts: 150 },
   { id: "nvda", marketTitle: "Jensen Huang Announced Out as NVIDIA CEO Again?", sideLabel: "Dec 31, 2027 · No", entry: 0.74, current: 0.71, contracts: 200 },
   { id: "ne", marketTitle: "Pro Football Playoff Qualifiers", sideLabel: "NE Patriots · Yes", entry: 0.21, current: 0.26, contracts: 400 },
+  { id: "alaska", marketTitle: "Alaska Senate Election Winner", sideLabel: "Mary Peltola", entry: 0.88, current: 0.96, contracts: 120 },
+  { id: "fed", marketTitle: "Fed Rate Cut in 2026?", sideLabel: "No", entry: 0.97, current: 0.98, contracts: 500 },
+  { id: "spurs", marketTitle: "2027 NBA Champion", sideLabel: "San Antonio Spurs", entry: 0.18, current: 0.21, contracts: 300 },
+  { id: "time", marketTitle: "TIME Person of the Year 2026", sideLabel: "Zohran Mamdani", entry: 0.4, current: 0.32, contracts: 100 },
 ];
 
-/** Deposit: the presets, and the deposit flow's methods, the select's list. */
+/** Deposit: the presets, and the deposit flow's methods (their details are the demo's own). */
 export const deposit = {
   presets: [10, 50, 100, 500],
   amount: 50,
   methods: [
     { id: "apple-pay", label: "Apple Pay", detail: "Instant" },
-    { id: "bank", label: "Bank account", detail: "1–3 business days · No fee" },
     { id: "card", label: "Debit card", detail: "Instant" },
+    { id: "bank", label: "Bank account", detail: "1–3 business days · No fee" },
+    { id: "paypal", label: "PayPal", detail: "Instant" },
+    { id: "venmo", label: "Venmo", detail: "Instant" },
+    { id: "wire", label: "Wire transfer", detail: "1 business day" },
     { id: "usdc", label: "USDC", detail: "On Base or Ethereum" },
   ],
   limit: "Daily limit $2,500",
 };
 
-/** The latest activities: a trade, a resolution and a balance change, with their signed values. */
-export const activity = [
-  { id: "a1", activityLabel: "Bought", title: "NY Giants vs IND Colts", badge: "NYG", value: -93, at: "2026-11-29T18:42:00Z", unread: true },
-  { id: "a2", activityLabel: "Won", title: "Pro Football Playoff Qualifiers", badge: "Yes", value: 40, at: "2026-11-29T16:05:00Z", unread: true },
-  { id: "a3", activityLabel: "Deposit", title: "Apple Pay", badge: null, value: 50, at: "2026-11-29T15:30:00Z", unread: false },
-] as const;
 
-/** MarketCardVM for a binary market: the question, Yes's price (its chance), the volume in dollars and the end date. */
-export type Market = { id: string; title: string; price: number; volume: number; endDate: string };
 
-/** Binary markets of the feed, for the board's fillers. */
-export const markets: Market[] = [
-  { id: "fed-dec", title: "Fed decreases interest rates by 25 bps after December meeting?", price: 0.82, volume: 48_200_000, endDate: "2026-12-10T19:00:00Z" },
-  { id: "btc-150k", title: "Bitcoin above $150,000 on December 31?", price: 0.18, volume: 21_700_000, endDate: "2026-12-31T23:59:00Z" },
-  { id: "gta-vi", title: "GTA VI released before June 2027?", price: 0.41, volume: 6_300_000, endDate: "2027-05-31T23:59:00Z" },
-  { id: "eth-flip", title: "Ethereum above $6,000 by end of year?", price: 0.12, volume: 9_800_000, endDate: "2026-12-31T23:59:00Z" },
-  { id: "recession", title: "US recession in 2027?", price: 0.27, volume: 3_400_000, endDate: "2027-12-31T23:59:00Z" },
-  { id: "oscars", title: "Will a streaming film win Best Picture?", price: 0.36, volume: 1_900_000, endDate: "2027-03-14T23:59:00Z" },
-  { id: "chiefs", title: "Kansas City Chiefs make the playoffs?", price: 0.64, volume: 12_100_000, endDate: "2027-01-10T23:59:00Z" },
-  { id: "spacex", title: "SpaceX Starship reaches orbit again in December?", price: 0.71, volume: 2_600_000, endDate: "2026-12-31T23:59:00Z" },
-  { id: "cpi", title: "November CPI above 3.0%?", price: 0.33, volume: 4_700_000, endDate: "2026-12-10T13:30:00Z" },
-  { id: "nba-mvp", title: "Nikola Jokić wins NBA MVP?", price: 0.22, volume: 7_500_000, endDate: "2027-05-20T23:59:00Z" },
-  { id: "ai-model", title: "New frontier AI model released in December?", price: 0.58, volume: 2_200_000, endDate: "2026-12-31T23:59:00Z" },
-  { id: "snow", title: "Snow in New York City on Christmas Day?", price: 0.19, volume: 850_000, endDate: "2026-12-25T23:59:00Z" },
-];
+/** The settings page's preference and privacy rows (Ketch's purposes; Essential is always on). */
+export const settings = {
+  themes: ["System", "Light", "Dark"],
+  oddsFormat: { label: "Price", preview: "67¢" },
+  purposes: [
+    { name: "Essential Services", checked: true, alwaysActive: true },
+    { name: "Data Analytics", checked: false, alwaysActive: false },
+    { name: "Targeted Advertising", checked: false, alwaysActive: false },
+  ],
+};
+
+/** The event page's info: its rules (the demo's own text), the timeline to payout and the FAQ (event-faq.tsx). */
+export const marketInfo = {
+  rules: [
+    "This market resolves to \"Yes\" if the Federal Reserve lowers the target federal funds rate at any meeting before the end of December 31, 2026, ET. Otherwise it resolves to \"No\".",
+    "A cut is any decrease in the upper bound of the target range announced in an FOMC statement. Emergency cuts between meetings count.",
+    "The resolution source is the Federal Reserve's own announcements. If they're unclear, the market waits for the next statement before resolving.",
+  ],
+  steps: [
+    { title: "Event start", description: "Trading is open", done: true },
+    { title: "Market closes", description: "By end of Dec 31, 2026", done: false },
+    { title: "Payout", description: "Usually within 25 min of market closing", done: false },
+  ],
+  faq: [
+    { question: "How are prices determined?", answer: "Prices move with supply and demand as traders buy and sell outcome shares. A price of 60¢ implies the market estimates a 60% chance." },
+    { question: "When does this market resolve?", answer: "The market resolves when the outcome is officially determined, per the resolution rules above. Winning shares redeem at $1." },
+  ],
+};
+
+/**
+ * The event chat's messages, oldest first: the poster, their rank, the
+ * position they hold, and the text with its mentions. The last three are
+ * chat-fixtures.ts's; the ones before them, the demo's own.
+ */
+export const chat = {
+  messages: [
+    { id: "m0a", user: "Rafa", rank: null, position: { label: "BRA", cost: "$85" }, segments: [{ kind: "text", text: "Kickoff in five, who's on Brazil?" }] },
+    { id: "m0b", user: "Lena K", rank: "3", position: null, segments: [{ kind: "text", text: "Fading the favorite again tonight." }] },
+    { id: "m0c", user: "Theo", rank: null, position: { label: "ARG", cost: "$40" }, segments: [{ kind: "mention", text: "@Lena" }, { kind: "text", text: " bold. Argentina's been sharp." }] },
+    { id: "m0d", user: "June", rank: null, position: null, segments: [{ kind: "text", text: "Price hasn't moved since the lineups." }] },
+    { id: "m1", user: "Maya Chen", rank: "500", position: { label: "ARG", cost: "$620" }, segments: [{ kind: "text", text: "Did that move before the whistle?" }] },
+    { id: "m2", user: "Niko V", rank: null, position: { label: "GER", cost: "$1.4K" }, segments: [{ kind: "text", text: "Starting XI just dropped." }] },
+    { id: "m3", user: "Devon", rank: null, position: null, segments: [{ kind: "mention", text: "@Ada" }, { kind: "text", text: " did you see that price jump?" }] },
+  ],
+  unseen: 3,
+  placeholder: "Say something...",
+} as const;
+
+/** A trader's profile header and their last seven days (the profile playground's sample). */
+export const profile = {
+  displayName: "Jordan Miles",
+  username: "ravensfan",
+  joined: "May 2026",
+  verified: true,
+  bio: "Football Sundays, macro Mondays. Mostly NFL and Fed markets.",
+  pnl: 2_481.2,
+  volume: 48_200,
+  followers: 1_240,
+  following: 84,
+  mutuals: { count: 12, previews: ["ana", "bo", "cam"] },
+  week: { pnl: 210, trend: [0, 40, 25, 90, 140, 120, 210], bestDay: { date: "2026-11-08T17:00:00Z", pnl: 90 } },
+};
+
+/** A race with its live vote (the home feed's snapshot): the count so far and each candidate's votes, share and price. */
+export const race = {
+  title: "Alaska Senate Election Winner",
+  rating: "Safe D",
+  percentCounted: 70.15,
+  totalVotes: 213_733,
+  candidates: [
+    { name: "Mary Peltola", party: "D", votes: 102_962, share: 48.17, price: 0.96 },
+    { name: "Dan Sullivan", party: "R", votes: 102_325, share: 47.88, price: 0.07 },
+  ],
+};
+
+/** Search: the browse chips and a query's results (bitcoin, resolved 15-minute markets; past the first four, the demo's own). */
+export const search = {
+  query: "bitcoin",
+  chips: ["Politics", "NBA", "MLB", "ATP", "WTA", "NHL"],
+  results: [
+    { id: "r1", title: "BTC Up or Down 15m", meta: "Oct 11 · 9:00–9:15 PM", outcome: "Up" },
+    { id: "r2", title: "BTC Up or Down 15m", meta: "Oct 11 · 8:45–9:00 PM", outcome: "Down" },
+    { id: "r3", title: "BTC Up or Down 15m", meta: "Oct 11 · 8:30–8:45 PM", outcome: "Up" },
+    { id: "r4", title: "BTC Up or Down 15m", meta: "Oct 11 · 8:15–8:30 PM", outcome: "Up" },
+    { id: "r5", title: "BTC Up or Down Hourly", meta: "Oct 11 · 8 PM", outcome: "Down" },
+    { id: "r6", title: "BTC Up or Down Daily", meta: "Oct 11", outcome: "Up" },
+    { id: "r7", title: "Bitcoin above $120,000 on October 31?", meta: "Oct 31", outcome: "No" },
+    { id: "r8", title: "Bitcoin Reserve Bill Signed in 2026?", meta: "Dec 31", outcome: "No" },
+  ],
+};
+
+/** A premade combo (the NBA capture): its legs with their prices, and what a $10 stake pays. */
+export const combo = {
+  title: "Cavs Grind It Out",
+  legs: [
+    { title: "Cavaliers to win", price: 0.49 },
+    { title: "Peyton Watson 15+ points", price: 0.43 },
+    { title: "Evan Mobley 10+ rebounds", price: 0.46 },
+    { title: "Under 238.5 total points", price: 0.53 },
+  ],
+  stake: 10,
+  payout: 147.33,
+};

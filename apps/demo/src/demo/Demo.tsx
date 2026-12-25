@@ -13,8 +13,6 @@ import Zoom from "./Zoom";
 const read = () => location.hash.replace(/^#\/?/, "") || null;
 /** The page's padding (Zoom's p-10), which the keys sit in. */
 const PADDING = 40;
-/** The toolbar is the dev server's: a build has none, nor its keys. */
-const TOOLBAR = import.meta.env.DEV;
 
 // The demo, the app's page at its root: the cards, one of each kind, in a
 // masonry that's always full at any width (its columns end in cards
@@ -29,7 +27,9 @@ const TOOLBAR = import.meta.env.DEV;
 // Anatomy labeling each with the primitive it is and each cell with its card
 // and where it came from (a print of the app, or a proposal); Surfaced, where
 // the page opens, paints them. The keys are noted faintly at the bottom left,
-// where the page fades out. The page is its main landmark, named by a heading
+// where the page fades out. The published demo has the toolbar too: it changes
+// the page live, and without a dev server it copies a prompt instead of
+// saving. The page is its main landmark, named by a heading
 // only a screen reader sees, each card's heading under it; between the cards,
 // the board (board.ts) has the keys.
 export default function Demo() {
@@ -70,14 +70,13 @@ export default function Demo() {
   };
   // T opens the toolbar and closes it, like its own button and ×: a key it
   // leaves alone open, where D, S, C, X and P are its own. Esc is its own too,
-  // and closing it zooms out; a build, without it, zooms out on Esc here.
+  // and closing it zooms out.
   useShortcut("a", () => {
     const next = nextMode(mode);
     writeMode(next);
     setMode(next);
   });
-  useShortcut(TOOLBAR ? "t" : null, () => onToolbarChange(!toolbarOpen));
-  useShortcut(TOOLBAR ? null : "escape", () => setOpen(null), { when: () => open !== null });
+  useShortcut("t", () => onToolbarChange(!toolbarOpen));
 
   const keys = [
     ...(open
@@ -86,9 +85,9 @@ export default function Demo() {
           ["Esc", "zoom out"],
         ]
       : []),
-    ...(TOOLBAR && toolbarOpen ? [["P", "pick"]] : []),
+    ...(toolbarOpen ? [["P", "pick"]] : []),
     ["A", `· ${MODE_LABEL[mode]}`],
-    ...(TOOLBAR && !open ? [["T", "toolbar"]] : []),
+    ...(!open ? [["T", "toolbar"]] : []),
   ];
 
   return (
@@ -112,7 +111,7 @@ export default function Demo() {
           </span>
         ))}
       </p>
-      {TOOLBAR && <DemoToolbar appName="Demo" open={toolbarOpen} onOpenChange={onToolbarChange} pickOnOpen={false} onPlacementChange={setPlacement} />}
+      <DemoToolbar appName="Demo" open={toolbarOpen} onOpenChange={onToolbarChange} pickOnOpen={false} onPlacementChange={setPlacement} />
     </main>
   );
 }

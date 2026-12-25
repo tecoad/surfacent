@@ -1,45 +1,78 @@
 @import "tailwindcss";
 
-/* Fonts are ds-tool's, the reference for type and proportions. */
+/*
+ * Polymarket US's type: Inter in rsms' own build (Google's drops the
+ * alternates Polymarket's cut is made of), its text at 480 and its strong
+ * text at 580 (`font-medium`), as its Regular and Strong styles; titles keep
+ * the weight their role owns. And its condensed face.
+ */
 @theme {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-weight-medium: 580;
+  --font-sans: InterVariable, ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-condensed: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+/*
+ * Polymarket US's condensed styles, for its loud titles and figures:
+ * Instrument Sans at 80% width and weight 700, in capitals with the case
+ * forms, spaced a little. A title owns its weight and letter spacing, so on
+ * one the face goes on a span inside it.
+ */
+@utility condensed {
+  font-family: var(--font-condensed);
+  font-stretch: 80%;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  font-feature-settings: "case";
 }
 
 /*
  * Surface, corners, spacing… Settings below are edited live by the toolbar.
+ * They start from Polymarket US's look, only as an inspiration: a cool gray
+ * page from #0C0E13 to near white, its brand blue as the accent, 20px cards,
+ * 40px controls, 14px text, short soft shadows. surfacent derives the rest.
  * Apps use `@plugin "surfacent/tailwind"`. The playground points at the
  * source so edits to an aspect hot-reload (Tailwind caches package plugins).
  */
 @plugin "../../../packages/core/src/tailwind.ts" {
-  surface-ground-min: 0.05;
-  surface-ground-max: 0.925;
-  surface-step: 0.081;
-  surface-chroma: 0.008;
-  surface-hue: 99;
-  surface-highlight: 0.68;
-  surface-up: 60;
-  surface-down: 60;
-  color-accent-hue: 262;
-  color-chroma: 0.19;
-  color-tone: 0.58;
+  surface-ground-min: 0.065;
+  surface-ground-max: 0.93;
+  surface-step: 0.042;
+  surface-chroma: 0.003;
+  surface-hue: 242;
+  surface-highlight: 0.73;
+  color-accent-hue: 266;
+  color-chroma: 0.24;
+  color-tone: 0.55;
   color-step-scale: 0.5;
   color-tint: 0.15;
-  corner-radius: 13;
-  corner-min: 0.4;
+  corner-radius: 21;
+  corner-min: 0.6;
   density-base: 1;
   density-step: 0.25;
-  density-control: 9;
-  text-size: 15;
+  density-control: 10;
+  text-size: 14;
   text-hierarchy: 1.2;
-  surface-motion: 2;
+  surface-motion: 0;
   strict: 1;
   surface-light: 90;
-  surface-shadow: 0.5;
-  surface-shadow-distance: 25;
+  surface-shadow: 0.3;
+  surface-shadow-distance: 12;
+}
+
+/*
+ * Polymarket's Inter cut: an open four (cv02), the single-storey a (cv11)
+ * and contextual alternates, everywhere; its tabular one is already the
+ * simple one. The condensed face replaces the list with its own "case".
+ */
+html {
+  font-feature-settings: "cv02", "cv11", "calt";
 }
 
 body {
+  font-weight: 480;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;

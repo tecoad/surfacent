@@ -1,5 +1,0 @@
-/* A part with no paint of its own yet: outlined in faint ink until it has a surface. */
-[data-blank]:not([data-surface]) {
-  outline: 1px dashed color-mix(in oklab, currentColor 48%, transparent);
-  outline-offset: -1px;
-}

@@ -1,0 +1,9 @@
+/*
+ * Wireframe and Anatomy (mode.ts) show each part without paint, outlined in
+ * faint ink where it will paint. The dashes give way to a keyboard's focus
+ * ring. Surfaced has none: the parts paint.
+ */
+:root:is([data-mode="wireframe"], [data-mode="anatomy"]) [data-blank]:not(:focus-visible) {
+  outline: 1px dashed color-mix(in oklab, currentColor 48%, transparent);
+  outline-offset: -1px;
+}

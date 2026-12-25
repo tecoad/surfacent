@@ -1,0 +1,134 @@
+/*
+ * The page's motion runs on one curve, --snap: the toolbar's own (push-page.ts),
+ * an exponential ease-out, quick out of the gate and then a long settle. The
+ * toolbar's drawer pushes the page with it, through a margin on <html>.
+ */
+:root {
+  --snap: cubic-bezier(0.19, 1, 0.22, 1);
+  scrollbar-gutter: stable;
+}
+
+/*
+ * Wireframe and Anatomy (mode.ts) show how the cards are built: surfacent's
+ * paint is off for the page (--config-paint), and icons and images are boxes
+ * of their size, the structure and not the picture: an icon's strokes go and
+ * its box is outlined like a part; an image goes, and the part around it (an
+ * avatar, a thumbnail) draws its box.
+ */
+:root:is([data-mode="wireframe"], [data-mode="anatomy"]) {
+  --config-paint: 0;
+}
+:root:is([data-mode="wireframe"], [data-mode="anatomy"]) svg.lucide {
+  stroke: transparent;
+  outline: 1px dashed color-mix(in oklab, currentColor 48%, transparent);
+  outline-offset: -1px;
+}
+:root:is([data-mode="wireframe"], [data-mode="anatomy"]) img {
+  visibility: hidden;
+}
+
+/*
+ * Anatomy: each part labeled with the primitive it is, each cell with its
+ * card. A redline over the page, in fixed colors like any annotation.
+ */
+:root[data-mode="anatomy"] [data-part]:not(.absolute, .fixed) {
+  position: relative;
+}
+:root[data-mode="anatomy"] [data-part]::after,
+:root[data-mode="anatomy"] [data-cell]::before {
+  position: absolute;
+  z-index: 2;
+  padding: 0 4px;
+  border-radius: 3px;
+  font: 500 10px/15px var(--font-mono);
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  color: white;
+  background: oklch(0.52 0.22 330);
+  pointer-events: none;
+}
+:root[data-mode="anatomy"] [data-part]::after {
+  content: attr(data-part);
+  top: 0;
+  left: 0;
+}
+:root[data-mode="anatomy"] [data-cell]::before {
+  content: attr(data-label);
+  bottom: 100%;
+  left: 0;
+  margin-bottom: 4px;
+  background: oklch(0.42 0.03 260);
+}
+
+/*
+ * The zoom is a transform on the board (Zoom.tsx), which what renders in the
+ * top layer ignores: a select's list and a menu open from inside a card at
+ * the page's size. Zoomed in by the camera's scale (--camera-scale, on the
+ * board, which they inherit), they're the card's size again, and ui-sdk
+ * places them against their trigger at that scale.
+ */
+[data-slot="select-content"],
+[data-slot="menu-content"] {
+  zoom: var(--camera-scale, 1);
+}
+
+/*
+ * A scrolling region fades where it overflows, as apps/us's feeds do: a band
+ * at each edge with more to scroll that way, as deep as that overflow, up to
+ * 24px. Its alpha follows a smoothstep (t²(3−2t)): a straight ramp reads as a
+ * hard edge where it reaches full opacity. ui-sdk's ScrollArea says how far
+ * each edge overflows (--scroll-area-overflow-*) on its root, which the
+ * viewport takes here. A list that keeps room around its items for their
+ * shadows (--fade-room, Growing's) clears it at an edge once anything scrolls
+ * past: the fade starts at the list's own edge, so nothing shows over what's
+ * beside it, like a table's header and its line.
+ */
+[data-slot="scroll-area-viewport"] {
+  --scroll-area-overflow-x-start: inherit;
+  --scroll-area-overflow-x-end: inherit;
+  --scroll-area-overflow-y-start: inherit;
+  --scroll-area-overflow-y-end: inherit;
+  --fade-top: min(24px, var(--scroll-area-overflow-y-start, 0px));
+  --fade-bottom: min(24px, var(--scroll-area-overflow-y-end, 0px));
+  --fade-left: min(24px, var(--scroll-area-overflow-x-start, 0px));
+  --fade-right: min(24px, var(--scroll-area-overflow-x-end, 0px));
+  --room-top: min(var(--fade-room, 0px), var(--scroll-area-overflow-y-start, 0px) * 100);
+  --room-bottom: min(var(--fade-room, 0px), var(--scroll-area-overflow-y-end, 0px) * 100);
+  mask-image:
+    linear-gradient(
+      to bottom,
+      transparent var(--room-top),
+      rgb(0 0 0 / 0.08) calc(var(--room-top) + var(--fade-top) * 0.16),
+      rgb(0 0 0 / 0.26) calc(var(--room-top) + var(--fade-top) * 0.34),
+      rgb(0 0 0 / 0.5) calc(var(--room-top) + var(--fade-top) * 0.5),
+      rgb(0 0 0 / 0.74) calc(var(--room-top) + var(--fade-top) * 0.66),
+      rgb(0 0 0 / 0.92) calc(var(--room-top) + var(--fade-top) * 0.84),
+      black calc(var(--room-top) + var(--fade-top)),
+      black calc(100% - var(--room-bottom) - var(--fade-bottom)),
+      rgb(0 0 0 / 0.92) calc(100% - var(--room-bottom) - var(--fade-bottom) * 0.84),
+      rgb(0 0 0 / 0.74) calc(100% - var(--room-bottom) - var(--fade-bottom) * 0.66),
+      rgb(0 0 0 / 0.5) calc(100% - var(--room-bottom) - var(--fade-bottom) * 0.5),
+      rgb(0 0 0 / 0.26) calc(100% - var(--room-bottom) - var(--fade-bottom) * 0.34),
+      rgb(0 0 0 / 0.08) calc(100% - var(--room-bottom) - var(--fade-bottom) * 0.16),
+      transparent calc(100% - var(--room-bottom))
+    ),
+    linear-gradient(
+      to right,
+      transparent,
+      rgb(0 0 0 / 0.08) calc(var(--fade-left) * 0.16),
+      rgb(0 0 0 / 0.26) calc(var(--fade-left) * 0.34),
+      rgb(0 0 0 / 0.5) calc(var(--fade-left) * 0.5),
+      rgb(0 0 0 / 0.74) calc(var(--fade-left) * 0.66),
+      rgb(0 0 0 / 0.92) calc(var(--fade-left) * 0.84),
+      black var(--fade-left),
+      black calc(100% - var(--fade-right)),
+      rgb(0 0 0 / 0.92) calc(100% - var(--fade-right) * 0.84),
+      rgb(0 0 0 / 0.74) calc(100% - var(--fade-right) * 0.66),
+      rgb(0 0 0 / 0.5) calc(100% - var(--fade-right) * 0.5),
+      rgb(0 0 0 / 0.26) calc(100% - var(--fade-right) * 0.34),
+      rgb(0 0 0 / 0.08) calc(100% - var(--fade-right) * 0.16),
+      transparent
+    );
+  mask-composite: intersect;
+}

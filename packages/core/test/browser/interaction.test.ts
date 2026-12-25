@@ -658,7 +658,8 @@ describe("Interação, near the ink switch", () => {
   /** How far apart the frames read are: a frame at 50fps. */
   const FRAME_MS = 20;
 
-  test("text on a moving surface keeps 4.5:1, muted 3:1 and faint 2:1 on every frame, there and back, at every dimmer", () => {
+  // Some 11s on CI's machines, and past the default 15s on a slow one.
+  test("text on a moving surface keeps 4.5:1, muted 3:1 and faint 2:1 on every frame, there and back, at every dimmer", { timeout: 60_000 }, () => {
     const worst = new Map<string, { ratio: number; at: string }>();
     const note = (key: string, ratio: number, at: string) => {
       if (ratio < (worst.get(key)?.ratio ?? Infinity)) worst.set(key, { ratio, at });

@@ -1,7 +1,7 @@
 import { property } from "../chain.ts";
 import { defineAspect, keptColor } from "../define.ts";
 import { gamutCss, insideCss, type GamutCss } from "../gamut.ts";
-import { hueLift, LIGHT_FILL_Y } from "../theme.ts";
+import { hueLift, LIGHT_FILL_Y, PAINT } from "../theme.ts";
 import type { AspectValue, CssRules, ParsedValue } from "../types.ts";
 import { MATERIAL_AROUND, NEUTRAL, SURFACE_INK } from "./surface.ts";
 
@@ -66,6 +66,13 @@ function materialOf({ base, suffix }: ParsedValue): string {
   if (suffix !== "tint") return hue;
   return base === "accent" ? `calc(${hue} + ${TINT_ID})` : String(Number(hue) + TINT_ID);
 }
+
+/**
+ * The material's number as the page paints (`--config-paint`): the value's at
+ * 1, the neutral's at 0, so nothing is colored and the page shows its
+ * structure. Unset without a value, as the number is.
+ */
+const PAINTED = `calc(var(${PAINT}) * (var(--_color-id) + ${-NEUTRAL.id}) + ${NEUTRAL.id})`;
 
 /** 1 for a tint's number, else 0. */
 const tintOf = (id: string) => `clamp(0, ${id} - ${TINT_ID - 1}, 1)`;
@@ -151,7 +158,7 @@ const ink = (n: string, c: string, gamut: Gamut, hue: string) => `oklch(calc(${n
 
 /** The color a value names where it is, or for the neutral the ink of the surface it's on. */
 const paint = () =>
-  `color-mix(in oklab, ${ink("var(--_color-ink-n)", "var(--_color-ink-c)", OWN, "var(--_color-hue)")} calc(${neutralOf("var(--_color-id)")} * -100% + 100%), var(--_surface-ink))`;
+  `color-mix(in oklab, ${ink("var(--_color-ink-n)", "var(--_color-ink-c)", OWN, "var(--_color-hue)")} calc(${neutralOf("var(--_color-painted)")} * -100% + 100%), var(--_surface-ink))`;
 
 /** What each element works out as a number for what follows: registered, so their formulas aren't copied into everything that reads them. */
 const NUMBERS = [
@@ -365,6 +372,7 @@ export default defineAspect({
     // A value's material number, only where a value applies: not inherited, and
     // no initial value, so whatever follows from it is unset without one.
     "@property --_color-id": { syntax: '"*"', inherits: "false" },
+    "@property --_color-painted": { syntax: '"*"', inherits: "false" },
     "@property --_color-ink-rest": { syntax: '"*"', inherits: "false" },
     // The full ink, which text takes, as a color: where a colored element has
     // no value, its ink is unset and the full ink stays the one around it.
@@ -373,6 +381,10 @@ export default defineAspect({
     // a number, not their whole formula again.
     ...Object.assign({}, ...NUMBERS.map((name) => property(name, { inherits: false, initial: "0" }))),
     ...Object.assign({}, ...[...ACCENT_NUMBERS, PLANE].map((name) => property(name, { initial: "0" }))),
+    // Which side its ink takes and what it's found for: inherited numbers, so
+    // the ink's formula reads them instead of copying theirs.
+    ...property("_color-dark", { initial: "0" }),
+    ...property("_color-fill-y", { initial: "1" }),
     // The accent's gamut and lift, worked out here once with its hue, for every element.
     ":root": {
       "--_color-hue": ACCENT_HUE,
@@ -444,7 +456,8 @@ export default defineAspect({
     // its text, what paints with currentColor and a native control's mark. The
     // neutral's is the ink of the surface it's on. Unset without a value.
     "[data-color]": {
-      "--_color-hue": hueOf("var(--_color-id)"),
+      "--_color-painted": PAINTED,
+      "--_color-hue": hueOf("var(--_color-painted)"),
       "--_color-ink-n": inkLevel(FILL_Y, `var(--_color-ratio, ${TEXT_RATIO})`, "var(--_color-dark)", toneLevel(OWN)),
       "--_color-ink-c": inkChroma("var(--_color-ink-n)", OWN),
       "--_color-ink": paint(),
@@ -455,8 +468,8 @@ export default defineAspect({
     // value's rules; without one, the color around it). The full ink inside
     // is the surface's.
     "[data-color][data-surface]": {
-      "--_surface-material": `var(--_color-id, ${MATERIAL_AROUND})`,
-      "--_surface-ink-own": `color-mix(in oklab, var(--_color-ink, transparent) calc(${tintOf(`var(--_color-id, ${NEUTRAL.id})`)} * 100%), var(--_surface-ink))`,
+      "--_surface-material": `var(--_color-painted, ${MATERIAL_AROUND})`,
+      "--_surface-ink-own": `color-mix(in oklab, var(--_color-ink, transparent) calc(${tintOf(`var(--_color-painted, ${NEUTRAL.id})`)} * 100%), var(--_surface-ink))`,
       "--_surface-ink-rest": "var(--_color-ink-rest, currentColor)",
       "--_surface-ink-full": SURFACE_INK,
     },

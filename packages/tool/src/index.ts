@@ -19,6 +19,7 @@ export { Surfacent } from "./design/surfacent";
 export { aspects, settings, settingGroups, type Aspect, type AspectSetting, type AspectChanges } from "./design/aspects";
 export { PageFeedbackToolbarCSS } from "./components/page-toolbar-css";
 export type { SurfacentProps } from "./components/page-toolbar-css";
+export type { DrawerPlacement } from "./design/host-control";
 
 // Utilities (for building custom UIs)
 export {

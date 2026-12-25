@@ -30,7 +30,7 @@ Every situation goes in the attribute, with Tailwind's prefixes: `data-surface="
 
 The attribute wins: what it owns on its element (a surface's fill, ink, line and shadow, a radius, a text's size and ink) ignores every class, whatever its variant, even with `!important`. Moving to surfacent is adding attributes; the classes they replace stop doing anything. See [Precedence](#precedence).
 
-Every name carries its aspect's, and its shape says what it's for: `data-<aspect>` is what an element is, in every situation, and `--<aspect>-<name>` what a component reads (`h-(--density-control)`). Settings are `--config-<aspect>-<name>` (with `--config-strict`, the one without an aspect), and the rest is internal, `--_<aspect>-<name>`. There are no classes, and what a surface or a color already paints (fills, inks, lines, shadows) has no name at all. The mental model and every name, with every value, are in [packages/core/src/aspects/AGENTS.md](packages/core/src/aspects/AGENTS.md).
+Every name carries its aspect's, and its shape says what it's for: `data-<aspect>` is what an element is, in every situation, and `--<aspect>-<name>` what a component reads (`h-(--density-control)`). Settings are `--config-<aspect>-<name>` (with `--config-strict` and `--config-paint`, the two without an aspect), and the rest is internal, `--_<aspect>-<name>`. There are no classes, and what a surface or a color already paints (fills, inks, lines, shadows) has no name at all. The mental model and every name, with every value, are in [packages/core/src/aspects/AGENTS.md](packages/core/src/aspects/AGENTS.md).
 
 The CSS comes from two places:
 - **The Tailwind plugin** writes the CSS of every value at rest, always, so a value passed through a prop works.
@@ -134,6 +134,9 @@ Open it with the button at the bottom right, or ⌘⇧F. Useful props:
 | `appName` | Your app's name, included in copied prompts. |
 | `endpoint` | The MCP server's URL. Only needed without the Vite plugin. |
 | `onCopy` | Called with the prompt whenever you copy one. |
+| `open`, `onOpenChange` | Drive the drawer from your page: given `open`, the toolbar follows it, and its button, Esc, its × and ⌘⇧F ask through `onOpenChange`. |
+| `pickOnOpen` | Whether opening the drawer starts picking, a click on the page picking the element under it. Defaults to `true`; with `false` the page stays usable until the drawer's pick button or P starts picking, and Esc stops it. |
+| `onPlacementChange` | Called with where the drawer opens: the `side` its button is on, and whether it's `docked` beside the page, which it pushes, or floats over it. |
 
 The exact JSX line of a picked element comes from React's development build, so the agent edits the right element.
 
@@ -248,7 +251,7 @@ The suggestions you accepted are listed as already decided. [MIGRATION.md](MIGRA
 - `sunken`: one step darker than what it sits on, inner shadow.
 - `ground`: back to the page tone, wherever it is nested, inside a colored surface too (`data-color` on the ground itself keeps its color).
 
-Everything is relative to the nearest surface ancestor, never a fixed color: `flat` inside a `raised` card is the card's tone, and a `raised` popover inside it is one more step. A step suffix takes more than one: `raised-2`, `sunken-3` (Steps in the picker: − and +, shown only on `raised` and `sunken`; the composer's level buttons set the same attribute). One step the other way comes back to the tone around the parent: a `raised` fill in a `sunken` track, or a `sunken` footer flush with a `raised` card. That's fine while the parent's padding keeps them apart, like an input in a card. Where the element reaches its parent's edge, the two meet in the same tone, so it needs a second step. The toolbar's picker notes these elements and suggests the step, so nothing is inferred and the attribute always says how far it is.
+Everything is relative to the nearest surface ancestor, never a fixed color: `flat` inside a `raised` card is the card's tone, and a `raised` popover inside it is one more step. A step suffix takes more than one: `raised-2`, `sunken-3` (Steps in the picker: − and +, shown only on `raised` and `sunken`). One step the other way comes back to the tone around the parent: a `raised` fill in a `sunken` track, or a `sunken` footer flush with a `raised` card. That's fine while the parent's padding keeps them apart, like an input in a card. Where the element reaches its parent's edge, the two meet in the same tone, so it needs a second step. The toolbar's picker notes these elements and suggests the step, so nothing is inferred and the attribute always says how far it is.
 
 A position is always measured from the parent, at rest or behind a prefix: `flat md:sunken` is one step below the parent from `md` on, not one below flat, and `flat hover:sunken` is sunken on hover, one step below the parent, with no move.
 
@@ -268,7 +271,7 @@ How a surface answers to people is part of the same attribute, as **moves**: `up
 
 A move starts from wherever the element is, and a prefix replaces only the part it writes, its position or its move: `raised hover:up` stays raised on hover and rises from there, and a tab with `aria-selected:raised` still rises with `hover:up`. Prefer moves for interaction: a position behind `hover:` replaces the position instead, measured from the parent with no move.
 
-Every element moves alike. Without a share, `up` and `down` travel the part of a level set by `surface-up` and `surface-down` (60 by default), so `up` rises 0.6 of a level. `-2` and `-3` travel two and three times as far (`hover:up-2` rises 1.2), and a share after `/`, from 0 to 100, sets the part for one token: `hover:up-2/50` rises 1 level and `active:down-3/100` sinks 3. Write one only where an element must move differently from the rest.
+Every element moves alike: without a share, `up` and `down` travel 60% of a level, so `up` rises 0.6 of a level. `-2` and `-3` travel two and three times as far (`hover:up-2` rises 1.2), and a share after `/`, from 0 to 100, sets the part for one token: `hover:up-2/50` rises 1 level and `active:down-3/100` sinks 3. Write one only where an element must move differently from the rest.
 
 When two moves apply at once, the one Tailwind applies last wins: `active:` comes after `hover:`, so a press sinks. `hover:` only applies on devices that hover, so a tap leaves nothing raised, and a move never applies to a disabled element (`disabled`, `aria-disabled="true"`), nor to anything inside one: a part of a disabled button, an item of an `aria-disabled` menu, anything in a disabled fieldset but its first legend, which HTML leaves enabled (a checkbox there can turn the fieldset on). A part a library marks while it's dragged keeps its move with `data-dragging:down` (Base UI, React Aria), like a slider's thumb, even where the pointer isn't on it.
 
@@ -290,6 +293,14 @@ There's no light and dark theme. The page sits anywhere between its darkest grou
 
 Without it, a dark system starts at 0 and a light one at 100 (`prefers-color-scheme`), and a `dark` class or `data-theme="dark"` on `<html>` pins it to 0. A value on `<html>` wins over both, so an app can give its visitors the slider, adjusted to the light around them instead of a choice between two themes. Ink and native controls follow the ground: below 0.5637, where the page's ink turns light, it's a dark page. An app that also uses `dark:` utilities sets the `dark` class and `color-scheme` while the ground is below that, as the toolbar's dimmer does.
 
+#### Paint
+
+`--config-paint` on `<html>` turns the paint off for the whole page, a wireframe of it, with every attribute kept: at 0, each surface rests like a ghost on its parent's level (no fill, line or shadow), each color is the neutral and each corner is square. Text keeps its roles and inks, legible on the ground behind it, density keeps its scale, borders and dividers keep the hairline, and the page keeps its ground. At 1, the default, everything paints again.
+
+```html
+<html style="--config-paint: 0">
+```
+
 Settings (`@plugin` options, also `--config-<key>` on `:root`):
 
 | Key | Meaning |
@@ -303,8 +314,6 @@ Settings (`@plugin` options, also `--config-<key>` on `:root`):
 | `surface-shadow` | How dark shadows are, the light's strength, cast and inside a recess: 0 (none) to 2, 1 by default. The handle on the light in the pad. |
 | `surface-shadow-distance` | How far the light is: how far the farthest cast layer falls per level of height, 0 to 40px (`--config-surface-shadow-distance: 16px`). Every layer's blur grows with it, so a far light casts a long, soft shadow and a close one a short, crisp one. The light's distance from the surface in the pad. |
 | `surface-motion` | How what the attributes paint eases when it changes: 0 fast (80ms), 1 moderate (160ms, the default), 2 slow (240ms, a little bounce). Springs as CSS `linear()` curves; the variable holds the duration and the curve (`--config-surface-motion: 160ms linear(…)`). |
-| `surface-up` | The part of a level `up` travels without a share after `/`, 0 to 100 (60): every element rises alike. |
-| `surface-down` | The part of a level `down` sinks without a share after `/`, 0 to 100 (60). |
 
 Math borrowed from Ariakit Tailwind: OKLCH relative tones and a lift for raising near-black parents (below 0.13 L steps are hard to see). Ariakit reads the parent layer through even/odd contexts and style container queries; here `nestingChain()` uses exact-depth slots, which need neither: surfaces stay relative 11 deep, shapes 7 and density regions 4 (with the text a region inherits), and an element deeper still measures from the level before the last.
 
@@ -319,7 +328,7 @@ The limits left, each with the worst measured, at the default settings unless na
 - A surface's own ring, and an outline or a checkbox in a resting ghost, on a parent that moves or changes position: 2.43:1 for the first 2 or 3 frames.
 - A new color behind a prefix on a surface: text 4.22:1 and muted 2.96:1 mid-transition.
 - Mid-transition frames can leave sRGB: a channel by up to 0.045 (a solid red ghost's text), and 0.091 at the corners of the settings.
-- With `surface-step` 0.15 and `surface-up` 100 together, a ghost's `up-3` near white (dimmer 60 to 85) lands darker than the page with white text, and crosses its fill easing back: 1.00:1 read every 10ms, 1.22:1 in real frames.
+- With `surface-step` 0.15, a ghost's `up-3/100` near white (dimmer 60 to 85) lands darker than the page with white text, and crosses its fill easing back: 1.00:1 read every 10ms, 1.22:1 in real frames.
 - Near the switch, a press on flat or a ghost moves the tone 2% to 24% of its step, so it shows mostly in its shallow recess (dimmer 49.5 to 55).
 
 ### Color

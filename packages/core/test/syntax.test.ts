@@ -14,7 +14,7 @@ import {
   toggleToken,
   withRest,
 } from "../src/syntax.ts";
-import type { Aspect, AspectDefinition, AspectMoves, AspectSetting, AspectValue, ParsedValue } from "../src/types.ts";
+import type { Aspect, AspectDefinition, AspectMoves, AspectValue, ParsedValue } from "../src/types.ts";
 
 // The syntax of every attribute, read without a design system. The aspects
 // are built here, shaped like the real ones, so these tests don't follow their
@@ -22,7 +22,6 @@ import type { Aspect, AspectDefinition, AspectMoves, AspectSetting, AspectValue,
 
 const words = (...values: string[]): AspectValue[] =>
   values.map((value) => ({ value, label: value, description: `The ${value} word.`, when: `When ${value} fits.` }));
-const share = (key: string): AspectSetting => ({ key, group: "Test", label: key, description: "A move's share.", min: 0, max: 100, step: 1, default: 60 });
 const define = (definition: Partial<AspectDefinition> & Pick<AspectDefinition, "key" | "values">) =>
   defineAspect({ label: definition.key, description: "A test aspect.", why: "It tests the syntax.", agent: {}, css: () => ({}), rules: () => ({}), ...definition });
 
@@ -35,7 +34,7 @@ const surface = define({
     label: "Movement",
     values: words("up", "down"),
     suffixes: words("2", "3"),
-    shares: { up: "surface-up", down: "surface-down" },
+    share: 60,
     when: ':not(:disabled, [aria-disabled="true"])',
     presets: [
       { label: "Hover", token: "hover:up", description: "Rises under the pointer." },
@@ -43,7 +42,6 @@ const surface = define({
       { label: "Press", token: "active:down", description: "Sinks while pressed." },
     ],
   },
-  settings: [share("surface-up"), share("surface-down")],
 });
 const COLORS = ["accent", "neutral", "red", "orange", "amber", "yellow", "lime", "green", "emerald", "teal", "cyan", "blue", "indigo", "violet", "purple", "fuchsia", "pink", "rose"];
 const color = define({
@@ -511,18 +509,16 @@ test("defineAspect checks suffixes, moves and the rest default", () => {
   throws({ values: words("a", "a-b"), suffixes: words("b") }, /"a-b" of "x" reads more than one way/);
   throws({ suffixes: words("a"), suffixesAlone: true }, /"a" of "x" reads more than one way/);
 
-  const moves = (change: Partial<AspectMoves> = {}): AspectMoves => ({ label: "Movement", values: words("up"), suffixes: [], shares: { up: "x-up" }, presets: [], ...change });
-  const settings = [share("x-up")];
-  throws({ moves: moves({ values: [] }), settings }, /has moves but lists none/);
-  throws({ moves: moves({ shares: {} }), settings }, /Move "up" of "x" needs its share in one of its settings/);
-  throws({ moves: moves({ shares: { up: "x-down" } }), settings }, /needs its share/);
-  throws({ moves: moves({ shares: { up: "x-up", down: "x-up" } }), settings }, /Share "down" of "x" isn't one of its moves/);
-  throws({ moves: moves(), settings: [{ ...share("x-up"), max: 1000 }] }, /holds the share of a move, a percentage/);
-  throws({ moves: moves({ values: words("a"), shares: { a: "x-up" } }), settings }, /"a" of "x" reads more than one way/);
-  for (const token of ["up", "hover:a", "hover:up focus:up", "*:up", "hover:up/150"]) {
-    throws({ moves: moves({ presets: [{ label: "Hover", token, description: "Rises." }] }), settings }, /Preset "Hover" of "x" must be one move after a prefix/);
+  const moves = (change: Partial<AspectMoves> = {}): AspectMoves => ({ label: "Movement", values: words("up"), suffixes: [], share: 60, presets: [], ...change });
+  throws({ moves: moves({ values: [] }) }, /has moves but lists none/);
+  for (const share of [-1, 101, 12.5, Number.NaN]) {
+    throws({ moves: moves({ share }) }, /The share the moves of "x" travel without "\/" must be a whole percentage from 0 to 100/);
   }
-  define({ key: "x", values: words("a"), moves: moves({ presets: [{ label: "Hover", token: "hover:up", description: "Rises." }] }), settings });
+  throws({ moves: moves({ values: words("a") }) }, /"a" of "x" reads more than one way/);
+  for (const token of ["up", "hover:a", "hover:up focus:up", "*:up", "hover:up/150"]) {
+    throws({ moves: moves({ presets: [{ label: "Hover", token, description: "Rises." }] }) }, /Preset "Hover" of "x" must be one move after a prefix/);
+  }
+  define({ key: "x", values: words("a"), moves: moves({ presets: [{ label: "Hover", token: "hover:up", description: "Rises." }] }) });
 
   const plain = define({ key: "plain", values: words("a") });
   assert.equal(plain.attribute, "data-plain");

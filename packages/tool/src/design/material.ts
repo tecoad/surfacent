@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { MaterialPaint } from "surfacent-ui";
 import { aspects } from "./aspects";
+import { isLive, LIVE_ATTRIBUTE } from "./live";
 import { previewTry } from "./preview";
 import { pruneCss } from "./token-css";
 
@@ -54,9 +55,12 @@ export function useMaterial(element: Element | null | undefined, attribute: stri
   useEffect(() => {
     if (!reading) return;
     const doc = element.ownerDocument;
-    const again = () => setPage((count) => count + 1);
+    // Not while a setting moves: reading the tiles restyles the page between its steps. Once it settles.
+    const again = () => {
+      if (!isLive()) setPage((count) => count + 1);
+    };
     const observer = new MutationObserver(again);
-    observer.observe(doc.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+    observer.observe(doc.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme", LIVE_ATTRIBUTE] });
     const scheme = matchMedia("(prefers-color-scheme: dark)");
     scheme.addEventListener("change", again);
     return () => {

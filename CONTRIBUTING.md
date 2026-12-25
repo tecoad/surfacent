@@ -4,7 +4,7 @@
 
 ```bash
 npm install
-npm run dev             # the demo on http://localhost:5287/demo/, a small page for suggestion mode on /suggest/, a two-column layout on /composer/, the UI playground on /toolbar/
+npm run dev             # the demo on http://localhost:5287/, the UI playground on /toolbar/
 npm run mcp             # surfacent's server on :4848 for the toolbar, without an agent
 npm run css             # print the CSS the Tailwind plugin adds: the settings on `:root`, each aspect's own and every word at rest, then the easing
 npm run typecheck       # strict tsc for every package and the demo
@@ -44,7 +44,7 @@ The toolbar's MCP page (Settings → MCP) shows that command with this machine's
 | `packages/tool/dev.ts`, `styles.ts` | The toolbar's stylesheets, compiled to strings for its shadow root: SCSS modules, and the Tailwind UI (`src/design/ui.css`) as `virtual:surfacent-ui-css`. The demo compiles them on the fly with `surfacentSource()`; the package build compiles them once. |
 | `packages/mcp` (`surfacent-mcp`) | The MCP server: the toolbar's HTTP routes and the `surfacent_*` tools. Also `surfacent lint` (`src/lint.ts`). |
 | `packages/surfacent` | The published package. tsup bundles the workspaces into `dist/`: the toolbar for the browser (`index.js`), and the Tailwind plugin, the Vite plugin and the CLI for Node. The app's own Tailwind (`tailwindcss`, `@tailwindcss/node`) stays outside, as a peer dependency. |
-| `apps/demo` | Four pages: `/demo` (where `/` goes), a full app UI with many levels of surfaces and a lab per aspect; `/suggest`, a small screen before its migration, for suggestion mode; `/composer` (`src/composer/`), a two-column layout; `/toolbar` (the playground, `src/playground/`), every part of the toolbar's UI in every state, with its code. |
+| `apps/demo` | Two pages: the demo at `/` (`src/demo/`), a board of cards to paint with the toolbar; `/toolbar` (the playground, `src/playground/`), every part of the toolbar's UI in every state, with its code. |
 
 The workspace packages are private, and only `packages/surfacent` is published. The demo uses the sources: `surfacentSource()` compiles the toolbar, and its CSS points at `packages/core/src/tailwind.ts` by relative path, because Tailwind only hot-reloads plugins imported that way. The demo's Vite config loads its own copy of the registry, though: an edit to an aspect's `rules` reaches the words at rest live, and the prefixed tokens after a dev server restart.
 
@@ -53,18 +53,6 @@ The workspace packages are private, and only `packages/surfacent` is published. 
 The toolbar renders in its own shadow root with its own stylesheet. `src/design/ui.css` is compiled with Tailwind, whether or not the app uses Tailwind, and the toolbar puts its `@property` rules in the page's head, since they don't work in a shadow root. The SCSS still used for markers and outlines sits in a `legacy` layer, between Tailwind's preflight and its utilities.
 
 To see the UI's parts, open `/toolbar`, pick one in the sidebar, then a state. Code shows each state as code that compiles.
-
-## The demo's labs
-
-The demo's **Color lab** (top of the page) has no controls: one row per way an element takes a color, each with its live height and paint. The whole palette solid, as a tint and as ink, then the accent on a button, a badge, a soft button and a callout as tints, a switch, a count inside a button, a field, a neutral card, a link and a ghost button. What a row sits on, its color and its state are changed with the toolbar, like anywhere else.
-
-The demo's **States lab** (below the Color lab) is one column, one row per kind of element (raised button, ghost button, flat chip, list row, sunken input, raised card), each with its moves in `data-surface` (`raised hover:up focus-visible:up active:down`, `sunken focus:up`…), its live height (z) and its paint (OKLCH of its fill, or of its ink when it has none). **State** above the card holds every row in Hover, Focus or Press, as its `hover:`, `focus:` or `active:` moves say; rows with no move in that state stay at rest. **Off** hands the rows back to the mouse. **Sits on** changes what the rows sit on (page, card, well or brand), and **Slow motion** stretches the transitions. Up, Down and Motion only act while something moves, so hold a state and move those sliders in the Design panel: the rows follow live.
-
-In the demo, cards, lanes, the menu, the main panel, the workspace button and the usage card have `data-corner="1"`; the switch track and the progress bar are `pill`; the shapes inside them have `data-corner="concentric"`. Only `data-corner` sets a radius: a surface without it keeps its `rounded-*` classes.
-
-The demo's **Corners lab** nests four shapes like the elevation stack, each with a slider over its `data-corner` (Concentric, then a radius of its own from Square to Pill), its live radius and the rule that set it: `own` (a radius of its own), `curve` (the parent's radius minus the padding) or `minimum` (Minimum × the parent's radius, when the padding is too big for the curve). Give a middle level a radius of its own and the levels inside start over from it. Its Padding slider is only the page's: every level has a `p-(--lab-padding)` class, which the corners read like any padding class. The Radius and Minimum sliders are the design settings, the same variables the Design panel edits, so the whole page follows and the panel can save them.
-
-The demo's **Density lab** has three parts. **Steps** shows the same strip of UI (a field, a segmented control, a switch, a badge, buttons) in five regions, one per step, with its density, the height of its Deploy button and its text size. **Text roles** shows every text role at every step, in pixels. **Components** puts a full sheet (heading and text, fields with labels and hints, a select, a textarea, every button variant in both sizes, switches, badges and a table) at a chosen step beside Same. Its sliders are the design settings, the same variables the Design panel edits.
 
 ## The migration prompt
 
@@ -100,7 +88,7 @@ Each aspect brings its part through `agent`:
    - `suffixGroups`: suffixes that exclude one another, like the text's ink: the picker shows chips, one on at most, or a switch for a group of one, like the color's tint. With `appliesTo`, they only go with those values, and the picker shows them only then, like the surface's steps with `raised` and `sunken`. With `ordered`, they form a scale after none (`noneLabel` names it), and the picker steps through it with − and +.
    - `suffixesAlone`: suffixes can stand without a value and keep the one around them, like `data-text="muted"`.
    - `inStates`: what the toolbar's States offer of the aspect: the whole of it when omitted, `"suffixes"` for its suffixes alone (the text's ink: a state changes how text paints, never its size), `"none"` for nothing (density, whose spacing a state shouldn't change, and corners, whose shape rarely does), `"conditions"` for the whole of it only in the states the element is in a while, not in an interaction (the color: an error or a pick, not a hover). The states themselves, the kinds of component and what each state starts with are the toolbar's, in `packages/tool/src/design/states.ts`.
-   - `moves`: values that only come after a prefix and move the element from wherever it is, like the surface's `up` and `down`. Their `suffixes` are the distance (`up-2`); `shares` names, for each move, the setting holding the share of that distance it travels without `/` (0 to 100); `when` is the selector an element must match for a move to apply (not disabled); `presets` are whole tokens, like `hover:up`, that show where each move usually goes in the lint's and the agents' examples. A move is a part of its own: a prefix that writes a move keeps the element's value.
+   - `moves`: values that only come after a prefix and move the element from wherever it is, like the surface's `up` and `down`. Their `suffixes` are the distance (`up-2`); `share` is the part of that distance every move travels without `/`, a whole number from 0 to 100; `when` is the selector an element must match for a move to apply (not disabled); `presets` are whole tokens, like `hover:up`, that show where each move usually goes in the lint's and the agents' examples. A move is a part of its own: a prefix that writes a move keeps the element's value.
    - `toggle`: on settings that are on or off. The panel shows a switch.
    - `colorFields`: settings that are one color's OKLCH channels. The panel shows them as one hex field.
    - `rangeFields`: two settings that are a range's low and high end, like the ground's darkest and lightest tone. The panel shows them as one slider with two thumbs.

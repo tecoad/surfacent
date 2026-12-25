@@ -160,9 +160,10 @@ describe("transition classes on an element the change converts", () => {
 });
 
 describe("saving settings through an agent", () => {
-  it("lists every setting of the registry, the movements' shares included", () => {
-    const prompt = settingsPrompt({ "surface-up": 50, "surface-down": 70, "response-rise": 3 });
-    expect(prompt).toContain("\n  surface-up: 50;\n  surface-down: 70;");
+  it("lists the settings of the registry, and nothing that isn't one (the moves' old shares, the response's)", () => {
+    const prompt = settingsPrompt({ "surface-step": 0.04, "surface-motion": 2, "surface-up": 50, "response-rise": 3 });
+    expect(prompt).toContain("\n  surface-step: 0.04;\n  surface-motion: 2;");
+    expect(prompt).not.toContain("surface-up");
     expect(prompt).not.toContain("response-rise");
   });
 });

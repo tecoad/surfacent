@@ -39,7 +39,7 @@ data-<aspecto>="<valor> <prefixo>:<valor> …"
 - Uma tinta sozinha (`muted`) mantém o papel em volta.
 - **Posição:** `flat` pinta o tom do pai e desenha a linha. Sem posição, o elemento fica como sem o atributo: no nível do pai, sem pintura nem linha. É o botão fantasma: `hover:up active:down`.
 - **Movimento:** `up` e `down` saem de onde o elemento está, por isso valem em qualquer estado: a aba `aria-selected:raised` continua subindo com `hover:up`.
-  - `-2` e `-3` dão a distância em níveis, como nas posições, e `/` a parte dela que o elemento anda. Sem `/`, vale o padrão global (`surface-up`, `surface-down`, 60%), então todo botão se move igual. Com o padrão, `up` sobe 0,6 nível, `up-2` sobe 1,2 e `up-3` sobe 1,8; `up-2/50` sobe 1, e `down-3/100` desce 3.
+  - `-2` e `-3` dão a distância em níveis, como nas posições, e `/` a parte dela que o elemento anda. Sem `/`, anda 60% dela, fixo, então todo botão se move igual. Com o padrão, `up` sobe 0,6 nível, `up-2` sobe 1,2 e `up-3` sobe 1,8; `up-2/50` sobe 1, e `down-3/100` desce 3.
   - `/` só vale em movimento: a posição fica em passos inteiros, que são o ritmo do app.
   - Um movimento sempre leva prefixo: `hover:up`, nunca `up` sozinho.
   - Uma posição depois de um prefixo também se mede do pai: `flat hover:sunken` fica sunken no hover, sem movimento. Para sair de onde está, é `up` ou `down`.
@@ -92,8 +92,7 @@ raio = max(raio da forma − padding da forma, raio da forma × corner-min)
 **Configuração:**
 - `--config-surface-dimmer`, no `<html>`: de 0 (o chão mais escuro) a 100 (o mais claro).
 - `--config-strict`: desliga as escalas do Tailwind que os atributos substituem (cores, raios, tamanhos de texto, sombras).
-- `--config-surface-up` e `--config-surface-down`: a porcentagem de um nível que `up` e `down` andam sem `/`. Padrão: 60.
-- Os settings: `surface-ground-min`, `surface-ground-max`, `surface-step`, `surface-chroma`, `surface-hue`, `surface-highlight`, `surface-motion`, `surface-up`, `surface-down`, `color-accent-hue`, `color-chroma`, `color-tone`, `color-step-scale`, `color-tint`, `corner-radius`, `corner-min`, `density-base`, `density-step`, `density-control`, `text-size`, `text-hierarchy`. Cada um é `--config-<setting>`.
+- Os settings: `surface-ground-min`, `surface-ground-max`, `surface-step`, `surface-chroma`, `surface-hue`, `surface-highlight`, `surface-motion`, `color-accent-hue`, `color-chroma`, `color-tone`, `color-step-scale`, `color-tint`, `corner-radius`, `corner-min`, `density-base`, `density-step`, `density-control`, `text-size`, `text-hierarchy`. Cada um é `--config-<setting>`.
 
 ## Pintado sem escrever nada
 

@@ -2,7 +2,7 @@
 // take the project's prefix (tw:p-4), the attribute's prefixes don't.
 
 import { describe, expect, test } from "vitest";
-import { css, dim, hover, levels, mount, number, SETTINGS, tone } from "./helpers.ts";
+import { css, dim, hover, levels, mount, number, SHARE, tone } from "./helpers.ts";
 import "./fixtures/prefixed.css";
 
 describe("Prefixos no atributo", () => {
@@ -13,7 +13,7 @@ describe("Prefixos no atributo", () => {
     expect(css($("button"), "padding-top")).toBe("16px");
     const resting = tone($("button"));
     await hover($("button"));
-    expect(levels(resting, tone($("button")))).toBeCloseTo(SETTINGS.share, 3);
+    expect(levels(resting, tone($("button")))).toBeCloseTo(SHARE, 3);
   });
 
   // Beyond the row's own expectation, in the same project: the attributes that

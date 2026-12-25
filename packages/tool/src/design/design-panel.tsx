@@ -23,9 +23,10 @@ import {
 import { copyTextToClipboard } from "../utils/clipboard";
 import { cssValue, normalizeSetting, settings, settingVar, type AspectSetting, type ColorField, type LightField, type RangeField } from "./aspects";
 import { panelGroups, type DesignPanelId } from "./design-panels";
+import { writeLive } from "./live";
 import { settingsPrompt } from "./prompt";
 import { formatSetting, HUE_TRACK } from "./setting-format";
-import { clearOverrides, clearOverridesAfterUpdate, ENDPOINT, readPersisted, readVars, root, saveOptions, type Status, type Values } from "./setting-values";
+import { clearOverrides, clearOverridesAfterUpdate, ENDPOINT, readPersisted, readVars, saveOptions, type Status, type Values } from "./setting-values";
 
 /** Served by `surfacent()` from `surfacent/vite` during development. */
 
@@ -264,7 +265,7 @@ export function DesignPanel({ panel, group }: { panel: DesignPanelId; group?: st
 
   const change = (setting: AspectSetting, raw: unknown) => {
     const value = normalizeSetting(setting, raw);
-    root().style.setProperty(settingVar(setting.key), cssValue(setting, value));
+    writeLive(settingVar(setting.key), cssValue(setting, value));
     setValues((previous) => ({ ...previous, [setting.key]: value }));
     setStatus("idle");
   };

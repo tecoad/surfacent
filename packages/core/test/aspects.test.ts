@@ -7,7 +7,6 @@ import {
   defineAspect,
   describeChanges,
   getAspect,
-  getSetting,
   intentError,
   isStrict,
   migrationPrompt,
@@ -62,14 +61,9 @@ test("the registry is surface, color, corner, density and text: the response is 
   assert.equal(getAspect("response"), undefined);
   assert.deepEqual(settings.filter((setting) => setting.key.startsWith("response-")), []);
   assert.match(String(intentError("response", "hover press")), /Unknown aspect "response"/);
-  for (const key of ["surface-up", "surface-down"]) {
-    const setting = getSetting(key)!;
-    assert.equal(setting.aspect, "surface");
-    assert.equal(setting.group, "Surface");
-    assert.deepEqual([setting.min, setting.max, setting.step, setting.default, setting.unit], [0, 100, 1, 60, undefined]);
-    assert.match(setting.description, /"\/"/);
-  }
-  assert.deepEqual(getAspect("surface")!.moves!.shares, { up: "surface-up", down: "surface-down" });
+  // Every move travels the same share without `/`, which no setting changes: one element changes its own with `/`.
+  assert.equal(getAspect("surface")!.moves!.share, 60);
+  assert.deepEqual(settings.filter((setting) => /^surface-(up|down)$/.test(setting.key)), []);
   assert.deepEqual(
     getAspect("surface")!.moves!.presets.map((preset) => preset.token),
     ["hover:up", "focus:up", "active:down"],
@@ -274,25 +268,28 @@ test("a position is measured from the parent, a move from where the element is",
   const surface = aspect("surface");
   // What a position draws follows from its level at rest: it names no shadow.
   // It shows its paint, so its text is its own ink, and so is the full ink
-  // inside, each through what eases where it isn't placed (D14).
+  // inside, each through what eases where it isn't placed (D14). Its numbers
+  // are as much as the page paints: none with --config-paint at 0.
   assert.deepEqual(rules(surface, "raised"), {
-    "--_surface-position": "1",
-    "--_surface-dz-rest": "1",
+    "--_surface-position": "var(--config-paint)",
+    "--_surface-dz-rest": "var(--config-paint)",
     "--_surface-from-ground": "0",
     "--_surface-color": "var(--_surface-ink-own)",
     "--_surface-ink-kept": "var(--_surface-ink-own)",
   });
-  assert.equal(rules(surface, "raised-2")["--_surface-dz-rest"], "2");
-  assert.equal(rules(surface, "sunken-3")["--_surface-dz-rest"], "-3");
+  assert.equal(rules(surface, "raised-2")["--_surface-dz-rest"], "calc(2 * var(--config-paint))");
+  assert.equal(rules(surface, "sunken-3")["--_surface-dz-rest"], "calc(-3 * var(--config-paint))");
   assert.equal(rules(surface, "flat")["--_surface-dz-rest"], "0");
-  assert.equal(rules(surface, "ground")["--_surface-from-ground"], "1");
-  // Without a share, a move goes the setting's share of its levels; with one, exactly that.
+  assert.equal(rules(surface, "ground")["--_surface-from-ground"], "var(--config-paint)");
+  // Without a share, a move goes 60% of its levels; with one, exactly that.
   const dz = (word: string) => surface.rules(read(surface, word), cssContext(surface))["--_surface-dz-move"];
-  assert.equal(dz("up"), "calc(1 * var(--config-surface-up) / 100)");
-  assert.equal(dz("down-2"), "calc(-2 * var(--config-surface-down) / 100)");
-  assert.equal(dz("up-2/50"), "1");
-  assert.equal(dz("up-3/60"), "1.8");
-  assert.equal(dz("down-3/100"), "-3");
+  assert.equal(dz("up"), "calc(0.6 * var(--config-paint))");
+  assert.equal(dz("down-2"), "calc(-1.2 * var(--config-paint))");
+  assert.equal(dz("up-3"), "calc(1.8 * var(--config-paint))");
+  assert.equal(dz("up-2/50"), "var(--config-paint)");
+  assert.equal(dz("up-3/60"), "calc(1.8 * var(--config-paint))");
+  assert.equal(dz("down-3/100"), "calc(-3 * var(--config-paint))");
+  assert.equal(dz("down/0"), "0");
   // Moving, a ghost shows its paint, and its text and the text inside take its ink; at rest it keeps the ink around it.
   assert.equal(rules(surface, "up")["--_surface-ink-kept"], "var(--_surface-ink-own)");
   assert.equal(rules(surface, "up")["--_surface-color"], "var(--_surface-ink-own)");
@@ -337,7 +334,7 @@ test("the attribute wins on what it owns, and only there", () => {
   // Automatic paint stays a default that classes override.
   assert.match(surface, /body \{\n\s+background-color: var\(--_surface-fill\);\n\s+color: var\(--_surface-ink\);/);
   assert.match(surface, /::file-selector-button \{\n\s+border-color: var\(--_surface-edge\);/);
-  assert.match(css("corner"), /border-radius: var\(--_corner-r\) !important;/);
+  assert.match(css("corner"), /border-radius: calc\(var\(--_corner-r\) \* var\(--config-paint\)\) !important;/);
   const text = css("text");
   for (const property of ["font-size", "line-height", "letter-spacing", "color"]) {
     assert.match(text, new RegExp(`\\[data-text\\] \\{[^}]*\\n\\s+${property}: [^;]+ !important;`), property);
@@ -368,7 +365,7 @@ test("the attribute wins on what it owns, and only there", () => {
     /\[data-color\]:not\(\[data-surface\]\) \{\n\s+--_color-fill-y: var\(--_surface-luminance\);\n\s+--_color-dark: max\(0, sign\(var\(--_surface-luminance\) - 0\.179129\)\);\n\s+--_surface-ink-kept: var\(--_color-ink\);\n\s+--_surface-ink-full: var\(--_surface-ink-kept\);\n\s+accent-color: var\(--_color-ink\) !important;/,
   );
   // On a surface it's the material: the surface paints it.
-  assert.match(color, /\[data-color\]\[data-surface\] \{\n\s+--_surface-material: var\(--_color-id, calc\(/);
+  assert.match(color, /\[data-color\]\[data-surface\] \{\n\s+--_surface-material: var\(--_color-painted, calc\(/);
 });
 
 test("the plugin adds no classes: each aspect's own CSS, then its words at rest, in registry order", () => {
@@ -379,10 +376,10 @@ test("the plugin adds no classes: each aspect's own CSS, then its words at rest,
     matchUtilities: (entries: Record<string, unknown>) => utilities.push(...Object.keys(entries)),
     theme: () => ({ px: "1px" }),
   };
-  (tailwind as unknown as (options: Record<string, unknown>) => { handler: (api: unknown) => void })({ "surface-up": 40 }).handler(api);
+  (tailwind as unknown as (options: Record<string, unknown>) => { handler: (api: unknown) => void })({ "surface-step": 0.04 }).handler(api);
   assert.deepEqual(utilities, ["p", "px", "py", "ps", "pe", "pbs", "pbe", "pt", "pr", "pb", "pl"]);
   const [root, ...rest] = bases;
-  assert.equal((root[":root"] as CssRules)["--config-surface-up"], "40");
+  assert.equal((root[":root"] as CssRules)["--config-surface-step"], "0.04");
   assert.equal((root[":root"] as CssRules)["--config-strict"], "0");
   assert.equal(rest.length, aspects.length * 2 + 1);
   for (const [index, entry] of aspects.entries()) {
@@ -485,8 +482,8 @@ test("accepted suggestions appear in the migration prompt, by page", () => {
   });
   assert.match(prompt, /### Elements already decided/);
   assert.match(prompt, /#### \/demo\/\n\n- \*\*button "Deploy"\*\* \(src\/ColorLab\.tsx:49:7\)/);
-  // Every setting goes in the block, the moves' shares too.
-  assert.match(prompt, /\n {2}surface-up: 60;\n {2}surface-down: 60;\n/);
+  // Every setting goes in the block.
+  assert.match(prompt, /\n {2}surface-motion: 1;\n {2}color-accent-hue: 262;\n/);
 });
 
 test("strict turns off the Tailwind scales the aspects replace", () => {

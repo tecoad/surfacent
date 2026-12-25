@@ -116,33 +116,31 @@ describe("a state", () => {
     expect(withMove(surface, "raised hover:up group-hover:up", "hover", null)).toBe("raised group-hover:up");
   });
 
-  it("reads its move as shares of a level, + toward the viewer and − away, its setting's share without /", () => {
-    const shareOf = (move: string) => (move === "up" ? 60 : 50);
-    expect(liftIn(surface, "raised", "hover", shareOf)).toBeNull();
-    expect(liftIn(surface, "raised hover:up", "hover", shareOf)).toBe(60);
-    expect(liftIn(surface, "raised active:down", "active", shareOf)).toBe(-50);
-    expect(liftIn(surface, "raised hover:up/40", "hover", shareOf)).toBe(40);
-    expect(liftIn(surface, "raised hover:up-2/50", "hover", shareOf)).toBe(100);
-    expect(liftIn(surface, "raised hover:down-3", "hover", shareOf)).toBe(-150);
+  it("reads its move as shares of a level, + toward the viewer and − away, 60 without /", () => {
+    expect(liftIn(surface, "raised", "hover")).toBeNull();
+    expect(liftIn(surface, "raised hover:up", "hover")).toBe(60);
+    expect(liftIn(surface, "raised active:down", "active")).toBe(-60);
+    expect(liftIn(surface, "raised hover:up/40", "hover")).toBe(40);
+    expect(liftIn(surface, "raised hover:up-2/50", "hover")).toBe(100);
+    expect(liftIn(surface, "raised hover:down-3", "hover")).toBe(-180);
   });
 
-  it("writes a lift as one level's share, without it where it's the setting's, and no move for null", () => {
-    const shareOf = () => 60;
-    expect(liftWord(surface, 60, shareOf)).toBe("up");
-    expect(liftWord(surface, -30, shareOf)).toBe("down/30");
-    expect(liftWord(surface, 140, shareOf)).toBe("up/100");
-    expect(withLift(surface, "raised hover:up-2 md:flat", "hover", 40, shareOf)).toBe("raised md:flat hover:up/40");
-    expect(withLift(surface, "raised hover:up hover:raised", "hover", null, shareOf)).toBe("raised hover:raised");
-    expect(liftWord(color, 40, shareOf)).toBeNull();
+  it("writes a lift as one level's share, without it where it's every move's, and no move for null", () => {
+    expect(liftWord(surface, 60)).toBe("up");
+    expect(liftWord(surface, -60)).toBe("down");
+    expect(liftWord(surface, -30)).toBe("down/30");
+    expect(liftWord(surface, 140)).toBe("up/100");
+    expect(withLift(surface, "raised hover:up-2 md:flat", "hover", 40)).toBe("raised md:flat hover:up/40");
+    expect(withLift(surface, "raised hover:up hover:raised", "hover", null)).toBe("raised hover:raised");
+    expect(liftWord(color, 40)).toBeNull();
   });
 
   it("writes 0 as a move of no share, so a press holds it where it rests over a hover's rise", () => {
-    const shareOf = () => 60;
-    expect(withLift(surface, "raised hover:up/50 active:down", "active", 0, shareOf)).toBe("raised hover:up/50 active:down/0");
-    expect(liftIn(surface, "raised hover:up/50 active:down/0", "active", shareOf)).toBe(0);
-    expect(Object.is(liftIn(surface, "raised active:down/0", "active", shareOf), 0)).toBe(true);
-    expect(withLift(surface, "raised", "hover", 0, shareOf)).toBe("raised hover:up/0");
-    expect(withLift(surface, "raised hover:up/50", "active", 0, shareOf, "down")).toBe("raised hover:up/50 active:down/0");
+    expect(withLift(surface, "raised hover:up/50 active:down", "active", 0)).toBe("raised hover:up/50 active:down/0");
+    expect(liftIn(surface, "raised hover:up/50 active:down/0", "active")).toBe(0);
+    expect(Object.is(liftIn(surface, "raised active:down/0", "active"), 0)).toBe(true);
+    expect(withLift(surface, "raised", "hover", 0)).toBe("raised hover:up/0");
+    expect(withLift(surface, "raised hover:up/50", "active", 0, "down")).toBe("raised hover:up/50 active:down/0");
   });
 
   it("starts with a word in the part it is", () => {

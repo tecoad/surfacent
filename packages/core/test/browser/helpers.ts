@@ -13,8 +13,6 @@ export const SETTINGS = {
   colorChroma: 0.19,
   /** surface-step: a level, in tone. */
   step: 0.03,
-  /** surface-up and surface-down: the share of a level a move travels without `/`. */
-  share: 0.6,
   /** surface-shadow-distance: how far the farthest cast layer falls per level, in pixels. */
   shadowDistance: 16,
   /** corner-radius, in pixels. */
@@ -23,6 +21,9 @@ export const SETTINGS = {
   /** surface-motion 1, Moderate, in milliseconds. */
   motionMs: 160,
 } as const;
+
+/** The share of a level a move travels without `/`: 60%, on every element. */
+export const SHARE = 0.6;
 
 /** The viewport of the config, which each test starts from. */
 const VIEWPORT = { width: 1024, height: 768 } as const;

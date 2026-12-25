@@ -9,6 +9,7 @@ import {
   cssContext,
   DIMMER,
   moveWords,
+  PAINT,
   parseWord,
   PREFIX,
   lightFields,
@@ -60,7 +61,7 @@ const byName = (rows: string[][]) => new Map(rows.map((cells) => [codes(cells[0]
 const attributeOf = (cell: string | undefined) => aspects.find((aspect) => aspect.attribute === codes(cell)[0]);
 
 const publicVariables = aspects.flatMap((aspect) => Object.keys(aspect.variables));
-const configuration = [DIMMER, STRICT.variable, ...settings.map((setting) => settingVar(setting.key))];
+const configuration = [DIMMER, PAINT, STRICT.variable, ...settings.map((setting) => settingVar(setting.key))];
 const options = [STRICT.option, PREFIX.option, ...settings.map((setting) => setting.key)];
 const strictNamespaces = strictTheme.map((namespace) => `--${namespace}-*`);
 const targetVariants = TARGET_VARIANTS.map((variant) => `${variant}:`);
@@ -218,9 +219,9 @@ test("every custom property the plugin declares or reads is public, configuratio
   const read = new Set([...css.matchAll(/var\((--[\w-]+)/g)].map((match) => match[1]!));
   // Tailwind's own variables, which density follows and a title's weight falls back to.
   const tailwind = /^--(?:spacing|text-(?:xs|sm|base|lg|[2-9]?xl)|tw-[\w-]+)$/;
-  // The draft's shapes: `--config-<aspect>-<name>` (and `--config-strict`), `--_<aspect>-<name>`.
+  // The draft's shapes: `--config-<aspect>-<name>` (and `--config-strict` and `--config-paint`), `--_<aspect>-<name>`.
   const keys = aspects.map((aspect) => aspect.key).join("|");
-  const config = new RegExp(`^--config-(?:(?:${keys})-[a-z0-9-]+|strict)$`);
+  const config = new RegExp(`^--config-(?:(?:${keys})-[a-z0-9-]+|strict|paint)$`);
   const internal = new RegExp(`^--_(?:${keys})-[a-z0-9-]+$`);
   const stray = [...new Set([...declared, ...read])].filter(
     (name) => !internal.test(name) && !(config.test(name) && configuration.includes(name)) && !publicVariables.includes(name) && !tailwind.test(name),
@@ -282,7 +283,7 @@ test("every attribute, setting and public variable is named by its aspect", () =
 });
 
 test("the inventory teaches the attributes alone: no classes and no data-response", () => {
-  // Settings are named like an aspect and one of its words (color-tint, surface-up): they go first.
+  // Settings are named like an aspect and one of its words (color-tint): they go first.
   const prose = options
     .toSorted((a, b) => b.length - a.length)
     .reduce((text, key) => text.replaceAll(key, ""), doc);

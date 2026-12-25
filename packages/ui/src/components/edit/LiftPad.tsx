@@ -150,6 +150,8 @@ export function LiftPad({
         aria-valuenow={shown}
         aria-valuetext={none ? noneLabel : describe(shown)}
         data-dragging={drag !== null ? "" : undefined}
+        // Its drags are its own: a drawer it sits in doesn't take them for a swipe (and the pointer with them).
+        data-base-ui-swipe-ignore
         onKeyDown={keys}
         onPointerDown={(event: PointerEvent<HTMLDivElement>) => {
           if (event.button !== 0) return

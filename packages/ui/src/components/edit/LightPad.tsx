@@ -132,7 +132,11 @@ export function LightPad({
     <div
       role="group"
       aria-label={label}
+      // Its drags are its own: a drawer it sits in doesn't take them for a swipe, which moved the drawer and took the
+      // pointer, so the pad never saw the release and the light kept following it.
+      data-base-ui-swipe-ignore
       onPointerDown={(event) => {
+        if (event.button !== 0) return
         event.currentTarget.setPointerCapture(event.pointerId)
         if ((event.target as Element).closest("[data-strength]")) {
           grab.current = { y: event.clientY, strength: value.strength, side }

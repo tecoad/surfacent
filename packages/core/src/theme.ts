@@ -5,6 +5,14 @@
 /** The dimmer's CSS variable, on <html>: 0 is the darkest ground, 100 the lightest. Configuration, like the settings. */
 export const DIMMER = "--config-surface-dimmer";
 
+/**
+ * Whether the page paints, on <html>: 1 paints, 0 turns off what surfaces,
+ * colors and corners paint, leaving the page's structure, its ground, text and
+ * density: a wireframe of it. The attributes stay, so 1 paints them again.
+ * Configuration with no aspect, like strict, and written by the app, like the dimmer.
+ */
+export const PAINT = "--config-paint";
+
 /** The page's ground tone now, from the ground settings and the dimmer. Internal: the toolbar reads it to keep `dark` in step. */
 export const GROUND = "--_surface-ground";
 

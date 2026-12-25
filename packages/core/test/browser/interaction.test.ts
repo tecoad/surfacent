@@ -1,10 +1,10 @@
 // API-DRAFT.md, "Casos que precisam funcionar" › "Interação": up and down move
-// a surface from wherever it is, by a share of a level (surface-up and
-// surface-down, 60%) or the one after `/`. Measured as levels: the tone a move
-// lands on, from the tone at rest, in steps. Most rows sit half dimmed, so no
-// tone reaches black or white; at the light default (the dimmer at 100, where
-// a light system starts) a raised tone is already white, and a move shows in
-// its elevation: its top-edge light and the shadow it casts.
+// a surface from wherever it is, by 60% of a level or the share after `/`.
+// Measured as levels: the tone a move lands on, from the tone at rest, in
+// steps. Most rows sit half dimmed, so no tone reaches black or white; at the
+// light default (the dimmer at 100, where a light system starts) a raised tone
+// is already white, and a move shows in its elevation: its top-edge light and
+// the shadow it casts.
 
 import { beforeEach, describe, expect, test } from "vitest";
 import { page } from "vitest/browser";
@@ -31,6 +31,7 @@ import {
   release,
   rest,
   SETTINGS,
+  SHARE,
   sameColor,
   settle,
   styleRules,
@@ -87,8 +88,8 @@ describe("Interação", () => {
 
   test('data-surface="raised hover:up", hovered: rises 60% of a level, the global default', async () => {
     const $ = mount(`<button id="button" data-surface="raised hover:up" class="p-4">Publish</button>`);
-    expect.soft(await moved($("button"), () => hover($("button")))).toBeCloseTo(SETTINGS.share, 3);
-    expect(number($("button"), "--_surface-dz-move")).toBeCloseTo(SETTINGS.share, 3);
+    expect.soft(await moved($("button"), () => hover($("button")))).toBeCloseTo(SHARE, 3);
+    expect(number($("button"), "--_surface-dz-move")).toBeCloseTo(SHARE, 3);
   });
 
   test("hover:up-2/50, hovered: rises 1 level", async () => {
@@ -126,7 +127,7 @@ describe("Interação", () => {
   test("hover:up active:down, hovered and pressed: sinks, Tailwind puts active: after hover:", async () => {
     const $ = mount(`<button id="button" data-surface="raised hover:up active:down" class="p-4">Publish</button>`);
     try {
-      expect(await moved($("button"), () => press($("button")))).toBeCloseTo(-SETTINGS.share, 3);
+      expect(await moved($("button"), () => press($("button")))).toBeCloseTo(-SHARE, 3);
     } finally {
       await release();
     }
@@ -136,7 +137,7 @@ describe("Interação", () => {
     const $ = mount(`<button id="tab" role="tab" aria-selected="true" data-surface="hover:up aria-selected:raised" class="p-4">Month</button>`);
     expect.soft(levels(ground(), tone($("tab"))), "selected: raised").toBeCloseTo(1, 3);
     await hover($("tab"));
-    expect(levels(ground(), tone($("tab"))), "selected and hovered: raised, up 0.6").toBeCloseTo(1 + SETTINGS.share, 3);
+    expect(levels(ground(), tone($("tab"))), "selected and hovered: raised, up 0.6").toBeCloseTo(1 + SHARE, 3);
   });
 
   test("data-dragging:down on the thumb, dragged off it: it stays down", async () => {
@@ -153,9 +154,9 @@ describe("Interação", () => {
       await press(thumb);
       thumb.setAttribute("data-dragging", "");
       await moveTo($("away"));
-      expect.soft(levels(resting, tone(thumb)), "pressed on it, dragged off it").toBeCloseTo(-SETTINGS.share, 3);
+      expect.soft(levels(resting, tone(thumb)), "pressed on it, dragged off it").toBeCloseTo(-SHARE, 3);
       await release();
-      expect.soft(levels(resting, tone(thumb)), "released, still dragging").toBeCloseTo(-SETTINGS.share, 3);
+      expect.soft(levels(resting, tone(thumb)), "released, still dragging").toBeCloseTo(-SHARE, 3);
       thumb.removeAttribute("data-dragging");
       expect.soft(levels(resting, tone(thumb)), "the drag ended").toBeCloseTo(0, 3);
       // A slider that captures the pointer on its track: the thumb is neither hovered nor active.
@@ -163,7 +164,7 @@ describe("Interação", () => {
       thumb.setAttribute("data-dragging", "");
       await moveTo($("away"));
       expect.soft(thumb.matches(":active, :hover"), "the thumb itself is neither active nor hovered").toBe(false);
-      expect(levels(resting, tone(thumb)), "dragged from the track").toBeCloseTo(-SETTINGS.share, 3);
+      expect(levels(resting, tone(thumb)), "dragged from the track").toBeCloseTo(-SHARE, 3);
     } finally {
       await release();
     }
@@ -175,7 +176,7 @@ describe("Interação", () => {
         <div id="thumbnail" data-surface="raised group-hover:up" data-corner="1" class="size-12"></div>
         <span id="label">Report</span>
       </a>`);
-    expect(await moved($("thumbnail"), () => hover($("label")))).toBeCloseTo(SETTINGS.share, 3);
+    expect(await moved($("thumbnail"), () => hover($("label")))).toBeCloseTo(SHARE, 3);
   });
 
   test("focus-within:up on a wrapper with an input: rises while the input has focus", () => {
@@ -185,7 +186,7 @@ describe("Interação", () => {
       </label>`);
     const resting = tone($("field"));
     $("input").focus();
-    expect.soft(levels(resting, tone($("field"))), "focused").toBeCloseTo(SETTINGS.share, 3);
+    expect.soft(levels(resting, tone($("field"))), "focused").toBeCloseTo(SHARE, 3);
     $("input").blur();
     expect(levels(resting, tone($("field"))), "blurred").toBeCloseTo(0, 3);
   });
@@ -234,11 +235,11 @@ describe("Interação", () => {
     expect.soft($("legend-button").matches(":disabled"), "HTML leaves the button enabled").toBe(false);
     for (const id of ["legend-button", "legend-part", "legend"]) {
       await rest();
-      expect.soft(await moved($(id), () => hover($(id))), `${id}, hovered`).toBeCloseTo(SETTINGS.share, 3);
+      expect.soft(await moved($(id), () => hover($(id))), `${id}, hovered`).toBeCloseTo(SHARE, 3);
     }
     await rest();
     try {
-      expect(await moved($("legend-button"), () => press($("legend-button"))), "legend-button, pressed").toBeCloseTo(-SETTINGS.share, 3);
+      expect(await moved($("legend-button"), () => press($("legend-button"))), "legend-button, pressed").toBeCloseTo(-SHARE, 3);
     } finally {
       await release();
     }
@@ -263,17 +264,17 @@ describe("Interação", () => {
     expect.soft(sameColor(color(ghost), color(document.body)), `at rest, the text around it: ${css(ghost, "color")}`).toBe(true);
     await hover(ghost);
     expect.soft(color(ghost, "background-color").alpha, "hovered, a fill").toBe(1);
-    expect.soft(levels(ground(), tone(ghost)), "hovered, up from the page").toBeCloseTo(SETTINGS.share, 3);
+    expect.soft(levels(ground(), tone(ghost)), "hovered, up from the page").toBeCloseTo(SHARE, 3);
     // A surface of its level, as flat draws one: the line. Risen above the
     // page (D8), it casts the shadow of a raised surface at that level.
     expect.soft(edgeLine(ghost), `hovered, the line: ${css(ghost, "box-shadow")}`).not.toBeNull();
-    expect.soft(castOffset(ghost), `hovered, the cast shadow of 0.6 levels: ${css(ghost, "box-shadow")}`).toBeCloseTo(SETTINGS.shadowDistance * SETTINGS.share, 2);
+    expect.soft(castOffset(ghost), `hovered, the cast shadow of 0.6 levels: ${css(ghost, "box-shadow")}`).toBeCloseTo(SETTINGS.shadowDistance * SHARE, 2);
     try {
       await press(ghost);
       expect.soft(color(ghost, "background-color").alpha, "pressed, a fill").toBe(1);
       expect.soft(edgeLine(ghost), `pressed, the line: ${css(ghost, "box-shadow")}`).not.toBeNull();
       expect.soft(castOffset(ghost), "pressed, below the page: no cast shadow").toBe(0);
-      expect(levels(ground(), tone(ghost)), "pressed, down from the page").toBeCloseTo(-SETTINGS.share, 3);
+      expect(levels(ground(), tone(ghost)), "pressed, down from the page").toBeCloseTo(-SHARE, 3);
     } finally {
       await release();
     }
@@ -286,10 +287,10 @@ describe("Interação", () => {
       <div id="sunken" data-surface="sunken hover:up" class="mt-4 p-4">Sunken</div>`);
     expect.soft(castOffset($("flat")), `flat at rest casts nothing: ${css($("flat"), "box-shadow")}`).toBe(0);
     await hover($("flat"));
-    expect.soft(number($("flat"), "--_surface-z"), "flat hovered: 0.6 above the page").toBeCloseTo(SETTINGS.share, 3);
-    expect.soft(castOffset($("flat")), `flat hovered: a raised surface's cast at 0.6 (${css($("flat"), "box-shadow")})`).toBeCloseTo(SETTINGS.shadowDistance * SETTINGS.share, 2);
+    expect.soft(number($("flat"), "--_surface-z"), "flat hovered: 0.6 above the page").toBeCloseTo(SHARE, 3);
+    expect.soft(castOffset($("flat")), `flat hovered: a raised surface's cast at 0.6 (${css($("flat"), "box-shadow")})`).toBeCloseTo(SETTINGS.shadowDistance * SHARE, 2);
     await hover($("sunken"));
-    expect.soft(number($("sunken"), "--_surface-z"), "sunken hovered: still below the page").toBeCloseTo(SETTINGS.share - 1, 3);
+    expect.soft(number($("sunken"), "--_surface-z"), "sunken hovered: still below the page").toBeCloseTo(SHARE - 1, 3);
     expect(castOffset($("sunken")), `sunken hovered casts nothing: ${css($("sunken"), "box-shadow")}`).toBe(0);
   });
 
@@ -542,7 +543,7 @@ describe("Interação", () => {
     expect.soft(transitionsOf($("button")).map((transition) => transition.transitionProperty), "no transitions").toEqual([]);
     const fill = getComputedStyle($("button")).backgroundColor;
     expect.soft(fill, "the fill is already where it lands").toBe(css($("button"), "background-color"));
-    expect.soft(levels(resting, tone($("button")))).toBeCloseTo(SETTINGS.share, 3);
+    expect.soft(levels(resting, tone($("button")))).toBeCloseTo(SHARE, 3);
     await hover($("link"));
     expect(transitionsOf($("link")).map((transition) => transition.transitionProperty), "a color: no transitions").toEqual([]);
   });
@@ -582,7 +583,7 @@ describe("Interação, at the light default", () => {
     expect.soft(hovered, "hovered: its paint differs from the card's").not.toEqual(card);
     expect.soft(edgeLine(ghost), `hovered: its line (${hovered.shadow})`).not.toBeNull();
     // D8: 0.6 above the card, which is a level above the page: a raised surface's cast at 1.6.
-    expect.soft(castOffset(ghost), `hovered: the cast shadow of 1.6 levels (${hovered.shadow})`).toBeCloseTo(SETTINGS.shadowDistance * (1 + SETTINGS.share), 2);
+    expect.soft(castOffset(ghost), `hovered: the cast shadow of 1.6 levels (${hovered.shadow})`).toBeCloseTo(SETTINGS.shadowDistance * (1 + SHARE), 2);
     try {
       await press(ghost);
       expect.soft(edgeLine(ghost), `pressed: its line (${css(ghost, "box-shadow")})`).not.toBeNull();
@@ -592,10 +593,10 @@ describe("Interação, at the light default", () => {
     }
   });
 
-  // D8, and the composer's stepper (apps/demo/src/composer/): flat in a white
+  // D8, a stepper's buttons: flat in a white
   // card can't get lighter, so its move up shows as the cast of a raised
   // surface at the level it reaches.
-  test("flat hover:up active:down in a raised surface, the composer's stepper: hovered, it casts like a raised surface at its level; pressed, it sinks", async () => {
+  test("flat hover:up active:down in a raised surface, a stepper's buttons: hovered, it casts like a raised surface at its level; pressed, it sinks", async () => {
     const $ = mount(`
       <div id="column" data-surface="raised" data-corner="1" class="p-8">
         <button id="step" data-surface="flat hover:up active:down" data-corner="concentric" class="grid size-(--density-control) place-items-center">+</button>
@@ -606,8 +607,8 @@ describe("Interação, at the light default", () => {
     expect.soft(castOffset(step), `at rest: no cast shadow (${css(step, "box-shadow")})`).toBe(0);
     await hover(step);
     expect.soft(tone(step), "hovered: still white").toBe(1);
-    expect.soft(number(step, "--_surface-z"), "hovered: 0.6 above the column").toBeCloseTo(1 + SETTINGS.share, 3);
-    expect.soft(castOffset(step), `hovered: a raised surface's cast at 1.6 levels (${css(step, "box-shadow")})`).toBeCloseTo(SETTINGS.shadowDistance * (1 + SETTINGS.share), 2);
+    expect.soft(number(step, "--_surface-z"), "hovered: 0.6 above the column").toBeCloseTo(1 + SHARE, 3);
+    expect.soft(castOffset(step), `hovered: a raised surface's cast at 1.6 levels (${css(step, "box-shadow")})`).toBeCloseTo(SETTINGS.shadowDistance * (1 + SHARE), 2);
     expect.soft(visibleShadows(step).length, "hovered: its contact and cast shadows show").toBeGreaterThan(resting.layers.length);
     try {
       await press(step);

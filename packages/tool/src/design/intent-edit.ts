@@ -108,24 +108,23 @@ export function withMove(aspect: Aspect, raw: string | null, prefix: string, bas
  * A situation's move as one number, how far it takes the element in shares of
  * a level: + for the aspect's first move (toward the viewer), − for its second.
  * Null without a move: the element goes where another situation takes it,
- * while 0 (`active:down/0`) keeps it where it rests. `shareOf` is a move's
- * share without `/`, its setting's.
+ * while 0 (`active:down/0`) keeps it where it rests.
  */
-export function liftIn(aspect: Aspect, raw: string | null, prefix: string, shareOf: (move: string) => number): number | null {
+export function liftIn(aspect: Aspect, raw: string | null, prefix: string): number | null {
   const move = moveIn(aspect, raw, prefix);
   const toward = aspect.moves?.values[0]?.value;
-  if (!move || move.base === null || toward === undefined) return null;
+  if (!move || move.base === null || !aspect.moves || toward === undefined) return null;
   const levels = Number(move.suffix ?? 1) || 1;
   // `|| 0`: a share of 0 down is 0, not -0.
-  return (move.base === toward ? 1 : -1) * levels * (move.share ?? shareOf(move.base)) || 0;
+  return (move.base === toward ? 1 : -1) * levels * (move.share ?? aspect.moves.share) || 0;
 }
 
 /**
  * The word for a move of `lift` shares of a level, up to one: the move alone at
- * its setting's share, else with its share; 0 is `zero` (the first move, by
- * default) with none. Null for an aspect without moves.
+ * the share every move travels, else with its share; 0 is `zero` (the first
+ * move, by default) with none. Null for an aspect without moves.
  */
-export function liftWord(aspect: Aspect, lift: number, shareOf: (move: string) => number, zero?: string): string | null {
+export function liftWord(aspect: Aspect, lift: number, zero?: string): string | null {
   const [toward, away] = aspect.moves?.values ?? [];
   if (lift === 0) {
     const base = zero ?? toward?.value;
@@ -134,7 +133,7 @@ export function liftWord(aspect: Aspect, lift: number, shareOf: (move: string) =
   const base = (lift > 0 ? toward : away)?.value;
   if (base === undefined) return null;
   const share = Math.min(100, Math.abs(Math.round(lift)));
-  return share === shareOf(base) ? base : `${base}/${share}`;
+  return share === aspect.moves?.share ? base : `${base}/${share}`;
 }
 
 /**
@@ -142,9 +141,9 @@ export function liftWord(aspect: Aspect, lift: number, shareOf: (move: string) =
  * other token as written: no move with null, and at 0 the move written there
  * (or `zero`) with no share.
  */
-export function withLift(aspect: Aspect, raw: string | null, prefix: string, lift: number | null, shareOf: (move: string) => number, zero?: string): string | null {
+export function withLift(aspect: Aspect, raw: string | null, prefix: string, lift: number | null, zero?: string): string | null {
   const written = moveIn(aspect, raw, prefix)?.base ?? zero ?? undefined;
-  return withWord(aspect, raw, prefix, "move", lift === null ? null : liftWord(aspect, lift, shareOf, written));
+  return withWord(aspect, raw, prefix, "move", lift === null ? null : liftWord(aspect, lift, written));
 }
 
 /** What writing `word` in a situation leaves: it takes the place of the value or the move there, as it is one. Unchanged for a word the aspect doesn't have. */

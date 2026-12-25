@@ -1,6 +1,7 @@
 import { nestingChain, property } from "../chain.ts";
 import { defineAspect } from "../define.ts";
 import { restToken } from "../syntax.ts";
+import { PAINT } from "../theme.ts";
 import type { AspectValue, CssRules, UtilityHook } from "../types.ts";
 
 // Only data-corner gives an element a radius: no other attribute does, so a
@@ -251,7 +252,8 @@ const corner = defineAspect({
       // Concentric until a value says otherwise.
       ...shape(RADIUS.concentric),
       // Important, so the attribute wins over rounded-* classes, whatever their variant.
-      "border-radius": "var(--_corner-r) !important",
+      // As the page paints (`--config-paint`): square at 0, whatever the shapes around.
+      "border-radius": `calc(var(--_corner-r) * var(${PAINT})) !important`,
     },
   }),
 });

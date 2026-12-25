@@ -3,4 +3,4 @@
 // Vite plugin's routes by itself. A relative path, so its types are bundled in.
 
 export { Surfacent } from "../../tool/src/index";
-export type { SurfacentProps } from "../../tool/src/index";
+export type { DrawerPlacement, SurfacentProps } from "../../tool/src/index";

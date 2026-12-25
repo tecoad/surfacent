@@ -44,7 +44,6 @@ import {
 import { atRest, useMaterial } from "./material";
 import { originalValue } from "./preview";
 import { runtimeNotes } from "./runtime-notes";
-import { readVars } from "./setting-values";
 import { inStates, kindOf, offersIn, prefixFor, STATES, stateOfPrefix, type StateDefinition, type StateKey } from "./states";
 import { onVerdict, verdictCount } from "./token-css";
 
@@ -459,25 +458,20 @@ function AspectRows({
 
   // In a state, its move: how far the element moves from where it rests, in shares of a level, + toward
   // the viewer and − away, dragged on its own slab. Painted as the page paints it at each step, over
-  // what it sits on; a share that's its setting's is written without one (hover:up).
-  const shares = moveShown ? readVars() : null;
-  const shareOf = (move: string) => {
-    const key = moves?.shares[move];
-    return (key !== undefined ? shares?.[key] : undefined) ?? 100;
-  };
+  // what it sits on; the share every move travels is written without one (hover:up).
   const lifted = useMaterial(
     element,
     aspect.attribute,
     moveShown
       ? LIFTS.map((lift) => {
-          const word = lift === 0 ? null : liftWord(aspect, lift, shareOf);
+          const word = lift === 0 ? null : liftWord(aspect, lift);
           return { key: String(lift), value: atRest(current) || null, tried: word ? `${prefix}:${word}` : undefined };
         })
       : null,
   );
   let movement: ReactNode = null;
   if (moveShown && moves && state) {
-    const lift = liftIn(aspect, current, prefix, shareOf);
+    const lift = liftIn(aspect, current, prefix);
     const when = state.definition.label.toLowerCase();
     const moveOf = (raw: string | null) => situationTokens(aspect, raw, prefix).find((token) => token.value.part === "move")?.word ?? null;
     const before = moveOf(source);
@@ -489,10 +483,10 @@ function AspectRows({
       if (value === null) return `Same: while ${when}, it moves as another state says, or stays where it rests.`;
       if (value === 0) return `0%: while ${when}, it stays where it rests, even where another state would move it.`;
       const share = Math.abs(value);
-      const usual = share === shareOf(moves.values[value > 0 ? 0 : 1]?.value ?? "");
+      const usual = share === moves.share;
       return `${nameOf(value)} ${share}%: while ${when}, it moves ${share}% of a level ${value > 0 ? "toward you" : "away"} from where it rests${usual ? ", as far as every element moves" : ""}. Drag it, or press ↑ and ↓.`;
     };
-    const next = (value: number | null) => withLift(aspect, current, prefix, value, shareOf, zero);
+    const next = (value: number | null) => withLift(aspect, current, prefix, value, zero);
     const pad = (
       <div onMouseOver={() => tryOn(`lift ${lift}`, describeLift(lift), current)} onMouseOut={leave} onKeyDown={(event) => event.stopPropagation()}>
         <LiftPad

@@ -98,7 +98,7 @@ describe("showing a token as if its prefix applied", () => {
     const css = situationCss(surface, "hover:up")!;
     expect(css).toMatch(/^@layer base \{ /);
     expect(css).toContain(
-      `[data-surface][data-design-try~="surface:hover:up"]:where(${surface.moves!.when}) { --_surface-dz-move: calc(1 * var(--config-surface-up) / 100);`,
+      `[data-surface][data-design-try~="surface:hover:up"]:where(${surface.moves!.when}) { --_surface-dz-move: calc(0.6 * var(--config-paint));`,
     );
   });
 

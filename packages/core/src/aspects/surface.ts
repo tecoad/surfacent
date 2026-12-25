@@ -2,7 +2,7 @@ import { nestingChain, property } from "../chain.ts";
 import { defineAspect, easesVariable, keptColor } from "../define.ts";
 import { restToken, withRest } from "../syntax.ts";
 import { ENCODED_GAP, insideCss, SRGB } from "../gamut.ts";
-import { CONES, DARK_SELECTOR, DIMMER, LIGHT_FILL_L, LIGHT_FILL_Y, luminance } from "../theme.ts";
+import { CONES, DARK_SELECTOR, DIMMER, LIGHT_FILL_L, LIGHT_FILL_Y, luminance, PAINT } from "../theme.ts";
 import type { AspectValue, CssRules, ParsedValue } from "../types.ts";
 
 // A surface has two parts. Its position (flat, raised, sunken, ground) is
@@ -221,8 +221,8 @@ const EASES = ["background-color", "color", "border-color", "box-shadow"];
 /** The positions that take steps, and the way each one goes. */
 const STEPPED: Record<string, number> = { raised: 1, sunken: -1 };
 
-/** The setting holding each move's share of its distance, without `/`. */
-const SHARES: Record<string, string> = { up: "surface-up", down: "surface-down" };
+/** The share of its distance a move travels without `/`, so every element moves alike: 60% of a level. */
+const SHARE = 60;
 
 const STEPS: AspectValue[] = [
   {
@@ -255,26 +255,33 @@ const DISTANCES: AspectValue[] = [
 ];
 
 /**
+ * A number a position or a move sets, as much as the page paints
+ * (`--config-paint`): all of it at 1; at 0 none, so every surface rests like a
+ * ghost on its parent's level, and its tone, its ink and what sits on it are
+ * the page's, legible on the ground that shows behind them.
+ */
+const painted = (value: string) => (value === "0" ? "0" : value === "1" ? `var(${PAINT})` : `calc(${value} * var(${PAINT}))`);
+
+/**
  * What a position sets, whole: a later situation replaces everything an
  * earlier one set. What it draws follows from its level at rest: raised
  * above its parent, sunken below, flat and ground on its plane (ground
- * starting over from the page, with no line).
+ * starting over from the page, with no line). All of it as the page paints.
  */
 function position(base: string, steps: number): Record<string, string> {
   return {
-    "--_surface-position": "1",
-    "--_surface-dz-rest": String((STEPPED[base] ?? 0) * steps),
+    "--_surface-position": painted("1"),
+    "--_surface-dz-rest": painted(String((STEPPED[base] ?? 0) * steps)),
     // Ground starts over from the page plane, in its material; anything else from its parent.
-    "--_surface-from-ground": base === "ground" ? "1" : "0",
+    "--_surface-from-ground": painted(base === "ground" ? "1" : "0"),
     ...SHOWS,
   };
 }
 
-/** What a move sets: how far it moves the element from its position, in levels. */
+/** What a move sets: how far it moves the element from its position, in levels, as the page paints. */
 function move({ base, suffix, share }: ParsedValue): Record<string, string> {
   const levels = (base === "down" ? -1 : 1) * Number(suffix ?? 1);
-  const dz = share === null ? `calc(${levels} * var(--config-${SHARES[base ?? "up"]}) / 100)` : String((levels * share) / 100);
-  return { "--_surface-dz-move": dz, ...SHOWS };
+  return { "--_surface-dz-move": painted(String((levels * (share ?? SHARE)) / 100)), ...SHOWS };
 }
 
 /** `<div class="h-1.5 w-full">`, for the agent to find the element in source. */
@@ -524,18 +531,18 @@ const surface = defineAspect({
         value: "up",
         label: "Up",
         when: "What people point at or focus: hover:up on buttons, clickable cards and rows, focus:up on fields, focus-within:up on a field's wrapper, group-hover:up on a part that rises with its row.",
-        description: "Rises from wherever it is, whatever its position says: the share of a level the Up setting holds (60%), so every element rises alike.",
+        description: `Rises from wherever it is, whatever its position says: ${SHARE}% of a level, so every element rises alike.`,
       },
       {
         value: "down",
         label: "Down",
         when: "What people press or drag: active:down on buttons, toggles, clickable cards and rows; data-dragging:down on a slider's thumb, so it stays pressed while dragged off it.",
         description:
-          "Sinks from wherever it is, by the share of a level the Down setting holds (60%). A raised surface pushed in casts less and less, and past its parent sinks into a recess as deep as it goes.",
+          `Sinks from wherever it is, by ${SHARE}% of a level, so every element sinks alike. A raised surface pushed in casts less and less, and past its parent sinks into a recess as deep as it goes.`,
       },
     ],
     suffixes: DISTANCES,
-    shares: SHARES,
+    share: SHARE,
     // Nothing moves that can't be used: a disabled element, or anything inside
     // one (a part of a disabled button, an item of a disabled menu, what a
     // disabled fieldset holds), but what HTML leaves enabled there: the
@@ -657,28 +664,6 @@ const surface = defineAspect({
       default: 1,
       options: MOTIONS,
     },
-    {
-      key: "surface-up",
-      group: "Surface",
-      label: "Up",
-      description:
-        "How far up goes without a share after \"/\": the percentage of a level that hover:up, focus:up and every other up travel, so every element rises alike. up-2 and up-3 travel two and three times as far.",
-      min: 0,
-      max: 100,
-      step: 1,
-      default: 60,
-    },
-    {
-      key: "surface-down",
-      group: "Surface",
-      label: "Down",
-      description:
-        "How far down goes without a share after \"/\": the percentage of a level that active:down and every other down sink, so every element sinks alike. down-2 and down-3 sink two and three times as far.",
-      min: 0,
-      max: 100,
-      step: 1,
-      default: 60,
-    },
   ],
   // Where the light is and how strong, edited as one light.
   lightFields: [
@@ -736,7 +721,7 @@ const surface = defineAspect({
       "One step the other way comes back to the tone around the parent: where the element reaches its parent's edge (a slider's fill or thumb in its track, a switch's knob, a sunken footer flush with a raised card), give it two steps (raised-2).",
       "Its moves are up and down, only after a prefix, measured from wherever the element is: data-surface=\"raised hover:up\" stays raised on hover and rises from there. A prefix replaces only the part it writes (the position or the move), so a selected tab, data-surface=\"hover:up active:down aria-selected:raised\", still rises on hover. When two moves apply at once, the one Tailwind applies last wins: active: comes after hover:, so a press sinks. A move changes the element's level, and its tone follows. Above the parent, the top edge is lit and it casts, as far as its height, whatever the position: a raised surface's grow as it rises and shrink as it's pushed in, and flat or a ghost that rises casts like a raised surface at the level it reaches; a sunken one that rises casts nothing until it's above its parent. Below the parent it's a recess as deep as it is: a sunken one's deepens as it sinks and fades as it rises, and a raised one pushed in past its parent sinks into one. Flat keeps its line. Its ink is found on every frame for the fill painted then, dark or light, never a gray between. Near the ink switch a move changes the tone less, so its fill doesn't cross the switch, and a press on flat or a ghost shows there mostly in its shallow recess; where a fill does cross (a position behind a prefix, a still surface on a moving one), the ink changes side on that frame, and black or white keep 4.58:1 there.",
       "Prefer moves for interaction: a move keeps the element's position, while a position behind hover:, focus: or active: replaces it (flat hover:sunken jumps to sunken, measured from the parent, with no move). Attention brings closer, force pushes in: buttons `hover:up active:down`, fields `focus:up`, a field's wrapper `focus-within:up`, a part that rises with its row `group-hover:up`, a slider's thumb `active:down data-dragging:down` (it stays pressed while dragged off it). Moves never apply to a disabled element (disabled, aria-disabled=\"true\") or to anything inside one: a part of a disabled button, an item of an aria-disabled menu, anything in a disabled fieldset but its first legend, which HTML leaves enabled (a checkbox there can turn the fieldset on).",
-      "A move travels the share of its distance the surface-up and surface-down settings hold (60% of a level), so every element moves alike; -2 and -3 take two and three levels (hover:up-2). A share after `/`, 0 to 100, sets it for one element: hover:up-2/50 rises one level. Write a share only where an element must move differently from the rest.",
+      `A move travels ${SHARE}% of its distance, so every element moves alike; -2 and -3 take two and three levels (hover:up-2). A share after \`/\`, 0 to 100, sets it for one element: hover:up-2/50 rises one level. Write a share only where an element must move differently from the rest.`,
       "Without a position, only prefixed tokens (data-surface=\"hover:up active:down\"), the element is a ghost: on its parent's level with no fill, line or shadow, as if it had no attribute, and its text keeps the color around it. While it moves it shows its fill and its line at its new level, as flat draws them, faded in with the move; risen, it casts the shadow of the level it reaches. At rest its text is the color around it, whatever that color is (a data-color, a muted data-text, a class's). While a move shows its fill, its text eases to an ink that reads on both what's behind it and its fill, and leaving the move it eases back to the color around it with its fill, never at once. Ghost buttons, menu items, list rows. A prefixed position paints it in that state: data-surface=\"hover:up active:down aria-[current=page]:raised\" is a raised surface on the current page.",
       "It eases its own paint (background-color, color, border-color, box-shadow) over surface-motion when it changes (a move, a new value behind a prefix, the dimmer), and what sits on it moves with it; nothing eases under prefers-reduced-motion. What its classes change otherwise doesn't ease, as without the attribute. A transition, transition-all, transition-colors or transition-shadow class on it would replace that easing, and so would the duration-*, ease-* and delay-* classes timing them: remove them. A transition-transform or transition-opacity stays while the element animates a transform or opacity, but while it's there the surface's changes don't ease.",
       "Its material is neutral unless data-color is on the same element. A brand fill or text color on it (bg-indigo-600 text-white) does nothing, since it owns the fill, ink and line: the brand becomes data-color on the same element (accent, a hue, or its -tint), or goes. It owns no radius: corners come from data-corner.",
@@ -755,6 +740,8 @@ const surface = defineAspect({
   css: ({ selector: S }): CssRules => ({
     // Where the page sits between its darkest and lightest ground, and the ground there.
     ...property(DIMMER.slice(2), { initial: "100" }),
+    // Whether the page paints: 1, unless the app turns it off on <html>.
+    ...property(PAINT.slice(2), { initial: "1" }),
     ...property("_surface-ground", { initial: "1" }),
     ...property("_surface-l", { initial: "1" }),
     // The tone its level gives it, which `--_surface-l` takes.
@@ -788,10 +775,23 @@ const surface = defineAspect({
     ...property("_surface-y-ink", { inherits: false, initial: "1" }),
     // The full ink a ghost keeps inside, which eases with its text.
     ...property("_surface-ink-kept", { syntax: "<color>", initial: "black" }),
+    // Its ink and edge and what they're found from, worked out once on each
+    // surface. Unregistered, their formulas would be copied into everything
+    // that reads them (the edge into every element's border color) and worked
+    // out again there, on every element, each time a setting changes.
+    ...Object.assign(
+      {},
+      ...["_surface-light", "_surface-ink-l", "_surface-ink-c", "_surface-line", "_surface-base", "_surface-delta", "_surface-ink-l-rest", "_surface-limit"].map(
+        (name) => property(name, { initial: "0" }),
+      ),
+    ),
+    ...property("_surface-ink", { syntax: "<color>", initial: "black" }),
+    ...property("_surface-edge", { syntax: "<color>", initial: "transparent" }),
 
     ":root": {
       "color-scheme": "light",
       [DIMMER]: "100",
+      [PAINT]: "1",
       "--_surface-ground": `calc(var(--config-surface-ground-min) + (var(--config-surface-ground-max) - var(--config-surface-ground-min)) * var(${DIMMER}) / 100)`,
       "--_surface-l": "var(--_surface-ground)",
       "--_surface-l-target": "var(--_surface-ground)",

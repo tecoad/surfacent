@@ -311,29 +311,38 @@
     scale: 0.92;
   }
 
-  /* Two strokes and a dot cross into an ×. */
+  /* The S, lit from above: its facets that face up take the glyph's color, and
+     its face, sides and the facets that face down take less of it, mixed into
+     the surface it sits on. As the toolbar opens, the S turns away and an ×
+     turns in. */
   .dock-glyph {
-    overflow: visible;
     transition: scale 0.1s ease;
   }
-  .dock-glyph :is(path, circle) {
-    transform-box: fill-box;
+  .dock-glyph-lit {
+    fill: currentColor;
+  }
+  .dock-glyph-face {
+    stroke: color-mix(in srgb, currentColor 72%, var(--color-chrome-surface));
+  }
+  .dock-glyph-side {
+    stroke: color-mix(in srgb, currentColor 45%, var(--color-chrome-surface));
+  }
+  .dock-glyph-shade {
+    fill: color-mix(in srgb, currentColor 20%, var(--color-chrome-surface));
+  }
+  .dock-glyph :is(.dock-glyph-s, .dock-glyph-x) {
+    transform-box: view-box;
     transform-origin: center;
     transition:
       transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
       opacity 0.16s ease;
   }
-  .dock-glyph :is(.dock-glyph-top, .dock-glyph-bottom) {
-    vector-effect: non-scaling-stroke;
+  .dock-glyph[data-open] .dock-glyph-s {
+    transform: rotate(45deg) scale(0.5);
+    opacity: 0;
   }
-  .dock-glyph[data-open] .dock-glyph-top {
-    transform: translate(2.25px, 3px) rotate(45deg) scaleX(1.412);
-  }
-  .dock-glyph[data-open] .dock-glyph-bottom {
-    transform: translateY(-3px) rotate(-45deg) scaleX(0.923);
-  }
-  .dock-glyph[data-open] .dock-glyph-dot {
-    transform: scale(0);
+  .dock-glyph:not([data-open]) .dock-glyph-x {
+    transform: rotate(-45deg) scale(0.5);
     opacity: 0;
   }
 }

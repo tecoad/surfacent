@@ -39,7 +39,8 @@ export function ToolDrawer({
   side: "left" | "right"
   /** Flush against the window's edge, for a page that makes room beside it, instead of floating over it. */
   docked?: boolean
-  title: string
+  /** Its name: text, or a mark that carries its own label. */
+  title: ReactNode
   /** Beside the title: a state, like a connection's. */
   status?: ReactNode
   /** Icon buttons before the ×. */

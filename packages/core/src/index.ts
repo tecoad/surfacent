@@ -25,7 +25,7 @@ export type * from "./types.ts";
 export * from "./syntax.ts";
 export { defineAspect } from "./define.ts";
 export { nestingChain, property } from "./chain.ts";
-export { DARK_SELECTOR, DIMMER, GROUND, LIGHT_FILL_L } from "./theme.ts";
+export { DARK_SELECTOR, DIMMER, GROUND, LIGHT_FILL_L, PAINT } from "./theme.ts";
 
 /**
  * The layers of the tool, in the order they appear in the UI and in prompts.
@@ -469,8 +469,7 @@ export function agentGuide(keys: readonly string[] = aspects.map((aspect) => asp
       for (const option of moves.suffixes) {
         guide += `- \`-${option.value}\` after a move (\`${first}-${option.value}\`): ${option.description} When: ${option.when}\n`;
       }
-      const shares = Object.entries(moves.shares).map(([move, setting]) => `\`${setting}\` for ${move}`);
-      guide += `- \`/<share>\` after a move (\`${first}${moves.suffixes[0] ? `-${moves.suffixes[0].value}` : ""}/50\`): the share of its distance it travels, 0 to 100. Without one, the setting's (${list(shares, "and")}), the same for every element.\n`;
+      guide += `- \`/<share>\` after a move (\`${first}${moves.suffixes[0] ? `-${moves.suffixes[0].value}` : ""}/50\`): the share of its distance it travels, 0 to 100. Without one, ${moves.share}%, the same for every element.\n`;
     }
     guide += `- With only prefixed values: ${aspect.restDefault ? `\`${aspect.restDefault}\` until one applies` : "what its context gives until one applies"}.\n`;
     for (const note of aspect.agent.notes ?? []) guide += `- ${note}\n`;

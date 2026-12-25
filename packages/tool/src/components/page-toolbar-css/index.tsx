@@ -68,6 +68,7 @@ import { findCandidates } from "../../design/suggest";
 import { SuggestBar, type SuggestState } from "../../design/suggest-bar";
 import { uniqueSelector } from "../../design/selector";
 import { readCorner, writeCorner } from "../../design/corner";
+import { useOpenState, usePicking, useReportPlacement, type DrawerPlacement } from "../../design/host-control";
 import { ToolbarDrawer, type DrawerSection, type ElementEditing } from "../../design/toolbar-drawer";
 
 // The SCSS the toolbar still uses, in the `legacy` layer that src/design/ui.css places
@@ -227,6 +228,14 @@ export type PageFeedbackToolbarCSSProps = {
   onOpenSource?: (sourceFile: string) => void;
   /** Mount inside a host modal/popover to share its focus and top layer. Defaults to document.body. */
   portalContainer?: HTMLElement | ShadowRoot | null;
+  /** Opens the drawer, or closes it, from the host page. Given, the toolbar follows it: its button, Esc, its × and ⌘⇧F ask through onOpenChange. */
+  open?: boolean;
+  /** Called when the drawer opens or closes, or would, with `open` given. */
+  onOpenChange?: (open: boolean) => void;
+  /** Whether opening the drawer starts picking: a click on the page picks the element under it. Defaults to true; false leaves the page usable until the drawer's pick button or P starts picking. */
+  pickOnOpen?: boolean;
+  /** Called with where the drawer opens, on mount and whenever that changes: the side its button is on, and whether it docks beside the page (which makes room for it) or floats over it. */
+  onPlacementChange?: (placement: DrawerPlacement) => void;
 };
 
 /** Alias for PageFeedbackToolbarCSSProps */
@@ -256,7 +265,7 @@ function usePageProperties(css: string) {
 export function PageFeedbackToolbarCSS(props: PageFeedbackToolbarCSSProps = {}) {
   usePageProperties(uiProperties);
   const pathname = usePagePath(props.useHashLocation ?? false);
-  const activeState = useState(false);
+  const activeState = useOpenState(props.open, props.onOpenChange);
   const portalHost = useFeedbackPortal(props.portalContainer);
   if (!portalHost) return null;
   return createPortal(<PageFeedbackToolbarForRoute
@@ -288,12 +297,15 @@ function PageFeedbackToolbarForRoute({
   sessionId: initialSessionId,
   onSessionCreated,
   className: userClassName,
+  onPlacementChange,
+  pickOnOpen = true,
 }: PageFeedbackToolbarCSSProps & {
   pathname: string;
   activeState: [boolean, Dispatch<SetStateAction<boolean>>];
   portalHost: HTMLDivElement;
 }) {
   const [isActive, setIsActive] = activeState;
+  const [picking, setPicking] = usePicking(isActive, pickOnOpen);
   const [, updateFrameScroll] = useState(0);
   // This owns live subscriptions, so its lifetime must survive memo-cache
   // invalidation during a development refresh.
@@ -480,6 +492,8 @@ function PageFeedbackToolbarForRoute({
       return DEFAULT_SETTINGS;
     }
   });
+
+  useReportPlacement({ side: cornerSide(corner), docked: !settings.drawerMode }, onPlacementChange);
 
   const updateSettings = useCallback((patch: Partial<ToolbarSettings>) => {
     setSettings(current => ({ ...current, ...patch }));
@@ -798,13 +812,17 @@ function PageFeedbackToolbarForRoute({
       setPendingAnnotation(null);
       setEditingAnnotation(null);
       setEditingTargetElement(null);
-      setHoverInfo(null);
     }
   }, [isActive]);
 
+  // The highlight follows the pointer only while picking.
+  useEffect(() => {
+    if (!picking) setHoverInfo(null);
+  }, [picking]);
+
   // Custom cursor
   useEffect(() => {
-    if (!isActive) return;
+    if (!picking) return;
 
     const textElementsSelector = [
       "p", "span", "h1", "h2", "h3", "h4", "h5", "h6",
@@ -829,12 +847,12 @@ function PageFeedbackToolbarForRoute({
       const existingStyle = document.getElementById("surfacent-cursor");
       if (existingStyle) existingStyle.remove();
     };
-  }, [isActive]);
+  }, [picking]);
 
 
   // Re-evaluate the same point when the deep-selection modifier changes.
   useEffect(() => {
-    if (!isActive || pendingAnnotation || editingAnnotation) return;
+    if (!picking || pendingAnnotation || editingAnnotation) return;
     let lastMouse: { x: number; y: number } | null = null;
     const evaluateHover = (x: number, y: number, piercing: boolean) => {
       const normalElement = deepElementFromPoint(x, y);
@@ -879,7 +897,7 @@ function PageFeedbackToolbarForRoute({
       pageEvents.removeEventListener("mouseleave", clearHover);
       window.removeEventListener("blur", clearHover);
     };
-  }, [isActive, pendingAnnotation, editingAnnotation]);
+  }, [picking, pendingAnnotation, editingAnnotation]);
 
   // React 19 only knows where an element was created in the module the dev
   // server transformed: map that back to the file's own line, then fill it in.
@@ -953,7 +971,7 @@ function PageFeedbackToolbarForRoute({
 
   // Handle click
   useEffect(() => {
-    if (!isActive) return;
+    if (!picking) return;
 
     const handleClick = (e: MouseEvent) => {
       // Use composedPath to get actual target inside shadow DOM, falling back to e.target
@@ -1034,7 +1052,7 @@ function PageFeedbackToolbarForRoute({
     pageEvents.addEventListener("click", handleClick, true);
     return () => pageEvents.removeEventListener("click", handleClick, true);
   }, [
-    isActive,
+    picking,
     attributeNames,
     annotationOn,
     startEditAnnotation,
@@ -1045,7 +1063,7 @@ function PageFeedbackToolbarForRoute({
   // acts on press (a slider jumps to the pointer, a menu opens, a field takes
   // focus) would otherwise move what's being picked before the click lands.
   useEffect(() => {
-    if (!isActive) return;
+    if (!picking) return;
     const block = (e: Event) => {
       const target = (e.composedPath()[0] || e.target) as HTMLElement;
       if (closestCrossingShadow(target, "[data-feedback-toolbar], [data-annotation-marker]")) return;
@@ -1055,7 +1073,7 @@ function PageFeedbackToolbarForRoute({
     const presses = ["pointerdown", "mousedown"] as const;
     presses.forEach((type) => pageEvents.addEventListener(type, block, true));
     return () => presses.forEach((type) => pageEvents.removeEventListener(type, block, true));
-  }, [isActive, pageEvents]);
+  }, [picking, pageEvents]);
 
   // Add annotation
   const addAnnotation = useCallback(
@@ -1633,12 +1651,14 @@ function PageFeedbackToolbarForRoute({
         target.tagName === "SELECT" ||
         target.isContentEditable;
 
-      // Esc lets go of the note open in the drawer, unsaved; with none, it closes the drawer.
+      // Esc lets go of the note open in the drawer, unsaved; with none, of
+      // picking, when the drawer doesn't pick as it opens; then it closes the drawer.
       if (e.key === "Escape" && isActive) {
         e.preventDefault();
         if (portalContainer) e.stopPropagation();
         if (pendingAnnotation && !pendingAnnotation.isSubmitted && !pendingExiting) cancelAnnotation();
         else if (editingAnnotation && !editExiting) cancelEditAnnotation();
+        else if (picking && !pickOnOpen) setPicking(false);
         else deactivate();
         return;
       }
@@ -1662,6 +1682,12 @@ function PageFeedbackToolbarForRoute({
       if (!isActive || isTyping || e.metaKey || e.ctrlKey) return;
 
       if (e.repeat) return;
+
+      // "P" to start picking an element on the page, or stop
+      if (e.key === "p" || e.key === "P") {
+        e.preventDefault();
+        setPicking((on) => !on);
+      }
 
       // "D" to open the design settings (their first panel, Surface)
       if (e.key === "d" || e.key === "D") {
@@ -1702,6 +1728,8 @@ function PageFeedbackToolbarForRoute({
     portalContainer,
     editingAnnotation,
     isActive,
+    picking,
+    pickOnOpen,
     pendingAnnotation,
     pendingExiting,
     editExiting,
@@ -1895,6 +1923,7 @@ function PageFeedbackToolbarForRoute({
               layer={100000}
               section={section}
               onSectionChange={setSection}
+              pick={{ picking, onPress: () => setPicking((on) => !on) }}
               mcpState={mcpAvailable ? mcpState : null}
               suggest={{
                 working: suggesting !== "idle",
@@ -1995,7 +2024,7 @@ function PageFeedbackToolbarForRoute({
 
           {/* Labels sit above saved markers, independently of the highlight layer.
               Only an element with surfacent attributes has one: they're its label. */}
-          {isActive && hoverInfo && hoverInfo.intents.length > 0 && !pendingAnnotation && !editingAnnotation && !isScrolling && (
+          {picking && hoverInfo && hoverInfo.intents.length > 0 && !pendingAnnotation && !editingAnnotation && !isScrolling && (
             <HoverTooltip
               x={hoverPosition.x}
               y={hoverPosition.y}

@@ -27,8 +27,8 @@ import type { Aspect, AspectChanges } from "../src/types.ts";
 
 // What people and agents read about the API says what the code does: the
 // README, the migration prompt, the guides the MCP serves, the MCP's own
-// instructions, the project's CLAUDE.md (its proposal while there is one) and
-// the composer's AGENTS.md. AGENTS.md's tables have their own test
+// instructions and the project's CLAUDE.md (its proposal while there is one).
+// AGENTS.md's tables have their own test
 // (inventory.test.ts); its prose is checked here too.
 
 const repo = new URL("../../../", import.meta.url);
@@ -36,7 +36,6 @@ const read = (path: string) => readFileSync(new URL(path, repo), "utf8");
 
 const README = read("README.md");
 const AGENTS = read("packages/core/src/aspects/AGENTS.md");
-const COMPOSER = read("apps/demo/src/composer/AGENTS.md");
 const CONTRIBUTING = read("CONTRIBUTING.md");
 /** The project's instructions for agents: the overnight proposal while it waits to replace CLAUDE.md. */
 const CLAUDE = read(existsSync(new URL("CLAUDE.proposed.md", repo)) ? "CLAUDE.proposed.md" : "CLAUDE.md");
@@ -92,7 +91,6 @@ const without = (text: string, heading: string) => text.replace(section(text, he
 const ALL: [string, string][] = [
   ["README.md", README],
   ["AGENTS.md", AGENTS],
-  ["the composer's AGENTS.md", COMPOSER],
   ["CLAUDE.md", CLAUDE],
   ["the MCP's APPLYING", APPLYING],
   ["the guide", GUIDE],
@@ -116,7 +114,6 @@ test("every example in the texts is a value the lint takes without a word", () =
   const texts: [string, string][] = [
     ["README.md", without(README, "## Lint")],
     ["AGENTS.md", without(AGENTS, "## Lint")],
-    ["the composer's AGENTS.md", COMPOSER],
     ["CONTRIBUTING.md", CONTRIBUTING],
     ["CLAUDE.md", CLAUDE],
     ["the MCP's APPLYING", APPLYING],
@@ -213,8 +210,6 @@ test("two situations at once follow Tailwind's order, whatever the specificity a
 });
 
 test("a value a condition picks is an error, in every text", () => {
-  assert.doesNotMatch(COMPOSER, /lint warning/);
-  assert.match(COMPOSER, /lint error/);
   assert.match(section(AGENTS, "## Syntax"), /condition[^\n]*lint error/);
   assert.match(MIGRATION, /condition picks[^\n]*exits with an error/);
 });

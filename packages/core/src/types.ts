@@ -97,8 +97,8 @@ export interface AspectMoves {
   values: AspectValue[];
   /** What follows a move after a hyphen: a surface's levels (`up-2`). */
   suffixes: AspectValue[];
-  /** For each move, the key of the aspect's setting holding its default share, 0 to 100, used without `/`: `{ up: "surface-up" }`. */
-  shares: Record<string, string>;
+  /** The share of its distance a move travels without `/`, a whole percentage from 0 to 100: the same for every element. */
+  share: number;
   /**
    * The selector an element must match for a move to apply: a surface's is
    * `:not(:disabled, [aria-disabled="true"], :disabled *, [aria-disabled="true"] *)`,

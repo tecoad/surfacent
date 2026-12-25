@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from "react";
 import { DIMMER, GROUND, LIGHT_FILL_L } from "./aspects";
+import { isLive, LIVE_ATTRIBUTE, writeLive } from "./live";
 
 const STORAGE_KEY = "surfacent-dimmer";
 
@@ -38,14 +39,12 @@ function stored(): number | null {
   }
 }
 
-function apply(value: number) {
-  root().style.setProperty(DIMMER, String(value));
+function keep(value: number) {
   try {
     localStorage.setItem(STORAGE_KEY, String(value));
   } catch {
     // Private mode: the value lasts until the page reloads.
   }
-  syncPolarity();
 }
 
 /**
@@ -56,8 +55,8 @@ function apply(value: number) {
 export function useKeptDimmer() {
   useEffect(() => {
     const kept = stored();
-    if (kept !== null && Number.isFinite(kept)) apply(kept);
-    else syncPolarity();
+    if (kept !== null && Number.isFinite(kept)) root().style.setProperty(DIMMER, String(kept));
+    syncPolarity();
   }, []);
 }
 
@@ -73,12 +72,15 @@ export function useDimmer(): [number, (value: number) => void] {
     syncPolarity();
     setValue(readDimmer());
 
+    // While the slider moves, reading the page's style would restyle it between
+    // steps: the polarity and the value follow once it settles.
     const follow = () => {
+      if (isLive()) return;
       syncPolarity();
       setValue(readDimmer());
     };
     const observer = new MutationObserver(follow);
-    observer.observe(root(), { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+    observer.observe(root(), { attributes: true, attributeFilter: ["class", "style", "data-theme", LIVE_ATTRIBUTE] });
     const scheme = matchMedia("(prefers-color-scheme: dark)");
     scheme.addEventListener("change", follow);
     return () => {
@@ -90,7 +92,8 @@ export function useDimmer(): [number, (value: number) => void] {
   return [
     value,
     (next) => {
-      apply(next);
+      writeLive(DIMMER, String(next));
+      keep(next);
       setValue(next);
     },
   ];

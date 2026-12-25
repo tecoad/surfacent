@@ -263,7 +263,7 @@ test("an attribute after a comment, or after braces whose string holds a brace, 
     "export const D = () => <div title={`a ${b} }`} data-surface=\"rasied\" />;",
     'export const E = () => <div title={a /* } */} data-surface="rasied" />;',
     "export const F = () => <div title={'it\\'s'} data-surface=\"rasied\" />;",
-    // A line comment between the attributes, as apps/demo/src/DsToolSections.tsx writes one.
+    // A line comment between the attributes, as JSX allows.
     "export const G = () => (",
     "  <button",
     "    onClick={() => !disabled && onClick()}",

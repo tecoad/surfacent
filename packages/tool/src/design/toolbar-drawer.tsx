@@ -2,7 +2,9 @@
 // on, docked beside the page or, in Drawer mode, over it: icon tabs on top (the
 // element, the notes and the design panels, Settings pinned at the end), the
 // parts of the tab picked under them, its content, and two bars that stay:
-// the picked element while there is one, and the dimmer.
+// the picked element while there is one, and the dimmer. Its header holds the
+// actions, first of them picking, which turns on and off: off, the page is
+// used as usual, and the Element tab offers to start.
 
 import {
   AlignVerticalSpaceAround,
@@ -19,6 +21,7 @@ import {
   SendHorizontal,
   Settings,
   SquareArrowOutUpRight,
+  SquareDashedMousePointer,
   SquareRoundCorner,
   Trash2,
   type LucideIcon,
@@ -35,6 +38,7 @@ import {
   secondaryButton,
   SectionTabs,
   ToolDrawer,
+  Wordmark,
   type PartTab,
   type SectionTab,
 } from "surfacent-ui";
@@ -214,7 +218,7 @@ function NotesList({ notes, part, onOpen }: { notes: DrawerNote[]; part: string;
         ? ["Nothing to send", "Notes wait here until an agent takes them."]
         : part === "sent"
           ? ["Nothing sent yet", "Notes an agent took show here."]
-          : ["No notes yet", "Click an element on the page to start one."];
+          : ["No notes yet", "Pick an element on the page to start one."];
     return (
       <EmptyState icon={icon(MessageSquare)} title={title}>
         {detail}
@@ -283,6 +287,7 @@ export function ToolbarDrawer({
   layer,
   section,
   onSectionChange,
+  pick,
   mcpState,
   suggest,
   send,
@@ -301,6 +306,8 @@ export function ToolbarDrawer({
   layer?: number;
   section: DrawerSection;
   onSectionChange: (section: DrawerSection) => void;
+  /** Whether a click on the page picks an element, and turning that on or off. */
+  pick: { picking: boolean; onPress: () => void };
   /** The MCP side's state, beside the title: none without a server to talk to. */
   mcpState: McpState | null;
   suggest: { working: boolean; disabled: boolean; label: string; onPress: () => void };
@@ -352,7 +359,18 @@ export function ToolbarDrawer({
   if (section === "element") {
     if (!editing) {
       body = (
-        <EmptyState icon={icon(MousePointer2)} title="Pick an element on the page">
+        <EmptyState
+          icon={icon(MousePointer2)}
+          title="Pick an element on the page"
+          action={
+            !pick.picking && (
+              <button type="button" title="Start picking (P)" onClick={pick.onPress} className={cx(secondaryButton, "[&_svg]:size-4")}>
+                {icon(SquareDashedMousePointer)}
+                Start picking
+              </button>
+            )
+          }
+        >
           Its style, states and note open here.
         </EmptyState>
       );
@@ -392,7 +410,7 @@ export function ToolbarDrawer({
       container={container}
       layer={layer}
       rootProps={{ "data-feedback-toolbar": true, "data-surfacent-toolbar": true }}
-      title="Surfacent"
+      title={<Wordmark />}
       closeLabel="Close surfacent"
       status={
         mcpState && (
@@ -410,6 +428,9 @@ export function ToolbarDrawer({
       }
       actions={
         <>
+          <button type="button" aria-label="Pick an element" title="Pick an element (P)" aria-pressed={pick.picking} onClick={pick.onPress} className={drawerIconButton}>
+            {icon(SquareDashedMousePointer)}
+          </button>
           {send && (
             <button type="button" aria-label={send.count === 1 ? "Send the note to the agent" : `Send ${send.count} notes to the agent`} title="Send to the agent" onClick={send.onPress} className={drawerIconButton}>
               {icon(SendHorizontal)}

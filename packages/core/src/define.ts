@@ -118,16 +118,9 @@ export function defineAspect(definition: AspectDefinition): Aspect {
   }
   if (moves) {
     if (!moves.values.length) throw new Error(`[surfacent] Aspect "${key}" has moves but lists none`);
-    for (const move of Object.keys(moves.shares)) {
-      if (!names.move.includes(move)) throw new Error(`[surfacent] Share "${move}" of "${key}" isn't one of its moves`);
-    }
-    // Without `/`, a move goes the share of its distance that its setting holds: a percentage.
-    for (const move of names.move) {
-      const setting = definition.settings?.find((entry) => entry.key === moves.shares[move]);
-      if (!setting) throw new Error(`[surfacent] Move "${move}" of "${key}" needs its share in one of its settings (moves.shares.${move})`);
-      if (setting.min < 0 || setting.max > 100) {
-        throw new Error(`[surfacent] Setting "${setting.key}" holds the share of a move, a percentage: keep it between 0 and 100`);
-      }
+    // Without `/`, a move goes this share of its distance: a whole percentage, as `/` writes one.
+    if (!Number.isInteger(moves.share) || moves.share < 0 || moves.share > 100) {
+      throw new Error(`[surfacent] The share the moves of "${key}" travel without "/" must be a whole percentage from 0 to 100`);
     }
   }
   // Every public name says which aspect it belongs to.

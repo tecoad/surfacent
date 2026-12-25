@@ -1,9 +1,8 @@
-// API-DRAFT.md, "Casos que precisam funcionar" › "Interação" (a move, and a
-// change of value behind a prefix, animate with surface-motion) and
-// "Relativo ao contexto" (the text stays legible): D14. Text on a surface
-// keeps 4.5:1, muted 3:1 and faint 2:1 on what shows behind it, on every frame
-// of every change and where it lands, at every dimmer, and most of all where a
-// fill meets the ink switch, the tone where black and white text have the same
+// Text stays legible while a surface changes, by a move or a value behind a
+// prefix, both eased over surface-motion: D14. Text on a surface keeps 4.5:1,
+// muted 3:1 and faint 2:1 on what shows behind it, on every frame of every
+// change and where it lands, at every dimmer, and most of all where a fill
+// meets the ink switch, the tone where black and white text have the same
 // contrast and the ink changes side. Its ink is found on every frame for the
 // fill painted then, so the two never disagree, and at rest it's on one side
 // or the other, never a gray between.
@@ -95,7 +94,7 @@ const PLANS: Plan[] = [
 /** Positions at rest, each with its own switch. */
 const POSITIONS = ["raised-2", "raised", "flat", "sunken", "sunken-2"];
 
-/** Colors at either end of what a fill's chroma does to its luminance, solid and as tints, and the red tint of the draft's field. */
+/** Colors at either end of what a fill's chroma does to its luminance, solid and as tints, and the red tint of a field with an error. */
 const COLORS = ["accent", "yellow", "red-tint", "teal-tint"];
 
 /** One surface whose text is read, the element whose change starts it, and how it's named in a failure. */
@@ -293,12 +292,12 @@ describe("D14, near the ink switch", () => {
     expect(under(worst)).toEqual([]);
   });
 
-  // The draft's own: a field with an error, focused with a value, whose text
-  // is the red ink on the tint, and the soft destructive ghost (AGENTS.md),
+  // AGENTS.md's examples: a field with an error, focused with a value, whose text
+  // is the red ink on the tint, and the soft destructive ghost,
   // hovered and pressed, toggled by the same move CSS as hover:up and
   // active:down. Every frame, at every other whole dimmer and every 0.1 from
   // 44 to 56, where they meet the switch.
-  test("the draft's field with an error, focused with a value, and the soft destructive ghost, hovered and pressed: every frame", { timeout: 120_000 }, () => {
+  test("a field with an error, focused with a value, and the soft destructive ghost, hovered and pressed: every frame", { timeout: 120_000 }, () => {
     const $ = mount(`
       <input id="field" data-surface="sunken focus:up" data-color="aria-invalid:red-tint" aria-invalid="true" value="hello@example" class="p-1">
       <button id="hovered" data-surface="data-moving:up" data-color="red-tint" class="p-1">${TEXTS}</button>

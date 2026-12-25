@@ -1,6 +1,5 @@
-// API-DRAFT.md, "Casos que precisam funcionar" › "Prefixos no atributo": any
-// Tailwind variant before a value, stacked or the project's own, applies
-// exactly when the same variant applies to a class.
+// Prefixes in the attribute: any Tailwind variant before a value, stacked or
+// the project's own, applies exactly when the same variant applies to a class.
 
 import { describe, expect, test } from "vitest";
 import { page } from "vitest/browser";
@@ -17,7 +16,7 @@ function both(on: boolean) {
   return { attribute: on, tailwind: on };
 }
 
-describe("Prefixos no atributo", () => {
+describe("Prefixes in the attribute", () => {
   test('data-color="neutral hover:accent": accent only on hover', async () => {
     const $ = mount(`<a id="link" href="#docs" data-color="neutral hover:accent">Docs</a>`);
     const resting = color($("link"));

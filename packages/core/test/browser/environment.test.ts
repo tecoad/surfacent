@@ -1,9 +1,9 @@
-// API-DRAFT.md, "Casos que precisam funcionar" › "Ferramentas e ambiente", the
-// rows a browser test can judge. The others are node tests: a page rendered on
-// the server and a dark system, both without JS, a value written while the dev
-// server runs and the plugin turned off mid-migration in ../environment.test.ts,
-// the CSS size in ../size.test.ts. The toolbar's preview of a prefix the code
-// doesn't have is in toolbar.test.ts, through the toolbar's own code.
+// The tools and the environment around the attributes: the cases a browser
+// test can judge. The others are node tests: a page rendered on the server and
+// a dark system, both without JS, a value written while the dev server runs and
+// the plugin turned off mid-migration in ../environment.test.ts, the CSS size
+// in ../size.test.ts. The toolbar's preview of a prefix the code doesn't have
+// is in toolbar.test.ts, through the toolbar's own code.
 
 import { describe, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -22,7 +22,7 @@ function distinguishable(element: Element): string | null {
   return null;
 }
 
-describe("Ferramentas e ambiente", () => {
+describe("Tools and environment", () => {
   test("the toolbar switching the rest of flat md:sunken to raised: writes raised md:sunken, the prefixes stay", async () => {
     const surface = getAspect("surface");
     if (!surface) throw new Error("no surface aspect");

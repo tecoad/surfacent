@@ -1,9 +1,9 @@
-// API-DRAFT.md, "Casos que precisam funcionar" › "Ferramentas e ambiente", the
-// rows the browser suite can't judge from inside Vite's page: a built page
-// opened without JavaScript (light and dark), a token written while the dev
-// server runs, and a build with the plugin turned off. Each one builds or
-// serves a real project with Vite, and Chrome (the one installed, as the
-// browser suite uses) measures the computed style.
+// The tools and the environment around the attributes: the cases the browser
+// suite can't judge from inside Vite's page: a built page opened without
+// JavaScript (light and dark), a token written while the dev server runs, and
+// a build with the plugin turned off. Each one builds or serves a real project
+// with Vite, and Chrome (the one installed, as the browser suite uses) measures
+// the computed style.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -55,7 +55,7 @@ function recorder(): { logger: Logger; warnings: string[] } {
   return { logger: { info() {}, warn: keep, warnOnce: keep, error: keep, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }, warnings };
 }
 
-/** The draft's page, rendered on the server: markup, a stylesheet, and a script that marks the page if it runs. */
+/** A page, rendered on the server: markup, a stylesheet, and a script that marks the page if it runs. */
 const PAGE = `<!doctype html>
 <html lang="en">
   <head>
@@ -64,10 +64,10 @@ const PAGE = `<!doctype html>
   </head>
   <body>
     <article id="card" data-surface="raised" data-corner="1" class="p-6">
-      <h2 data-text="heading">Projetos</h2>
+      <h2 data-text="heading">Projects</h2>
       <div id="inner" data-surface="flat md:sunken" class="p-4">Inside</div>
     </article>
-    <button id="publish" data-surface="raised hover:up active:down" data-color="accent" data-corner="concentric" class="h-(--density-control) px-(--density-inset)">Publicar</button>
+    <button id="publish" data-surface="raised hover:up active:down" data-color="accent" data-corner="concentric" class="h-(--density-control) px-(--density-inset)">Publish</button>
     <div id="selected" aria-selected="true" data-surface="flat aria-selected:raised" class="p-4">Selected</div>
     <div id="migrating" data-surface="raised" data-corner="1" data-text="caption" class="bg-white border border-gray-200 rounded-lg text-lg shadow-lg p-4">Half migrated</div>
     <div id="legacy" class="bg-red-500 text-blue-500 rounded-lg p-4">Classes only</div>

@@ -1,11 +1,11 @@
-// API-DRAFT.md, "Prefixos no atributo" › "Projeto com prefix(tw)": the classes
-// take the project's prefix (tw:p-4), the attribute's prefixes don't.
+// A project whose Tailwind has a prefix, prefix(tw): the classes take the
+// project's prefix (tw:p-4), the attribute's prefixes don't.
 
 import { describe, expect, test } from "vitest";
 import { css, dim, hover, levels, mount, number, SHARE, tone } from "./helpers.ts";
 import "./fixtures/prefixed.css";
 
-describe("Prefixos no atributo", () => {
+describe("Prefixes in the attribute", () => {
   test("a project with prefix(tw): the attribute takes hover:, without tw:", async () => {
     dim(50);
     const $ = mount(`<button id="button" data-surface="raised hover:up" class="tw:p-4 p-8">Publish</button>`);
@@ -16,7 +16,7 @@ describe("Prefixos no atributo", () => {
     expect(levels(resting, tone($("button")))).toBeCloseTo(SHARE, 3);
   });
 
-  // Beyond the row's own expectation, in the same project: the attributes that
+  // In the same project, the attributes that
   // read Tailwind's spacing, which a prefixed Tailwind names --tw-spacing.
   // Density reads it through Tailwind's --theme() and writes it under the
   // name `prefix: tw` in the @plugin block gives; the corners' padding hooks

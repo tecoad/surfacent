@@ -257,7 +257,7 @@ test("a situation is its prefixes in any order, so two values there are two valu
 
 test("each situation is one whole value, and a move is a part of its own", () => {
   const clean: [Aspect, string][] = [
-    // The draft's use cases.
+    // AGENTS.md's examples.
     [surface, "raised"],
     [surface, "raised hover:up active:down"],
     [surface, "hover:up active:down"],

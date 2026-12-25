@@ -12,12 +12,12 @@ npm run check:snippets  # every playground code example compiles
 npm run lint            # oxlint: correctness rules as errors, unused code included
 npm run knip            # knip: unused files, exports and dependencies across the workspaces
 npm run test            # node --test for core and the MCP server, vitest (jsdom) for the toolbar, then test:browser
-npm run test:browser    # API-DRAFT.md's cases in headless Chrome, through the real Tailwind and Vite plugins
+npm run test:browser    # what the attributes do, measured in headless Chrome, through the real Tailwind and Vite plugins
 npm run package         # build the published package into packages/surfacent/dist
 npm run check:package   # pack it, install it in an empty project and use each entry
 ```
 
-You can run the scripts with `bun run <script>` or `npm run <script>`. Note that `bun test` is bun's own test runner, not this suite. `npm run test:browser` (`packages/core/test/browser/`) runs vitest in the Chrome installed on the machine, so it needs Chrome; each test measures computed styles in a page built from `fixtures/*.css`, and the Vite plugin adds the CSS of the prefixed tokens it finds in that folder (its config passes `surfacent({ overlay: false })`, since vitest turns `server.hmr` off). `toolbar.test.ts` there drives the toolbar's own preview and page check against the real `/__surfacent/css`. One node test needs Chrome too: `packages/core/test/environment.test.ts` builds and serves real Vite projects and opens them with Playwright. `vite.test.ts` runs the Vite plugin's lint, overlay, aliases and endpoint in dev and build, and `packages/mcp/test/lint.test.ts` checks `surfacent lint`'s exit codes. `packages/core/test/size.test.ts` keeps the plugin's CSS without prefixes within a budget (minified and gzip). That CSS grew past what it weighed before the attributes (4,702 B gzip) to 6,744 B gzip (57,989 B minified), which was accepted: mind the budget when an aspect's CSS grows. `npm run lint` is oxlint on this repo's code; surfacent's own lint, which checks an app's attributes, runs from source with `node packages/mcp/src/cli.ts lint <folder>` (`apps/demo`, for instance).
+You can run the scripts with `bun run <script>` or `npm run <script>`. Note that `bun test` is bun's own test runner, not this suite. `npm run test:browser` (`packages/core/test/browser/`) runs vitest in the Chrome installed on the machine, so it needs Chrome; each test measures computed styles in a page built from `fixtures/*.css`, and the Vite plugin adds the CSS of the prefixed tokens it finds in that folder (its config passes `surfacent({ overlay: false })`, since vitest turns `server.hmr` off). `toolbar.test.ts` there drives the toolbar's own preview and page check against the real `/__surfacent/css`. One node test needs Chrome too: `packages/core/test/environment.test.ts` builds and serves real Vite projects and opens them with Playwright. `vite.test.ts` runs the Vite plugin's lint, overlay, aliases and endpoint in dev and build, and `packages/mcp/test/lint.test.ts` checks `surfacent lint`'s exit codes. `packages/core/test/size.test.ts` keeps the plugin's CSS without prefixes within a budget (minified and gzip). That CSS grew past what it weighed before the attributes (4,702 B gzip), which was accepted: the test says what it weighs now, so mind the budget when an aspect's CSS grows. `npm run lint` is oxlint on this repo's code; surfacent's own lint, which checks an app's attributes, runs from source with `node packages/mcp/src/cli.ts lint <folder>` (`apps/demo`, for instance).
 
 While developing, connect Claude Code to this repo's server source, not the published package:
 
@@ -25,7 +25,7 @@ While developing, connect Claude Code to this repo's server source, not the publ
 claude mcp add surfacent -s user -- node <this repo>/packages/mcp/src/cli.ts mcp
 ```
 
-The toolbar's MCP page (Settings → MCP) shows that command with this machine's path.
+The toolbar's Settings → Agent shows that command with this machine's path.
 
 ## Layout
 

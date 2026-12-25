@@ -62,7 +62,7 @@ const ACCENT = 262;
 /** Every hue from 0 to 360 in steps of `step`. */
 const every = (step: number) => Array.from({ length: Math.round(360 / step) }, (_, index) => Number((index * step).toFixed(2)));
 
-test("the hue colors are the 16 the draft names, at their hues", () => {
+test("there are 16 hue colors, at their hues", () => {
   assert.deepEqual(HUES, [25, 50, 70, 90, 130, 150, 165, 190, 215, 255, 275, 290, 300, 320, 350, 15]);
 });
 

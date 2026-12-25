@@ -1,7 +1,6 @@
-// API-DRAFT.md, "Casos que precisam funcionar" › "O atributo vence": on its
-// element, an attribute owns its properties against any class, variant,
-// !important, unlayered CSS and inline style without !important. Everything
-// else stays with the classes.
+// The attribute wins: on its element, it owns its properties against any class,
+// variant, !important, unlayered CSS and inline style without !important.
+// Everything else stays with the classes.
 
 import { describe, expect, test } from "vitest";
 import { page } from "vitest/browser";
@@ -14,7 +13,7 @@ const PAINT = ["background-color", "color", "border-top-color", "box-shadow"];
 /** The dimmer at both ends and where the ground is mid-tone, where an ink's two sides meet. */
 const DIMMERS = [0, 25, 50, 55, 100];
 
-describe("O atributo vence", () => {
+describe("The attribute wins", () => {
   test('data-surface="raised" with bg-white border-gray-200 shadow-lg: the surface\'s fill, line and shadow', () => {
     // Half dimmed, so the raised tone isn't white anyway.
     dim(50);

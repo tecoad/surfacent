@@ -315,7 +315,7 @@ test("attributes are found with their values: written whole, picked by a conditi
   );
 });
 
-test("the lint finds every row of the draft's table, with its file and line", () => {
+test("the lint finds the problems in a project's files, with their file and line", () => {
   const root = project({
     "unknown-value.tsx": '<div data-surface="rasied" />',
     "suffix-misfit.tsx": '<div\n  data-surface="flat-2"\n  data-color="neutral-tint" />',
@@ -344,7 +344,8 @@ test("the lint finds every row of the draft's table, with its file and line", ()
   const diagnostics = lintProject({ root, engines: [engine] });
   const short = (diagnostic: Diagnostic) =>
     `${path.relative(root, diagnostic.file)}:${diagnostic.line}:${diagnostic.column} ${diagnostic.severity} ${diagnostic.code}`;
-  // Only the repeat is a warning: every other row fails `surfacent lint`. Each
+  // The repeat and the tokens put together are warnings: every other file fails
+  // `surfacent lint`. Each
   // token's problem is where the token is; the value's own, where the attribute is.
   assert.deepEqual(diagnostics.map(short), [
     "conditional.tsx:1:40 error conditional",

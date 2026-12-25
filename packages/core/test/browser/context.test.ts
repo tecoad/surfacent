@@ -1,5 +1,5 @@
-// API-DRAFT.md, "Casos que precisam funcionar" › "Relativo ao contexto": a
-// value is measured from the nearest ancestor with the same attribute.
+// Every intent is relative to its context: a value is measured from the
+// nearest ancestor with the same attribute.
 
 import { describe, expect, test } from "vitest";
 import { page } from "vitest/browser";
@@ -56,7 +56,7 @@ function expectLegible(ratios: { full: number; muted: number; faint: number }, a
   expect.soft(ratios.faint, `${at}: faint, softer than muted (${ratios.muted.toFixed(2)})`).toBeLessThan(ratios.muted);
 }
 
-describe("Relativo ao contexto", () => {
+describe("Relative to the context", () => {
   test("raised inside raised: one step above its parent", () => {
     dim(50);
     const $ = mount(`<div id="outer" data-surface="raised" class="p-4"><div id="inner" data-surface="raised" class="p-4">Inner</div></div>`);
@@ -275,7 +275,7 @@ describe("Relativo ao contexto", () => {
     expect(contrast(hint, fill), `${css($("hint"), "color")} on ${css($("button"), "background-color")} (the full ink: ${full}:1)`).toBeGreaterThanOrEqual(3);
   });
 
-  // Beyond the row: both inks keep their floor (3:1 and 2:1), measured against
+  // Both inks keep their floor (3:1 and 2:1), measured against
   // what's behind the text, which for a ghost at rest is its parent's fill.
   test("muted and faint on an accent fill, and in a ghost at rest on one: legible, and still muted and faint", () => {
     const $ = mount(`

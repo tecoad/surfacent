@@ -1,6 +1,6 @@
 # surfacent's API: the mental model and every name
 
-Everything an app can use, with every value. The aspects in this folder define it; this document is how people and agents learn it.
+Everything an app can use, with every value. The aspects in this folder define it; this document is how people and agents learn it. The README is the short version: what surfacent is, why it exists and how to start. After the API come [examples](#examples), the [setup](#setup) in full, [the toolbar](#the-toolbar) and the [agents' tools](#agents-mcp).
 
 **Keep it exact.** Whenever you add, rename or remove an attribute, a value, a suffix, a move, a prefix rule, a lint check, a public variable, a configuration variable or a setting, or change how one of them works, update this document in the same change: the mental model when a rule changes, the tables always, every value spelled out (no "…", no ranges of names). `packages/core/test/inventory.test.ts` fails when something the registry defines is missing here, when something listed here is gone, when a lint check's severity here isn't the lint's, or when a name breaks the taxonomy below; `packages/core/test/texts.test.ts` checks that this document, the README, the migration prompt and the agents' guides say what the code does. A `/docs` page will document the same and must follow it too; it doesn't exist yet.
 
@@ -78,6 +78,9 @@ Every word, spelled out:
 - Near the ink switch a move changes the tone less, so its fill doesn't cross the switch: see "Painted for you".
 - It eases its paint (`background-color`, `color`, `border-color`, `box-shadow`) over `surface-motion` whenever it changes (a move, a new value behind a prefix, the dimmer), and not at all under `prefers-reduced-motion`. Its ink eases through the tone it paints and how much of a position shows, and is worked out from them on every frame, so it never eases across its fill; the page's own text on a new dimmer is a limit (see "Painted for you"). A ghost at rest doesn't ease after the color around it: it follows that color frame by frame, and eases back to it when it leaves a move. Each element eases its own paint and they all start together, so what sits on a moving surface keeps its level on it at every frame.
 - Nesting stays relative 11 deep: a surface inside eleven others measures from the tenth, as the eleventh does, so deeper surfaces stop stepping.
+- Every value draws its line inside the box, so a surface keeps its size and curve whatever its value; only the shadows of a surface above its parent fall outside, on what's below. On a dark fill a raised surface has no line, which would light its whole outline: its lit edge alone outlines it. A child flush with the edge that paints its own background (a sticky header) covers the line: inset it by 1px (`mx-px mt-px`).
+- Raising a near-black parent first lifts it to a lightness of 0.13, below which steps are hard to see. That lift and the OKLCH relative tones are math borrowed from Ariakit Tailwind.
+- Easing costs a restyle of every element that eases, on every frame: in headless Chrome on the test machine, 40 surfaces moving at once take about 18ms a frame, and a new dimmer on a page of 400 surfaces with text 200 to 400ms a frame.
 
 ### Color
 
@@ -86,7 +89,9 @@ Every word, spelled out:
 - Marks keep 3:1 (WCAG 1.4.11), so they keep more of their color: SVG content with `data-color` (an `<svg>` that has it, or anything inside an `<svg>` that has it, SVG `<text>` too) and the mark of a native checkbox, radio, range or progress with `data-color`. A red checkbox on the page keeps 3.12:1 to 3.13:1, at chroma 0.140 at dimmer 35, 0.110 at 40, 0.082 at 45 and 0.122 at 50, where red text on the page has 0.072, 0.045, 0.019 and 0.027; at dimmers 0 and 100 it's the red itself (4.06:1 and 4.32:1, chroma 0.19). In a raised card at dimmer 50, the checkbox has 0.136 and red text 0.079. Anything else that paints with `currentColor` (a `bg-current` dot) is text: 4.5:1.
 - Every fill and ink stays inside sRGB, at any hue, so its contrast is what any screen shows, sRGB or P3: a tone takes `color-chroma` where sRGB holds it at its hue, and where it doesn't, 90% or more of the chroma sRGB holds at its lightness: 91.7% at least at every whole hue but 107° to 109°, just before yellow's secondary, where sRGB's edge toward white leaves white on the green channel and reaches its most vivid color on the red one (80% or more there). At the shared tone 0.58, sRGB holds 0.100 for teal, 0.102 for cyan, 0.119 for yellow, 0.122 for emerald, 0.126 for amber, 0.153 for orange, 0.156 for lime, 0.160 for green and 0.191 for blue, where a solid takes 0.099, 0.101, 0.118, 0.120, 0.125, 0.153, 0.155, 0.157 and 0.19; red, rose, pink, indigo, violet, purple, fuchsia and the default accent hold more than 0.19. With `color-chroma` 0.19, a solid teal or yellow is less vivid than red.
 - `accent` is the brand color. The hues share its chroma, tone and step scale at fixed hues, for meaning: `red` danger, `orange`, `amber` and `yellow` warnings, `green` success, `blue` and `teal` information; the others are for categories, tags and chart series.
-- `-tint` is the color as a dye: a neutral surface leaning toward the color by `color-tint`, with text in the color, kept at 4.5:1 on the tint at every dimmer (near the switch close to black or white: the draft's status badge, flat `red-tint` caption, keeps 4.58:1 or more, its least near dimmer 49.32, with chroma 0.190 at dimmer 100, 0 at 50 and 0.190 at 0). Status badges, callouts, soft buttons.
+- The hues are computed from the accent and have no settings of their own: red 25°, orange 50°, amber 70°, yellow 90°, lime 130°, green 150°, emerald 165°, teal 190°, cyan 215°, blue 255°, indigo 275°, violet 290°, purple 300°, fuchsia 320°, pink 350°, rose 15°. So every color has the same weight and moves with elevation the same way.
+- A color has a tone on the page plane, `color-tone`, and takes a share of each level, `color-step-scale`: a flat accent on the page, or an accent `ground` (a brand section), is exactly the brand color. At 0.5, a badge on a raised card is half a step lighter than on the page, a raised primary button half a step lighter than a badge beside it, and a `sunken` count inside the button half a step darker. A lower share keeps high elevations from washing the brand out to white.
+- `-tint` is the color as a dye: a neutral surface leaning toward the color by `color-tint`, with text in the color, kept at 4.5:1 on the tint at every dimmer (near the switch close to black or white: a status badge, flat `red-tint` caption, keeps 4.58:1 or more, its least near dimmer 49.32, with chroma 0.190 at dimmer 100, 0 at 50 and 0.190 at 0). Status badges, callouts, soft buttons.
 - `neutral` goes back to the neutral material inside a color: a switch's knob on an accent track, a white card in a brand section.
 - On a ghost, the color is its text at rest and its fill while it moves: `data-surface="hover:up active:down" data-color="red-tint"` is a soft destructive button.
 - Without a value at rest (`data-color="aria-checked:accent"`), the element keeps the color around it, its accent and the ink inside until the prefix applies, whatever color class it has. It doesn't ease after what it keeps: that follows the color around it frame by frame. When the prefix stops applying (unchecked), its ink eases back to the color around it over `surface-motion`, and its mark (`accent-color`) comes back at once.
@@ -100,16 +105,49 @@ Every word, spelled out:
 - Without a value at rest (`data-corner="md:1"`), the shape is `concentric` until the prefix applies.
 - It eases `border-radius` when a prefix changes it.
 - Nesting stays relative 7 deep: a shape inside seven others follows the sixth, as the seventh does.
+- An element without `data-corner` takes no part: it keeps what its `rounded-*` classes say, and the shapes inside don't see its curve. A child flush with a shape's edge that paints its own background (a sticky header, an image) follows the curve with `data-corner="concentric"`. Borders aren't counted yet.
 
 ### Density
 
 - It's a context, set on a region (a toolbar, a sidebar, a card, a form): everything inside scales with it. It owns nothing: it redefines Tailwind's `--spacing` and text sizes, so padding, gaps and sizes on the spacing scale follow, text by the square root of the density, and `--density-control` with them. The text a region inherits is the role around it at the region's density, at normal priority, so a class on the region wins: plain text in a region is `data-text="body"` at its density, in whole pixels, 13px with a line height of 18.57px in `tight` (14 × √0.8 = 12.52, rounded like a role), 11px in `tighter`, 16px in `loose` and 18px in `looser`. Text a class, a style or CSS sized around the region keeps its distance from that role, rescaled by the square root of the change: `text-3xl` (30px, 16px over the 14px body) around a `tight` region is 13 + 16 × √0.8 = 27.31px, where a `text-3xl` class inside it is 26.83px, and `text-xs` around it is 11.21px (10.73px inside). `same` changes nothing, and a `<body>` with `data-density` has the body role at its own density (13px in `tight`). Line height follows as a ratio; letter spacing stays as inherited. Arbitrary values (`p-[13px]`) stay as written. Under a Tailwind prefix they're Tailwind's `--tw-spacing` and `--tw-text-*`, which density rescales when the `@plugin` block repeats the prefix (`prefix: tw`, see "Configuration").
 - Steps are relative: `tight` inside `tight` is `tighter` on the page. `same`, what an element is without the attribute, is the context's density; behind a prefix it brings a region back (`tight lg:same`).
+- Each step multiplies the context's density by `1 + density-step` or divides it, between 0.5 and 2. With the default 0.25, a 36px control is 28.8px `tight` and 45px `loose`.
 - Without a value at rest (`data-density="lg:tight"`), the region is `same` until the prefix applies.
 - It eases nothing: what it changes is layout, which moves at once. An element with only `data-density` gets no transition at all.
 - Nesting stays relative 4 deep: a region inside four others steps from the third, as the fourth does, and keeps the text the fourth gives it. With `--config-density-step: 0.1`, seven nested `tight` regions have a `p-10` of 36.36, 33.06, 30.05, 27.32, 27.32, 27.32 and 27.32px, and plain text, like `data-text="body"`, of 13, 13, 12, 12, 12, 12 and 12px; at the default 0.25 step, a padding of 32, 25.6, 20.48, 20, 20, 20 and 20px and text of 13, 11, 10, 10, 10, 10 and 10px.
 
+**Heights are never chosen**, so every component lands on the same scale. Three kinds of thing:
+
+- **Controls** (buttons, fields, selects, segmented controls, tabs, menu items, list and nav rows, icon buttons) have one height, `h-(--density-control)` (`size-(--density-control)` when square), and `px-(--density-inset)` inside. There are no small and large sizes: a smaller or larger control is `data-density` on it or its region.
+- **Fills**, the parts that divide a control's surface (a segmented control's items, a button inside a field), take `h-full`, so the control's padding sets their size: `h-(--density-control) p-1` leaves 28px items.
+- **Marks**, what a control draws inside its box without filling it (a slider's track and thumb, a checkbox, a radio, a switch, an icon), follow the text: `size-4` beside body text. The box still has the control height, so a slider lines up with a field beside it and keeps a full-height target.
+
+Cards, panels, badges and chips in text have no height: their content and padding make it.
+
+**Gaps and paddings stay Tailwind classes**, which density scales. Choose them by relation, from a few steps:
+
+| Between | Class |
+| --- | --- |
+| The parts of one thing (an icon and its text, a label and its field) | `gap-1.5`, `gap-2` |
+| The items of a set (buttons, fields, cards in a row) | `gap-3` (`gap-x-6` side by side) |
+| The groups of a section | `gap-6` |
+| The sections of a page | `gap-12` |
+
+A container's padding is larger than the gap inside it, so its children read as closer to each other than to its edge.
+
 ### Text
+
+| Role | What it is | Default (size/line height, weight, tracking) |
+| --- | --- | --- |
+| `display` | The page title, or a hero line. | 36/40, 600, tight |
+| `figure` | A number that is the point: a total, a stat, a price. | 24/32, 600, tight |
+| `title` | The title of a section or a dialog. | 20/28, 600, tight |
+| `heading` | The title of a card, a group or a list item. | 15/22.5, 600, tight |
+| `body` | The app's text, which `<body>` has: controls, fields, menus, table cells. | 14/20 |
+| `prose` | Paragraphs: descriptions, help text longer than a line. | 14/24 |
+| `caption` | Secondary text: hints, metadata, timestamps, badges. | 12/16 |
+
+Sizes come from one scale: `text-size` times `text-hierarchy` once per step, rounded to whole pixels. Line height is a ratio of the size and titles track tight (−0.025em), so both follow when the scale or the density changes.
 
 - A role is a whole style: its size, line height, letter spacing, and for titles (`display`, `figure`, `title`, `heading`) its weight. `body` is the app's text, which `<body>` has; `prose` is for paragraphs.
 - Its ink is part of it: no ink is full ink, `-muted` is secondary text and `-faint` tertiary, one at most. An ink is a share of the full ink where the text is (its surface's, or the color around it): 70% for `muted` and 48% for `faint`, so muted inside muted is the same muted. Where that share would fall under 3:1 against the fill the text is on (2:1 for `faint`), it takes more of the full ink, all of it at most: muted text on an accent button stays legible. Muted and faint are the full ink at an alpha, which the browser blends with what's behind it channel by channel, in sRGB's encoding: where the ink is lighter than the fill, the share is found from both colors' channels, so no far hue or vivid fill takes it under its floor, at any setting inside its range. At `color-chroma` 0.37 and `color-tone` 0.45, muted colored text on a vivid fill of another hue keeps 3.17:1 or more and faint 2.12:1 (teal faint text on a raised red surface was 1.51:1).
@@ -244,9 +282,346 @@ Written once for the page, never read in a component. Each setting is a `@plugin
 - **On `<html>`.** A setting's variable holds its CSS value, which `<html style>` can set for the page over the block, as the toolbar does while it previews: a number as the option takes it (`--config-surface-step: 0.04`), with its unit where it has one (`--config-corner-radius: 12px`, `--config-text-size: 14px`, `--config-surface-light: 90deg`, `--config-surface-shadow-distance: 16px`), and for `surface-motion` a duration and an easing (`--config-surface-motion: 240ms ease-out`), not the option's number, which would turn every transition off. `--config-strict` only says what the build did, since Tailwind reads `strict` when it builds the CSS: on `<html>` it changes nothing.
 - **The dimmer.** There's no light and dark theme: the page sits anywhere between its darkest ground (0, `surface-ground-min`) and its lightest (100, `surface-ground-max`), and every other tone follows it. `<html style="--config-surface-dimmer: 40">` sets it, and wins over a dark system and a `dark` class. An app that also uses `dark:` utilities sets the `dark` class and `color-scheme` while the ground is below 0.5637, where the page's ink turns light, as the toolbar's dimmer does.
 - **Paint.** `<html style="--config-paint: 0">` turns off what surfaces, colors and corners paint, for the whole page: a wireframe of it, its attributes kept. Every surface rests like a ghost on its parent's level, with no fill, line or shadow, every color is the neutral and every corner is square. Text keeps its roles and inks, legible on the ground behind it; density keeps its scale, borders and dividers without a color class the hairline, and the page its ground and dimmer. Focus rings and the marks of native controls without `data-color` keep the accent. At 1, the default, everything paints again, easing over `surface-motion`.
-- **Up and Down** are the share of a level `up` and `down` travel without `/`, so every element moves alike; `/<share>` on one token sets it for that element.
 - **A Tailwind prefix.** With `@import "tailwindcss" prefix(tw)`, Tailwind's scale is `--tw-spacing`, and a plugin can't see the import: write `prefix: tw;` in the `@plugin` block too, so density rescales it and `tw:p-4` follows. Without it, `--density-control`, `--density-inset` and concentric corners still work, but Tailwind's own classes keep their size in a dense region. The Vite plugin and `surfacent lint` say when the block's prefix isn't Tailwind's. The attributes never take it.
 
 ## Strict
 
 `strict: 1` turns off Tailwind's scales that the attributes replace, `--shadow-*`, `--inset-shadow-*`, `--color-*`, `--radius-*` and `--text-*`, so classes like `bg-red-500`, `rounded-lg`, `text-sm` and `shadow-md` generate nothing and can't come back. Every named color goes with the palette, the ones no attribute replaces too: `bg-white`, `text-white`, a scrim's `bg-black/40`, a gradient's `from-*`, `via-*` and `to-*`, ring, outline, fill and stroke colors. Arbitrary values still work (`bg-[#0b1220]`, `rounded-[7px]`, `text-[13px]`, `shadow-[0_1px_2px_black]`), and so do `bg-transparent`, `bg-current`, `rounded-none`, `rounded-full` and `shadow-none`; the drop and text shadows (`drop-shadow-*`, `text-shadow-*`) stay, without their colors. Turn it on once nothing uses them.
+
+## Examples
+
+Whole elements, with every situation in the attribute. Classes only lay out: size, padding and gaps.
+
+**A page and a card.** `<body>` needs nothing: it's the ground, with the `body` role.
+
+```html
+<body>
+  <article data-surface="raised" data-corner="1" class="p-6">
+    <h2 data-text="heading">Projects</h2>
+    <p data-text="prose-muted">Everything you made this month.</p>
+  </article>
+</body>
+```
+
+**Buttons.** The primary one, and a ghost, which is a menu item too: no position, so no paint until it moves.
+
+```html
+<button data-surface="raised hover:up active:down" data-color="accent" data-corner="concentric"
+        class="h-(--density-control) px-(--density-inset)">Publish</button>
+<button data-surface="hover:up active:down" data-corner="concentric"
+        class="h-(--density-control) px-(--density-inset)">Cancel</button>
+```
+
+**Fields.** One that turns red with an error, and one with an icon, whose wrapper rises while the input inside has focus.
+
+```html
+<input data-surface="sunken focus:up" data-color="aria-invalid:red-tint" data-corner="concentric"
+       class="h-(--density-control) px-(--density-inset)" placeholder="Your name">
+<label data-surface="sunken focus-within:up" data-corner="concentric" class="flex items-center gap-2 px-(--density-inset)">
+  <svg …/>
+  <input class="h-(--density-control)" placeholder="Search">
+</label>
+```
+
+**A switch and a slider's thumb**, with a library's parts (Base UI's here). The knob is two steps up, since one would bring it back to the tone around the track, and neutral on the accent. The thumb stays pressed while it's dragged, even where the pointer isn't on it.
+
+```tsx
+<Switch.Root data-surface="sunken" data-color="data-checked:accent" data-corner="pill" className="h-6 w-10 p-0.5">
+  <Switch.Thumb data-surface="raised-2" data-color="neutral" data-corner="pill" className="aspect-square h-full" />
+</Switch.Root>
+<Slider.Thumb data-surface="raised-2 hover:up active:down data-dragging:down" data-color="neutral" data-corner="pill" className="size-4" />
+```
+
+**Tabs**, or a segmented control: the control has the height, and its items fill it. The picked one still rises on hover.
+
+```html
+<div role="tablist" data-surface="sunken" data-corner="1" class="flex h-(--density-control) p-1">
+  <button role="tab" data-surface="hover:up active:down aria-selected:raised" data-corner="concentric"
+          data-text="caption-muted aria-selected:caption" class="h-full px-3">Month</button>
+</div>
+```
+
+**Navigation**, with the current page marked.
+
+```html
+<a data-surface="hover:up active:down aria-[current=page]:raised" data-text="muted aria-[current=page]:body">Projects</a>
+```
+
+**Parts that answer to their row or card.** A thumbnail that rises, and an icon that takes the accent.
+
+```html
+<a class="group flex items-center gap-3">
+  <div data-surface="raised group-hover:up" data-corner="1" class="size-12"></div>
+  Report
+  <svg data-color="neutral group-hover:accent" stroke="currentColor" …/>
+</a>
+```
+
+**A featured card**, which rises twice as far as everything else.
+
+```html
+<article data-surface="raised hover:up-2 active:down" data-corner="1" class="p-6">Featured</article>
+```
+
+**Breakpoints.** A sidebar that's tight until `lg`, and a section flush with the screen's edges on phones and rounded from `md`.
+
+```html
+<aside data-density="tight lg:same">Filters</aside>
+<section data-surface="raised" data-corner="0 md:1">Activity</section>
+```
+
+**Color for meaning.** A status badge, a link, a status word and a chart's bar, which paints with `currentColor`.
+
+```html
+<span data-surface="flat" data-color="red-tint" data-text="caption" data-corner="pill" class="px-2">Failed</span>
+<a data-color="accent">View invoices</a>
+<p data-color="green">Ready</p>
+<svg><rect data-color="blue" fill="currentColor" /></svg>
+```
+
+**The dimmer**, set by the visitor.
+
+```html
+<html style="--config-surface-dimmer: 40">
+```
+
+## Setup
+
+The README has the short version of this, to paste into an agent or to follow by hand.
+
+### Requirements
+
+- **Tailwind CSS v4**, configured in CSS (`@import "tailwindcss"`), with `@tailwindcss/node`, which `@tailwindcss/vite` already brings: prefixes are compiled with it.
+- **React 19**, for the toolbar.
+- **Vite**, for the prefixed tokens, the lint while you work, the toolbar's Save and for finding the MCP server by itself. Without it only values at rest get CSS (see [Without Vite](#without-vite)).
+- **Node 20** or later, for the MCP server and `surfacent lint`.
+- **Browsers**: Chrome and Edge 138+, Safari 16.4+, Firefox 128+, for `@property`, `oklch()`, relative colors, `color-mix()` and CSS math (`pow()`, `sqrt()`, `round()`, `sign()`, `abs()`, `cos()`, `sin()`): `sign()` and `abs()` set the least Chrome and Edge. Safari eases from 17.2, which brings `linear()`; before it, nothing eases. An ink alone inside a title takes the title's weight through container style queries (Chrome 111+, Safari 18+, not yet Firefox); without them it looks the same unless it has a weight of its own.
+
+It's a development dependency (`npm install -D surfacent`, `bun add -d surfacent`): the plugins run when your CSS is built, and the toolbar and the MCP server only run in development.
+
+### The Tailwind plugin
+
+Add it after Tailwind, in the CSS file that imports Tailwind:
+
+```css
+@import "tailwindcss";
+@plugin "surfacent/tailwind";
+```
+
+Settings go in the block, and the toolbar's Save writes them there:
+
+```css
+@plugin "surfacent/tailwind" {
+  surface-ground-min: 0.17;
+  surface-ground-max: 0.97;
+  surface-step: 0.03;
+  corner-radius: 12;
+}
+```
+
+Every setting is in [Configuration](#configuration). Settings also become CSS variables on `:root`, `--config-<key>`, which is how the toolbar previews a change before you save it. A page can set one on `<html>` over the block: the variable holds the CSS value, a number with its unit where it has one (`--config-corner-radius: 12px`, `--config-text-size: 14px`, `--config-surface-light: 90deg`, `--config-surface-shadow-distance: 16px`), and for the motion a duration and an easing (`--config-surface-motion: 240ms ease-out`), not the option's number. `strict: 1` turns off the Tailwind scales the attributes replace ([Strict](#strict)); `--config-strict` only says what the build did, so writing it on `<html>` changes nothing.
+
+If Tailwind has a prefix (`@import "tailwindcss" prefix(tw)`), repeat it in the block, `prefix: tw;`: a plugin can't see the import, and density rescales Tailwind's scale by its name, `--tw-spacing`. The attributes never take the prefix. The Vite plugin and `surfacent lint` tell you when the block's prefix isn't Tailwind's.
+
+### The Vite plugin
+
+```ts
+// vite.config.ts
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { surfacent } from "surfacent/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [surfacent({ css: "src/index.css" }), react(), tailwindcss()],
+});
+```
+
+It does these things:
+- **Prefixed CSS.** It reads your code for tokens with a prefix and adds their CSS to the CSS file that loads the Tailwind plugin, compiled with that file's Tailwind, its `@custom-variant`s and plugins included, and read through Vite's aliases as Tailwind's Vite plugin reads it. In development a token you write applies without a restart. It reads the files Tailwind reads: from the Vite root, following the CSS's `@source`, `@source not` and `source()` (a package outside the root too) and links, and skipping the folders Tailwind skips (`node_modules`, `.git`, `.next`, `.svelte-kit`, `.turbo`, `.vercel` and the like) and what `.gitignore` ignores; build output is read unless `.gitignore` leaves it out.
+- **Lint.** In the same read, it checks every `data-*` attribute ([Lint](#lint)), its prefixes against every CSS file that loads the plugin: in development in the terminal, and errors on Vite's overlay unless it's off; in `vite build` as warnings. `surfacent lint` is the check that fails, for [CI](#ci).
+- **Settings.** It lets the toolbar read and save the settings in the `@plugin` block.
+- **Preview.** It compiles the tokens a preview needs that the code doesn't have yet, all of a value's at once in Tailwind's order, so the toolbar previews them at once.
+- **MCP.** It tells the toolbar where the MCP server is and how to start it, and adds surfacent's MCP server to `.mcp.json` at the project root, so Claude Code offers it in this project. An existing `surfacent` entry and other servers are left as they are.
+
+The prefixed CSS and the lint run in the build too; the rest only in development.
+
+| Option | Default | |
+| --- | --- | --- |
+| `css` | `"src/index.css"` | The CSS file with the `@plugin "surfacent/tailwind"` block, relative to the Vite root: where Save writes. |
+| `mcpPort` | `SURFACENT_PORT`, else `4848` | The MCP server's port, if you run it on another one. |
+| `mcpConfig` | `true` | Add the MCP server to the project's `.mcp.json`. |
+| `overlay` | Vite's `server.hmr.overlay` | Show the lint's errors on Vite's error overlay in development. |
+
+### The toolbar's component
+
+Render it next to your app, in development only:
+
+```tsx
+import { Surfacent } from "surfacent";
+
+export function Root() {
+  return (
+    <>
+      <App />
+      {import.meta.env.DEV && <Surfacent />}
+    </>
+  );
+}
+```
+
+Open it with the button at the bottom right, or ⌘⇧F. Useful props:
+
+| Prop | |
+| --- | --- |
+| `appName` | Your app's name, included in copied prompts. |
+| `endpoint` | The MCP server's URL. Only needed without the Vite plugin. |
+| `onCopy` | Called with the prompt whenever you copy one. |
+| `open`, `onOpenChange` | Drive the drawer from your page: given `open`, the toolbar follows it, and its button, Esc, its × and ⌘⇧F ask through `onOpenChange`. |
+| `pickOnOpen` | Whether opening the drawer starts picking, a click on the page picking the element under it. Defaults to `true`; with `false` the page stays usable until the drawer's pick button or P starts picking, and Esc stops it. |
+| `onPlacementChange` | Called with where the drawer opens: the `side` its button is on, and whether it's `docked` beside the page, which it pushes, or floats over it. |
+
+The exact JSX line of a picked element comes from React's development build, so the agent edits the right element.
+
+### The MCP server
+
+The toolbar hands notes to your agent through surfacent's MCP server. With the Vite plugin, the project's `.mcp.json` already has it: Claude Code asks once to approve it. Commit that file so everyone on the project gets it. To connect Claude Code once for every project instead:
+
+```bash
+claude mcp add surfacent -s user -- npx -y surfacent mcp
+```
+
+Other agents (Cursor, Windsurf, and others) take the same command in their MCP config:
+
+```json
+{
+  "mcpServers": {
+    "surfacent": { "command": "npx", "args": ["-y", "surfacent", "mcp"] }
+  }
+}
+```
+
+The agent starts the server, and the toolbar connects to it by itself. In a project that has surfacent installed, `npx` runs that version, so the server and the toolbar always match.
+
+Then ask your agent to **listen**, for example: "listen for surfacent notes". It calls `surfacent_listen` and picks up every note you send while it listens.
+
+To run only the toolbar's side of the server, without an agent: `npx surfacent mcp --http-only`.
+
+### CI
+
+```bash
+npx surfacent lint
+```
+
+It checks every `data-*` attribute in the files Tailwind reads, from the current folder (or the one you pass) and wherever the CSS's `@source` points, against the variants of every CSS file there that loads the plugin, prints each problem with its file, line and column, and exits with 1 while there's an error; warnings alone exit with 0. The dev server and `vite build` only warn, so this is the check that keeps a wrong attribute out of `main`. It can't see Vite's config: a CSS that imports through an alias loads only in part, and its unknown prefixes are warnings.
+
+### Without Vite
+
+The toolbar works in any React 19 app. In Next.js, for example, it's a client component: render it when `process.env.NODE_ENV === "development"`.
+
+Without the Vite plugin, three things change:
+- **Prefixes:** only the values at rest get CSS, from the Tailwind plugin; tokens with a prefix (`hover:up`, `md:sunken`) get none. `surfacent lint` still checks every attribute.
+- **The MCP server:** pass its URL, as in `<Surfacent endpoint="http://127.0.0.1:4848" />`.
+- **Save:** the design panels still preview live, but saving needs the plugin. Copy the values into your `@plugin` block yourself.
+
+## The toolbar
+
+### Picking intents
+
+The toolbar's button sits in a corner of the window: drag it to another one and it stays there. It opens a drawer on its side, docked against the window's edge: the page narrows to make room, so the drawer covers nothing (only elements the page fixes to the window stay under it). With Settings → **Drawer mode** on, it floats over the page instead, which stays usable beside it. Tabs run along the drawer's top (the element, Notes, Surface, Corners, Rhythm, Settings), with the parts of the one picked under them.
+
+Click an element and the Element tab opens on it:
+- **Style** has one row per aspect. Hovering a value previews it on the page at once, and clicking picks it. On a scale, like Corners, dragging the slider picks.
+- **States** lists what the element does in each state (below).
+- **Note** takes your own words, for anything the attributes don't say.
+
+While an element is picked, the bar at the drawer's foot names it, walks to its parent or child, and opens its source in your editor. Apply there, or a click anywhere on the page, records the note.
+
+The preview stays on the page, across reloads, until the agent writes the attribute into your source, so you never wait for the agent to see the result. Esc or Cancel undoes it, the CSS it needed too. Closing the toolbar (the drawer's ×, or ⌘⇧F) undoes every preview no note owns yet: the value picked, an option the pointer is over, the element's mark and the CSS fetched for it. A note's preview stays until the agent applies it. Esc on a saved note closes it, taking away the option the pointer is over and keeping the note's value. With no note open, Esc closes the drawer.
+
+A row edits the value at rest and leaves the prefixed tokens as they are: picking raised on `flat md:sunken` gives `raised md:sunken`. States lists the states the element responds to, a row each with what it changes in words (Focus: Up · Faint), read from its attributes: none until one is written. Add state offers the states of the element's kind (a text field: Hover, Focus, Invalid, Disabled, Read-only, Empty; a toggle: Hover, Focus, Press, Checked, Disabled), written with the prefix its library uses (`data-checked:` on Base UI, `aria-checked:` otherwise). Hover and Focus start rising (`hover:up`, `focus:up`) and Press sinking (`active:down`); the others start with nothing. A row opens to the same controls as the value at rest, for that state alone: Same keeps what it is at rest, and the surface adds its move (Up or Down). Text offers only its ink in a state, and density and corners nothing: a state that changes a size moves what's around it, and one that changes a shape is rare. The attributes still take them behind any prefix (`data-corner="0 data-checked:1.25"`), listed under their aspect as written. Hovering a row shows the element in that state; × takes the state away, its tokens in every attribute. A token your code doesn't have yet still previews: the dev server compiles every prefixed token of the value at once, so they apply in Tailwind's order as the build will, for the previewed element only. If the dev server drops the connection, the next preview asks again.
+
+While the toolbar is open, clicks select instead of interacting. Other keys:
+- The arrows in the foot bar (⌥↑/⌥↓ from the note field) walk to the parent or back, since surfaces are usually containers.
+- ⌘-click (Ctrl-click) picks the element under an overlay.
+
+The toolbar flags what the CSS can't see with a red (!) beside the aspect's label, and the prompt tells the agent what to fix. Examples: a rounded parent that isn't a shape, padding set outside Tailwind classes or as a percentage, or a parent painted by a class instead of a surface (a `bg-gray-900` sidebar, a background class on `<body>` or `<html>`), which a raised card inside doesn't see.
+
+While it's open, the toolbar also marks every element on the page whose attribute the lint would refuse, whose prefixed token has no CSS, or whose token the build compiles with a lint warning (a negated `:visited`, which the dev server reports): a red outline with a (!) at its corner, and the reasons under its attributes when you hover it. It checks again as the page changes. For a token with no CSS it asks the dev server why. When the build refused it, the note is the lint's own message (`"hovr" in "hovr:raised" isn't a Tailwind variant or one of this project's. Did you mean "hover"?`). Only a token the build compiles but never saw, put together in code or in a file the build doesn't read, gets "write it out in the attribute". Without a dev server the note says it's one or the other, and that `npx surfacent lint` says which. The marks, the hover label, the picker and the prompt give the same note.
+
+### Sending to your agent
+
+The MCP side has one state, with the same name and color everywhere: the dot on the corner button and the status beside the drawer's title.
+
+| State | Meaning |
+| --- | --- |
+| **Not connected** (red) | No MCP server. Copy your notes, or connect an agent ([The MCP server](#the-mcp-server)). |
+| **Not listening** (yellow) | A server, but no agent listening. Ask your agent to listen. |
+| **Listening** (purple) | An agent is in listening mode: your notes go to it. |
+
+Notes stay in the toolbar until an agent listens:
+- **Auto send** (on by default, in Settings): each note goes to the listening agent as you make it, along with any made before.
+- **Auto send off:** a Send button joins the drawer's header, and sends them all at once.
+- **Copy (C) and Clear (X):** they appear while there are notes no agent has. Copying gives you a prompt to paste into any agent.
+
+A note an agent took turns its marker purple with a bot, and the note says an agent is on it. When the agent resolves it, the marker leaves. If you change a note after that, it goes back to the agent. Deleting a note the agent already applied keeps what your code renders.
+
+### Suggestion mode
+
+Press **S** (it needs a listening agent). The toolbar scans the page for two kinds of elements: ones that still carry classes an aspect replaces, and interactive ones that don't move. It sends them to the agent with the full guide: the philosophy, why each aspect exists, and when each value fits.
+
+The agent answers with intents. They come back as dashed markers, previewed on the page, and your code doesn't change. In the review bar above the drawer's tabs:
+- ← → walk through the suggestions: each step scrolls to the element and opens it in the element tab;
+- Before shows the page without them;
+- you accept or reject each one, or all at once.
+
+Accepted suggestions become ordinary notes, sent like any other.
+
+### Design settings
+
+The drawer's Surface, Corners and Rhythm tabs hold every setting, as sliders and switches, a part per group (Surface and Color, Density and Text). A setting's label shows what it does on hover and on keyboard focus: Tab reaches it. Changes apply to the page live, and Save writes them into your `@plugin` block. A changed setting's label stays blue until saved.
+
+The dimmer, at the drawer's foot, moves the page between its darkest ground (0) and its lightest (100): the control a visitor would get. It's kept in this browser and never saved to the block. See [Configuration](#configuration).
+
+### Migrating an app
+
+Settings → **Copy migration prompt** gives your coding agent everything it needs to move an app to surfacent:
+- install, the `@plugin` block (with the settings you tuned), the Vite plugin, and what changes as soon as it's installed;
+- every attribute, how the app's classes and their states map to them, and the order to convert in;
+- searches for what's left, `surfacent lint`, and a section for the app's AGENTS.md or CLAUDE.md.
+
+The suggestions you accepted are listed as already decided. [MIGRATION.md](../../../../MIGRATION.md) is the same prompt, with the default settings.
+
+## Agents (MCP)
+
+One process does two jobs. `npx surfacent mcp` serves the toolbar over HTTP on `127.0.0.1:4848`, and the agent's tools on stdio. An agent that starts while another surfacent server holds the port uses that one, so two agents see the same notes.
+
+| Command | |
+| --- | --- |
+| `surfacent mcp` | Both sides: what an agent's MCP config runs. |
+| `surfacent mcp --http-only` | Only the toolbar's side, e.g. from a terminal. |
+| `surfacent mcp --mcp-only` | Only the tools, on a server already running. |
+| `--port <n>` | Another port (default 4848, or `SURFACENT_PORT`). |
+| `--store <file>` | Where notes are kept (default `~/.surfacent/annotations.json`). |
+| `surfacent lint [root]` | Checks every attribute under the root (default: the current folder) and exits with 1 on an error ([Lint](#lint)). |
+
+| Tool | What it does |
+| --- | --- |
+| `surfacent_guide` | The philosophy, how each attribute is written, what each aspect and value means (why it exists, when it fits), and how to apply a note. |
+| `surfacent_listen` | Listening mode. It waits for work and returns it: the notes sent to it, which it marks as being worked on (the purple marker), and suggestion requests, with the guide to answer them. Notes made in a row come together. While it waits, and for 15 s after (the gap before the next call), the toolbar shows Listening. |
+| `surfacent_resolve`, `surfacent_dismiss` | A note applied, with a summary (the toolbar drops its preview and the marker leaves), or declined, with a reason. A note that only asks a question is answered in the agent's reply, then resolved. |
+| `surfacent_suggest` | Answers a suggestion request: intents for the candidates that need them, each with a reason, checked the way the lint checks attributes. |
+
+**The listening loop:**
+1. Call `surfacent_listen`.
+2. Apply each note it returns, then resolve it.
+3. Answer each suggestion request with `surfacent_suggest`, with no code changes.
+4. Call `surfacent_listen` again.
+
+Notes outlive the agent: the store file is written atomically and flushed when the process exits. A store that can't be read is moved aside, never overwritten.
+
+**Security:** the server only answers this machine.
+- Requests from another address, or with a Host header that isn't local (what a DNS-rebinding page sends), get a 403.
+- Browsers only get CORS headers on dev origins: localhost, `*.localhost`, private network addresses, `.local`, `.test` and `.internal`.
+
+What the toolbar sends becomes instructions for an agent, so other sites can't add to it.

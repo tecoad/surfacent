@@ -27,7 +27,7 @@ import type { Aspect, AspectChanges } from "../src/types.ts";
 
 // What people and agents read about the API says what the code does: the
 // README, the migration prompt, the guides the MCP serves, the MCP's own
-// instructions and the project's CLAUDE.md (its proposal while there is one).
+// instructions and the project's CLAUDE.md.
 // AGENTS.md's tables have their own test
 // (inventory.test.ts); its prose is checked here too.
 
@@ -37,8 +37,8 @@ const read = (path: string) => readFileSync(new URL(path, repo), "utf8");
 const README = read("README.md");
 const AGENTS = read("packages/core/src/aspects/AGENTS.md");
 const CONTRIBUTING = read("CONTRIBUTING.md");
-/** The project's instructions for agents: the overnight proposal while it waits to replace CLAUDE.md. */
-const CLAUDE = read(existsSync(new URL("CLAUDE.proposed.md", repo)) ? "CLAUDE.proposed.md" : "CLAUDE.md");
+/** The project's instructions for agents. */
+const CLAUDE = read("CLAUDE.md");
 /** How the MCP tells an agent to apply a note: the template literal in mcp.ts, as the agent reads it. */
 const APPLYING = (() => {
   const source = read("packages/mcp/src/mcp.ts");
@@ -112,7 +112,7 @@ test("MIGRATION.md is the migration prompt the registry writes: regenerate it af
 test("every example in the texts is a value the lint takes without a word", () => {
   // The lint's own tables show what it catches: those examples are wrong on purpose.
   const texts: [string, string][] = [
-    ["README.md", without(README, "## Lint")],
+    ["README.md", README],
     ["AGENTS.md", without(AGENTS, "## Lint")],
     ["CONTRIBUTING.md", CONTRIBUTING],
     ["CLAUDE.md", CLAUDE],
@@ -131,24 +131,6 @@ test("every example in the texts is a value the lint takes without a word", () =
     }
   }
   assert.ok(count > 100, `${count} examples`);
-});
-
-test("README's Lint table says which checks are warnings, as the lint reports them", () => {
-  const rows = section(README, "## Lint")
-    .split("\n")
-    .filter((line) => line.startsWith("| ") && !line.startsWith("| What") && !line.startsWith("| ---"));
-  assert.ok(rows.length >= 10);
-  for (const row of rows) {
-    const [what = "", example = ""] = row.split("|").slice(1, -1).map((cell) => cell.trim());
-    // Code spans, a double-backticked one whole: `` data-surface={`${bp}:raised`} ``.
-    const samples = [...example.matchAll(/`` (.+?) ``|`([^`]+)`/g)].map((match) => match[1] ?? match[2]!).filter((sample) => sample.startsWith("data-"));
-    assert.ok(samples.length, `${what}: an example`);
-    for (const sample of samples) {
-      const found = lint(sample);
-      assert.ok(found.length, `${sample} is something the lint catches`);
-      assert.equal(found[0]!.severity, /\(a warning/.test(what) ? "warning" : "error", `${what}: ${sample}`);
-    }
-  }
 });
 
 test("brand colors on an element that gets data-surface or data-text belong to the attribute, and the instruction lists them", () => {
@@ -180,9 +162,8 @@ test("brand colors on an element that gets data-surface or data-text belong to t
   }
 });
 
-test("the texts teach the variables' names as the draft has them", () => {
+test("the texts teach the shapes of the variables' names", () => {
   for (const [name, text] of [
-    ["README.md", README],
     ["AGENTS.md", AGENTS],
     ["CLAUDE.md", CLAUDE],
   ] as const) {
@@ -193,20 +174,15 @@ test("the texts teach the variables' names as the draft has them", () => {
 });
 
 test("the Vite plugin and surfacent lint follow the CSS's @source, as Tailwind does", () => {
-  assert.doesNotMatch(README, /doesn't read `@source`/);
-  for (const heading of ["### 2. The Vite plugin", "### 5. CI"]) {
-    assert.match(section(README, heading), /`@source`/, heading);
+  assert.doesNotMatch(AGENTS, /doesn't read `@source`/);
+  for (const heading of ["### The Vite plugin", "### CI"]) {
+    assert.match(section(AGENTS, heading), /`@source`/, heading);
   }
 });
 
 test("two situations at once follow Tailwind's order, whatever the specificity a class would have", () => {
-  for (const [name, text] of [
-    ["README.md", README],
-    ["AGENTS.md", AGENTS],
-  ] as const) {
-    assert.doesNotMatch(text, /applies last wins\**,? as with classes/i, name);
-    assert.match(text, /applies last wins[^\n]*specificity/i, name);
-  }
+  assert.doesNotMatch(AGENTS, /applies last wins\**,? as with classes/i);
+  assert.match(AGENTS, /applies last wins[^\n]*specificity/i);
 });
 
 test("a value a condition picks is an error, in every text", () => {
@@ -218,7 +194,7 @@ test("a menu in a portal goes into its opener, or one step higher", () => {
   for (const [name, text] of [
     ["the surface's notes", (surface.agent.notes ?? []).join("\n")],
     ["the migration prompt", MIGRATION],
-    ["README.md", section(README, "### Surface")],
+    ["AGENTS.md", section(AGENTS, "## The mental model")],
   ] as const) {
     assert.match(text, /portal/i, name);
     assert.match(text, /container/, name);
@@ -232,24 +208,19 @@ test("suggestions give a shape inside a rounded one a concentric corner", () => 
 });
 
 test("a setting written on <html> takes its CSS value, and strict is the build's", () => {
-  for (const [name, text] of [
-    ["AGENTS.md", section(AGENTS, "## Configuration")],
-    ["README.md", README],
-  ] as const) {
-    // The settings with a unit hold it, and the motion holds a duration and an easing.
-    for (const setting of settings.filter((entry) => entry.unit)) assert.ok(text.includes(`--config-${setting.key}: ${setting.default}${setting.unit}`), `${name}: ${setting.key}`);
-    assert.match(text, /--config-surface-motion: \d+ms /, `${name}: the motion's duration and easing`);
-    assert.match(text, /`--config-strict`[^\n]*(?:build|written once)/, `${name}: strict is read when the CSS is built`);
-  }
+  const text = section(AGENTS, "## Configuration");
+  // The settings with a unit hold it, and the motion holds a duration and an easing.
+  for (const setting of settings.filter((entry) => entry.unit)) assert.ok(text.includes(`--config-${setting.key}: ${setting.default}${setting.unit}`), setting.key);
+  assert.match(text, /--config-surface-motion: \d+ms /, "the motion's duration and easing");
+  assert.match(text, /`--config-strict`[^\n]*(?:build|written once)/, "strict is read when the CSS is built");
 });
 
 test("moves are what interaction prefers, and a position behind hover: is measured from the parent", () => {
   for (const [name, text] of ALL) assert.doesNotMatch(text, /never (?:a|with a) position (?:behind|under)/, name);
   assert.doesNotMatch(SURFACE, /never a position (?:behind|under)/);
-  assert.ok(section(AGENTS, "### Surface").includes("`flat hover:sunken`"), "the draft's example");
+  assert.ok(section(AGENTS, "### Surface").includes("`flat hover:sunken`"), "the example of a position behind hover:");
   for (const [name, text] of [
     ["AGENTS.md", section(AGENTS, "### Surface")],
-    ["README.md", section(README, "#### Moves")],
     ["the surface's notes", (surface.agent.notes ?? []).join("\n")],
     ["the MCP's APPLYING", APPLYING],
     ["CLAUDE.md", CLAUDE],
@@ -280,7 +251,6 @@ test("transitions: a transition class on an element with an attribute takes surf
   // Every text that tells an agent which transition classes go says the timing goes too, and a transform's transition stays.
   for (const [name, text] of [
     ["AGENTS.md", section(AGENTS, "## Precedence")],
-    ["README.md", section(README, "## Precedence")],
     ["the MCP's APPLYING", APPLYING],
     ["CLAUDE.md", CLAUDE],
     ["the migration prompt", MIGRATION],
@@ -293,7 +263,6 @@ test("transitions: a transition class on an element with an attribute takes surf
 
 test("the level drives the tone; light and cast shadow come from the level above the parent, and a moving ghost draws a line", () => {
   for (const [name, text] of [
-    ["README.md", README],
     ["AGENTS.md", AGENTS],
     ["the surface's texts", SURFACE],
   ] as const) {
@@ -312,7 +281,6 @@ test("the level drives the tone; light and cast shadow come from the level above
 test("D14: a surface's ink is found on every frame for the fill painted then; near the switch a move changes the tone less", () => {
   for (const [name, text] of [
     ["AGENTS.md", AGENTS],
-    ["README.md", README],
     ["the surface's texts", SURFACE],
   ] as const) {
     assert.match(text, /near the (?:ink )?switch[^.]*(?:moves|changes the tone) less/i, name);
@@ -323,15 +291,11 @@ test("D14: a surface's ink is found on every frame for the fill painted then; ne
     // M7 is fixed: a still surface on a moving one is no longer a limit.
     assert.doesNotMatch(text, /text on a still surface that sits on a moving one/i, name);
   }
-  for (const [name, text] of [
-    ["AGENTS.md", section(AGENTS, "## Painted for you")],
-    ["README.md", section(README, "### Surface")],
-  ] as const) {
-    assert.match(text, /on every frame/, name);
-    // Where a fill does cross the switch (a position behind a prefix, a still surface on a moving one), black and white both keep 4.58:1.
-    assert.match(text, /4\.58:1/, name);
-    assert.match(text, /aria-selected:raised/, name);
-  }
+  const text = section(AGENTS, "## Painted for you");
+  assert.match(text, /on every frame/);
+  // Where a fill does cross the switch (a position behind a prefix, a still surface on a moving one), black and white both keep 4.58:1.
+  assert.match(text, /4\.58:1/);
+  assert.match(text, /aria-selected:raised/);
   // The limits left, in one list with the worst measured: data-text inside a resting ghost eases after its surface (about 200ms,
   // not a frame), colored text and marks ease as a color, and so on. A move's level is no longer said to move fully.
   const painted = section(AGENTS, "## Painted for you");
@@ -344,7 +308,6 @@ test("D14: a surface's ink is found on every frame for the fill painted then; ne
   }
   for (const [name, text] of [
     ["AGENTS.md", AGENTS],
-    ["README.md", README],
     ["the surface's texts", SURFACE],
     ["the text's notes", notes("text")],
   ] as const) {
@@ -357,7 +320,6 @@ test("D14: a surface's ink is found on every frame for the fill painted then; ne
 test("moves don't apply in a disabled fieldset, but in its first legend, which HTML leaves enabled", () => {
   for (const [name, text] of [
     ["AGENTS.md", section(AGENTS, "### Surface")],
-    ["README.md", section(README, "#### Moves")],
     ["the surface's notes", notes("surface")],
   ] as const) {
     assert.doesNotMatch(text, /(?:anything|a field) in a disabled fieldset(?! but)/, name);
@@ -379,7 +341,6 @@ test("ink: the threshold is where contrast turns, not Ariakit's lightness", () =
   for (const [name, text] of [...ALL, ["the settings", descriptions] as [string, string]]) assert.doesNotMatch(text, /0\.645/, name);
   for (const [name, text] of [
     ["AGENTS.md", AGENTS],
-    ["README.md", README],
     ["the surface's texts", SURFACE],
   ] as const) {
     assert.ok(text.includes(String(LIGHT_FILL_L)), `${name}: the ground below which the page is dark`);
@@ -387,30 +348,19 @@ test("ink: the threshold is where contrast turns, not Ariakit's lightness", () =
 });
 
 test("forced colors: keyboard focus is the system's focus ring, whatever the element's own", () => {
-  for (const [name, text] of [
-    ["AGENTS.md", AGENTS],
-    ["README.md", README],
-  ] as const) {
-    assert.doesNotMatch(text, /Keyboard focus keeps its own ring/, name);
-    assert.match(text, /Highlight/, name);
-  }
+  assert.doesNotMatch(AGENTS, /Keyboard focus keeps its own ring/);
+  assert.match(AGENTS, /Highlight/);
 });
 
 test("strict takes every named color with it, and leaves drop and text shadows", () => {
-  for (const [name, text] of [
-    ["AGENTS.md", section(AGENTS, "## Strict")],
-    ["README.md", section(README, "## Strict")],
-  ] as const) {
-    for (const part of ["`bg-white`", "`bg-black/40`", "`from-*`", "`bg-[#", "`drop-shadow-*`", "`text-shadow-*`"]) assert.ok(text.includes(part), `${name}: ${part}`);
-  }
+  const text = section(AGENTS, "## Strict");
+  for (const part of ["`bg-white`", "`bg-black/40`", "`from-*`", "`bg-[#", "`drop-shadow-*`", "`text-shadow-*`"]) assert.ok(text.includes(part), part);
 });
 
 test("a percentage padding doesn't count for the shapes inside: it's a share of its containing block's width, not the shape's", () => {
   assert.match(section(AGENTS, "### Corner"), /`p-\[5%\]`/);
-  assert.match(section(README, "### Corners"), /`p-\[5%\]`/);
   for (const [name, text] of [
     ["AGENTS.md", section(AGENTS, "### Corner")],
-    ["README.md", section(README, "### Corners")],
     ["the corner's notes", notes("corner")],
     ["the toolbar's note (corner.ts)", read("packages/core/src/aspects/corner.ts")],
   ] as const) {
@@ -419,11 +369,10 @@ test("a percentage padding doesn't count for the shapes inside: it's a share of 
   }
 });
 
-test("the old interaction API is gone from the project's instructions, and they're whole without CLAUDE.md", () => {
+test("the old interaction API is gone from the project's instructions, and the rules that still hold are there", () => {
   assert.doesNotMatch(CLAUDE, /data-response|aria-selected:surface-|data-checked:color-|aria-selected:text-/);
   assert.doesNotMatch(CLAUDE, /response's|modifierGroups|modifiersAlone|<aspect>-<value>` classes/);
   assert.match(CLAUDE, /hover:up active:down/);
-  // Everything CLAUDE.md has that still holds: the rules a proposal must carry over.
   for (const part of ["TypeScript only", "npm run lint", "npm run knip", "nestingChain()", "PolyForm Shield", "npm run check:package", "Conventional Commits", "surfacent_suggest", "ScrollArea", "ResetButton", "fv:", "Fast Refresh", "npm run check:snippets"]) {
     assert.ok(CLAUDE.includes(part), `CLAUDE.md: ${part}`);
   }
@@ -431,10 +380,8 @@ test("the old interaction API is gone from the project's instructions, and they'
 
 test("easing: an element eases what its own attributes paint, and only that", () => {
   assert.doesNotMatch(AGENTS, /Text that isn't a surface changes its ink at once/);
-  assert.doesNotMatch(README, /follows it frame by frame/);
   for (const [name, text] of [
     ["AGENTS.md", AGENTS],
-    ["README.md", README],
     ["the surface's texts", SURFACE],
     ["the color's notes", notes("color")],
   ] as const) {
@@ -445,13 +392,9 @@ test("easing: an element eases what its own attributes paint, and only that", ()
   }
   assert.doesNotMatch(described("surface-motion"), /How surfaces move|on any attribute/);
   // A class's change to what no attribute on the element paints doesn't ease, as without the attribute.
-  for (const [name, text] of [
-    ["AGENTS.md", section(AGENTS, "## Precedence")],
-    ["README.md", section(README, "## Precedence")],
-  ] as const) {
-    assert.match(text, /only what its own attributes paint/, name);
-    assert.match(text, /as without the attribute/, name);
-  }
+  const text = section(AGENTS, "## Precedence");
+  assert.match(text, /only what its own attributes paint/);
+  assert.match(text, /as without the attribute/);
   // What an element keeps from around it isn't eased: it follows the color around it.
   assert.match(AGENTS, /frame by frame/);
   // Each attribute's own section says what it eases, and density that it eases nothing.
@@ -496,10 +439,10 @@ test("the migration prompt names every CSS feature the plugin relies on, and onl
   assert.match(requirements, /container style queries[^\n]*[Ww]ithout them/);
   // A relative color's space, as the CSS writes it: text is read in sRGB.
   for (const [, space] of PLUGIN_CSS.matchAll(/color\(from \S+ ([a-z0-9-]+)/g)) assert.ok(requirements.includes(`color(from … ${space}`), `color(from … ${space})`);
-  // sign() and abs() set the least Chrome and Edge: 138. The README says the same.
+  // sign() and abs() set the least Chrome and Edge: 138. AGENTS.md says the same.
   for (const [name, text] of [
     ["the migration prompt", requirements],
-    ["README.md", section(README, "## Requirements")],
+    ["AGENTS.md", section(AGENTS, "### Requirements")],
   ] as const) {
     assert.match(text, /Chrome and Edge 138\+/, name);
     assert.doesNotMatch(text, /Chrome and Edge 125\+/, name);
@@ -509,7 +452,6 @@ test("the migration prompt names every CSS feature the plugin relies on, and onl
 test("only titles own their weight, and only where they apply", () => {
   for (const [name, text] of [
     ["AGENTS.md", section(AGENTS, "## Precedence")],
-    ["README.md", section(README, "### Text")],
     ["the text's notes", notes("text")],
   ] as const) {
     assert.doesNotMatch(text, /own their weight, in every situation/, name);
@@ -524,14 +466,10 @@ test("only titles own their weight, and only where they apply", () => {
 });
 
 test("plain text in a density region is the body role there, and stops where density does", () => {
-  for (const [name, text] of [
-    ["AGENTS.md", section(AGENTS, "### Density")],
-    ["README.md", section(README, "### Density")],
-  ] as const) {
-    assert.doesNotMatch(text, /12\.52px/, name);
-    assert.match(text, /data-text="body"/, name);
-    assert.match(text, /27\.31px/, name);
-  }
+  const text = section(AGENTS, "### Density");
+  assert.doesNotMatch(text, /12\.52px/);
+  assert.match(text, /data-text="body"/);
+  assert.match(text, /27\.31px/);
   assert.match(section(AGENTS, "### Density"), /4 deep[^\n]*text/);
   assert.match(notes("density"), /data-text="body"/);
 });
@@ -539,7 +477,6 @@ test("plain text in a density region is the body role there, and stops where den
 test("colored ink: legible first, then as much of its color as sRGB holds; marks keep 3:1", () => {
   for (const [name, text] of [
     ["AGENTS.md", AGENTS],
-    ["README.md", README],
     ["the color's notes", notes("color")],
   ] as const) {
     assert.doesNotMatch(text, /third of the colors' chroma/, name);
@@ -564,7 +501,6 @@ test("colored ink: legible first, then as much of its color as sRGB holds; marks
   // M9 and M10: muted and faint keep their floors on any fill and hue, at every setting in its range: the far-hue limit is gone.
   for (const [name, text] of [
     ["AGENTS.md", AGENTS],
-    ["README.md", README],
     ["the text's notes", notes("text")],
   ] as const) {
     assert.doesNotMatch(text, /(?:One limit|can fall under its floor)/, name);
@@ -579,17 +515,10 @@ test("the numbers the texts quote are the ones measured: the badge's least contr
   assert.doesNotMatch(AGENTS, /4\.67:1|4\.585:1/);
   assert.match(section(AGENTS, "### Color"), /status badge[^\n]*4\.58:1 or more, its least near dimmer 49\.32/);
   // A primary button's ring in a raised red card: 3.1367:1 at least.
-  for (const [name, text] of [
-    ["AGENTS.md", section(AGENTS, "## Painted for you")],
-    ["README.md", section(README, "### Color")],
-  ] as const) {
-    assert.match(text, /ring in a raised red card keeps 3\.13:1 or more/, name);
-  }
+  assert.match(section(AGENTS, "## Painted for you"), /ring in a raised red card keeps 3\.13:1 or more/);
   // A red checkbox on the page is compared with red text on the page, not with red text in a raised card.
   assert.doesNotMatch(AGENTS, /where red text has 0\.050, 0\.025, 0 and 0\.079/);
-  assert.doesNotMatch(README, /chroma 0\.122 at dimmer 50, where red text has 0\.079/);
   assert.match(section(AGENTS, "### Color"), /checkbox on the page[^\n]*?red text on the page/);
-  assert.match(section(README, "### Color"), /checkbox[^\n]*?on the page[^\n]*?red text (?:there|on the page)/);
 });
 
 test("the MCP's instruction says which transition classes stay, as describeChanges keeps them", () => {
@@ -635,7 +564,6 @@ test("CLAUDE.md's example of appliesTo is one the registry has", () => {
 test("a ghost's text and a color's ink before its prefix: they follow the color around them at rest, and a return to no value eases back to it", () => {
   for (const [name, text] of [
     ["AGENTS.md", AGENTS],
-    ["README.md", README],
     ["the surface's texts", SURFACE],
     ["the migration prompt", MIGRATION],
   ] as const) {
@@ -643,18 +571,12 @@ test("a ghost's text and a color's ink before its prefix: they follow the color 
   }
   for (const [name, text] of [
     ["AGENTS.md", AGENTS],
-    ["README.md", README],
     ["the color's notes", notes("color")],
   ] as const) {
     assert.doesNotMatch(text, /unchecked, it changes at once|its ink and mark change at once|changes its ink at once/, name);
     assert.match(text, /eases? (?:its text )?back/, `${name}: a return to no value eases back`);
   }
-  for (const [name, text] of [
-    ["AGENTS.md", section(AGENTS, "## Precedence")],
-    ["README.md", section(README, "## Precedence")],
-  ] as const) {
-    assert.match(text, /`accent-color`\)? comes back at once|mark[^.]*comes back at once/, `${name}: only a native control's mark comes back at once`);
-  }
+  assert.match(section(AGENTS, "## Precedence"), /`accent-color`\)? comes back at once|mark[^.]*comes back at once/, "only a native control's mark comes back at once");
 });
 
 test("adding an aspect: CONTRIBUTING describes easesThrough and how a kept color eases", () => {
@@ -682,15 +604,10 @@ test("the lint reads attributes as the runtime does, and points out only a :visi
   assert.match(lint, /type argument/);
   assert.match(lint, /escapes/);
   assert.match(lint, /Blade's `@if/);
-  for (const [name, text] of [
-    ["AGENTS.md", AGENTS],
-    ["README.md", README],
-  ] as const) {
-    assert.doesNotMatch(text, /(?:one|variant) that tests `:visited`/, name);
-    assert.match(text, /needs a visited link/, name);
-    // L4: any negation that tests :visited warns, however it's written.
-    assert.match(text, /negation that tests `?:visited`?/, name);
-  }
+  assert.doesNotMatch(AGENTS, /(?:one|variant) that tests `:visited`/);
+  assert.match(AGENTS, /needs a visited link/);
+  // L4: any negation that tests :visited warns, however it's written.
+  assert.match(AGENTS, /negation that tests `?:visited`?/);
   assert.match(lint, /`\[&:not\(:visited,:hover\)\]`/);
   assert.match(lint, /`\[&:not\(:is\(:link,:visited\)\)\]`/);
   // L2: an attribute after a comment between a tag's attributes, or after braces whose string holds a brace, is read.
@@ -702,12 +619,24 @@ test("the lint reads attributes as the runtime does, and points out only a :visi
 test("the toolbar: a token the build refused gets the lint's own message, and closing it undoes a preview no note owns", () => {
   for (const [name, text] of [
     ["AGENTS.md", section(AGENTS, "## Lint")],
-    ["README.md", section(README, "## Using the toolbar")],
-    ["README.md's Lint", section(README, "## Lint")],
+    ["AGENTS.md's toolbar", section(AGENTS, "## The toolbar")],
   ] as const) {
     assert.match(text, /lint's own message/, name);
     // L3: a token the build compiles but the lint warns about (a negated :visited) is marked too.
     assert.match(text, /warning[^.]*(?:negated|negation)|(?:negated|negation)[^.]*warning/, name);
   }
-  assert.match(section(README, "### Picking intents"), /Closing the toolbar/);
+  assert.match(section(AGENTS, "### Picking intents"), /Closing the toolbar/);
+});
+
+test("the README's and AGENTS.md's links lead to files and sections that exist", () => {
+  const agents = "packages/core/src/aspects/AGENTS.md";
+  const slug = (heading: string) => heading.toLowerCase().replace(/[^\w\s-]/g, "").trim().replace(/\s/g, "-");
+  const anchors = new Set([...AGENTS.matchAll(/^#+ (.+)$/gm)].map(([, heading]) => slug(heading!)));
+  const inRepo = [...README.matchAll(/https:\/\/(?:github\.com\/tecoad\/surfacent\/blob|raw\.githubusercontent\.com\/tecoad\/surfacent)\/main\/([\w./-]+)(?:#([\w-]+))?/g)];
+  assert.ok(inRepo.length > 10);
+  for (const [link, path, anchor] of inRepo) {
+    assert.ok(existsSync(new URL(path!, repo)), link);
+    if (anchor) assert.ok(path === agents && anchors.has(anchor), link);
+  }
+  for (const [link, anchor] of AGENTS.matchAll(/\]\(#([\w-]+)\)/g)) assert.ok(anchors.has(anchor!), link);
 });

@@ -1,4 +1,4 @@
-// API-DRAFT.md, "Pintado sem escrever nada" and "Relativo ao contexto", swept
+// What surfacent paints without being asked and relative to its context, swept
 // over every color and the dimmer. D13: every fill and ink surfacent paints
 // stays inside sRGB, so the contrast it works out (exact inside sRGB) is what
 // any screen shows, an sRGB one or a P3 one. D12: legibility first, then
@@ -281,10 +281,10 @@ describe("Every color inside sRGB, every ink at its floor", () => {
     expect(worst["chroma kept"].value, worst["chroma kept"].at).toBeGreaterThanOrEqual(CHROMA_KEPT);
   }, 300_000);
 
-  // The draft's own badge, "Badge de status": a tint's text is its color, at 4.5:1 on the tint.
+  // The status badge (AGENTS.md's example): a tint's text is its color, at 4.5:1 on the tint.
   test('the status badge, data-surface="flat" data-color="red-tint" data-text="caption": its text at 4.5:1 at every dimmer, in red', async () => {
     await emulate({ reducedMotion: "reduce" });
-    mount(`<span id="badge" data-surface="flat" data-color="red-tint" data-text="caption" data-corner="pill" class="px-2">Falhou</span>`);
+    mount(`<span id="badge" data-surface="flat" data-color="red-tint" data-text="caption" data-corner="pill" class="px-2">Failed</span>`);
     const badge = document.getElementById("badge")!;
     for (let dimmer = 0; dimmer <= 100; dimmer += 2.5) {
       dim(dimmer);

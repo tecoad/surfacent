@@ -1,7 +1,7 @@
-// API-DRAFT.md, "Pintado sem escrever nada": what surfacent paints without an
-// attribute asking for it, measured on a surface and inside a colored one, as
-// the dimmer moves: borders and dividers, placeholders, the accent of native
-// controls and outlines, and marks that paint with currentColor.
+// Painted for you: what surfacent paints without an attribute asking for it,
+// measured on a surface and inside a colored one, as the dimmer moves: borders
+// and dividers, placeholders, the accent of native controls and outlines, and
+// marks that paint with currentColor.
 
 import { describe, expect, test } from "vitest";
 import { chroma, color, contrast, css, dim, expectColoredInk, hue, hueDistance, mount, readColor, sameColor, settle } from "./helpers.ts";
@@ -28,7 +28,7 @@ function places(names: Record<string, string>, inside: (index: number) => string
 /** The fill behind what sits in a place: the place's own, or the page's. */
 const fillOf = (place: HTMLElement) => (place.hasAttribute("data-surface") ? place : document.body);
 
-describe("Pintado sem escrever nada", () => {
+describe("Painted for you", () => {
   test("a mark that isn't a surface takes data-color and paints with currentColor: its hue, at any dimmer, on any surface", () => {
     const hues = { red: 25, green: 150, blue: 255, amber: 70 };
     for (const dimmer of DIMMERS) {

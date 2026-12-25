@@ -9,7 +9,7 @@ import { extractAttributes, extractTokens, lintSource, listFiles, loadEngine, so
 // How the build reads a project's code, as Tailwind reads it for classes:
 // the files (Tailwind's rules: the folders it leaves out, .gitignore, links),
 // the tokens they hold (they get CSS), and the data-<aspect> attributes the
-// lint checks, in each format the draft lists and each way code writes a
+// lint checks, in each format apps write and each way code writes a
 // value. The lint runs without an engine here: prefixes go unchecked.
 
 const temporary: string[] = [];
@@ -116,7 +116,7 @@ test("markup in a JS string is read with its quotes unescaped; a selector and pr
   assert.deepEqual(read("const badge = '<span data-text=\\'caption\\'>';"), ['text static ["caption"]']);
   assert.deepEqual(read('const html = "<p data-text=\\"muted\\nmd:body\\">";'), ['text static ["muted md:body"]']);
   assert.deepEqual(read(`export const odd = () => document.querySelector('[data-surface="flat raised"]');`), []);
-  assert.deepEqual(read('test("Marca de gráfico: data-color=blue, fill=currentColor", () => {});'), []);
+  assert.deepEqual(read('test("A chart mark: data-color=blue, fill=currentColor", () => {});'), []);
   // Prose that names an attribute isn't markup; JSX written in a string is text.
   assert.deepEqual(read('const text = "data-surface={selected ? \\"raised\\" : undefined} becomes data-surface=\\"aria-selected:raised\\"";'), []);
   assert.deepEqual(read('const text = `Never (\\`data-surface={on ? "raised" : "flat"}\\`): write the prefix.`;'), []);

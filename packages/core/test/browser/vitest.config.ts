@@ -1,4 +1,4 @@
-// The browser tests of API-DRAFT.md's "Casos que precisam funcionar", run
+// The browser tests: what the attributes do, measured by the computed style
 // through the real pipeline: Tailwind, surfacent's Tailwind plugin (the values
 // at rest) and surfacent's Vite plugin, which adds the CSS of every prefixed
 // token it finds in the Vite root, this folder. `npm run test:browser`.

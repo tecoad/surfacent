@@ -1,8 +1,8 @@
-// API-DRAFT.md, "Casos que precisam funcionar" › "Valores no código": every
-// value at rest always has CSS; a prefixed token gets CSS when the build finds
-// it written whole in a file it scans, like a Tailwind class. Here the build
-// scans this folder (the Vite root), so a token this file only puts together at
-// runtime is one the build never saw.
+// Values as the code writes them: every value at rest always has CSS; a
+// prefixed token gets CSS when the build finds it written whole in a file it
+// scans, like a Tailwind class. Here the build scans this folder (the Vite
+// root), so a token this file only puts together at runtime is one the build
+// never saw.
 
 import { describe, expect, test } from "vitest";
 import { page } from "vitest/browser";
@@ -16,7 +16,7 @@ const selectorOf = (key: string, token: string) => `[data-${key}~="${token}"]`;
 /** Whether the page has CSS for a token. */
 const hasRule = (key: string, token: string) => styleRules().some((rule) => rule.selectorText.startsWith(selectorOf(key, token)));
 
-describe("Valores no código", () => {
+describe("Values in the code", () => {
   test('a value passed through a prop (<Card surface="raised"> and data-surface={surface} inside): works, every value at rest always has CSS', () => {
     for (const aspect of aspects) {
       const missing = restWords(aspect).filter((word) => !hasRule(aspect.key, word));

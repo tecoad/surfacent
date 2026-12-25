@@ -1,8 +1,8 @@
-// API-DRAFT.md, "Casos que precisam funcionar" › "Strict e lint", with a CSS
-// that turns strict on: Tailwind's scales the attributes replace (colors,
-// radii, text sizes, shadows) are gone; what isn't on a scale stays. The lint
-// rows are the node tests': engine.test.ts (the diagnostics), vite.test.ts (the
-// dev server and the build) and packages/mcp/test/lint.test.ts (`surfacent lint`).
+// Strict, with a CSS that turns it on: Tailwind's scales the attributes replace
+// (colors, radii, text sizes, shadows) are gone; what isn't on a scale stays.
+// The lint's checks are the node tests': engine.test.ts (the diagnostics),
+// vite.test.ts (the dev server and the build) and packages/mcp/test/lint.test.ts
+// (`surfacent lint`).
 
 import { describe, expect, test } from "vitest";
 import { page } from "vitest/browser";
@@ -12,7 +12,7 @@ import "./fixtures/strict.css";
 /** The page's rules for a class. */
 const rulesFor = (name: string) => styleRules().filter((rule) => rule.selectorText === `.${CSS.escape(name)}`);
 
-describe("Strict e lint", () => {
+describe("Strict and lint", () => {
   test("strict: 1: bg-red-500, rounded-lg, text-sm and shadow-md generate nothing", () => {
     expect(css(document.documentElement, "--config-strict"), "this page's CSS is strict").toBe("1");
     const $ = mount(`

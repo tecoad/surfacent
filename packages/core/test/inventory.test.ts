@@ -219,7 +219,7 @@ test("every custom property the plugin declares or reads is public, configuratio
   const read = new Set([...css.matchAll(/var\((--[\w-]+)/g)].map((match) => match[1]!));
   // Tailwind's own variables, which density follows and a title's weight falls back to.
   const tailwind = /^--(?:spacing|text-(?:xs|sm|base|lg|[2-9]?xl)|tw-[\w-]+)$/;
-  // The draft's shapes: `--config-<aspect>-<name>` (and `--config-strict` and `--config-paint`), `--_<aspect>-<name>`.
+  // The taxonomy's shapes: `--config-<aspect>-<name>` (and `--config-strict` and `--config-paint`), `--_<aspect>-<name>`.
   const keys = aspects.map((aspect) => aspect.key).join("|");
   const config = new RegExp(`^--config-(?:(?:${keys})-[a-z0-9-]+|strict|paint)$`);
   const internal = new RegExp(`^--_(?:${keys})-[a-z0-9-]+$`);
@@ -235,7 +235,7 @@ test("every custom property the plugin declares or reads is public, configuratio
   for (const name of publicVariables) assert.ok(declared.has(name), `${name} is in an aspect's variables but its CSS doesn't declare it`);
 });
 
-test("the inventory teaches the names' shapes as the draft gives them", () => {
+test("the inventory teaches the names' shapes", () => {
   const shapes = table("The mental model", "Shape").map(([shape]) => codes(shape)[0]);
   assert.deepEqual(shapes, ['data-<aspect>="<token> …"', "--<aspect>-<name>", "--config-<aspect>-<name>", "--_<aspect>-<name>"]);
   assert.ok(section("The mental model").includes(`\`${STRICT.variable}\``), `${STRICT.variable}, the one configuration variable without an aspect`);

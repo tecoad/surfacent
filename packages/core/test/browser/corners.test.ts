@@ -1,4 +1,4 @@
-// API-DRAFT.md, "Casos que precisam funcionar" › "Cantos concêntricos":
+// Concentric corners:
 // radius = max(shape's radius − shape's padding, shape's radius × corner-min),
 // the padding read from the shape's Tailwind padding classes.
 //
@@ -16,7 +16,7 @@ import "./fixtures/main.css";
 /** The radius of an element, in pixels. */
 const radius = (element: Element) => number(element, "border-top-left-radius");
 
-describe("Cantos concêntricos", () => {
+describe("Concentric corners", () => {
   test('parent data-corner="1" p-1, concentric child: 8px (12 − 4)', () => {
     const $ = mount(`<article data-corner="1" class="p-1"><img id="image" data-corner="concentric" alt="" class="block size-20"></article>`);
     expect(css($("image"), "border-top-left-radius")).toBe("8px");

@@ -61,7 +61,7 @@ test("warnings alone pass, and so does clean code", () => {
   assert.deepEqual(lint(clean), { code: 0, problems: [], notes: ["surfacent lint: no problems."] });
 });
 
-test("a value a condition picks in JSX fails: the draft's table catches it, and only the repeat is a warning", () => {
+test("a value a condition picks in JSX fails", () => {
   const root = project({ "src/Tab.tsx": 'export const Tab = ({ on }) => <button data-surface={on ? "raised" : "flat"} />;\n' });
   const { code, problems } = lint(root);
   assert.equal(code, 1);

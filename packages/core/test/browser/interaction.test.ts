@@ -1,10 +1,9 @@
-// API-DRAFT.md, "Casos que precisam funcionar" › "Interação": up and down move
-// a surface from wherever it is, by 60% of a level or the share after `/`.
-// Measured as levels: the tone a move lands on, from the tone at rest, in
-// steps. Most rows sit half dimmed, so no tone reaches black or white; at the
-// light default (the dimmer at 100, where a light system starts) a raised tone
-// is already white, and a move shows in its elevation: its top-edge light and
-// the shadow it casts.
+// Interaction: up and down move a surface from wherever it is, by 60% of a
+// level or the share after `/`. Measured as levels: the tone a move lands on,
+// from the tone at rest, in steps. Most cases sit half dimmed, so no tone
+// reaches black or white; at the light default (the dimmer at 100, where a
+// light system starts) a raised tone is already white, and a move shows in its
+// elevation: its top-edge light and the shadow it casts.
 
 import { beforeEach, describe, expect, test } from "vitest";
 import { page } from "vitest/browser";
@@ -83,7 +82,7 @@ function along(color: Color, from: Color, to: Color): { share: number; off: numb
   return { share, off: Math.hypot(...gone.map((step, index) => step - share * way[index]!)) };
 }
 
-describe("Interação", () => {
+describe("Interaction", () => {
   beforeEach(() => dim(50));
 
   test('data-surface="raised hover:up", hovered: rises 60% of a level, the global default', async () => {
@@ -426,7 +425,7 @@ describe("Interação", () => {
     }
   });
 
-  // The draft's row "Troca de valor por prefixo: anima": a return to no value
+  // A change of value behind a prefix eases, and a return to no value
   // is a change behind a prefix too. A ghost leaving its move eases its text
   // back to the color around it with its fill, over surface-motion, whatever
   // that color is: a color's, a muted ink, a class's.
@@ -553,7 +552,7 @@ describe("Interação", () => {
 // a move shows in the elevation it paints, and a ghost in its line. A move up
 // casts from the level it reaches above the parent, whatever the position
 // (D8), so flat and a ghost rising in a white card show it too.
-describe("Interação, at the light default", () => {
+describe("Interaction, at the light default", () => {
   test.each([
     ["raised hover:up", 1.6],
     ["raised hover:up-2/50", 2],
@@ -628,7 +627,7 @@ describe("Interação, at the light default", () => {
 // and its frames can be stepped through, at every dimmer and finely where each
 // position meets the switch. switch.test.ts sweeps positions behind a prefix,
 // still surfaces on moving ones and colored ones too.
-describe("Interação, near the ink switch", () => {
+describe("Interaction, near the ink switch", () => {
   /** Every move from every position (the last five: a ghost), written whole so each gets its CSS. */
   const SURFACES = [
     "raised data-moving:up",

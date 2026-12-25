@@ -1,9 +1,7 @@
 // The toolbar against the real pipeline, through its own code: the preview of
 // a value the code doesn't have yet, whose CSS the dev server compiles
 // (/__surfacent/css), and the lint's runtime half, which reads the page as it
-// is. API-DRAFT.md: "Preview na toolbar de um prefixo que não está no código",
-// "Em runtime: a toolbar confere o DOM e marca o que o build não viu", and the
-// rows where "a toolbar avisa".
+// is: it marks what the build didn't see and warns about what the CSS can't.
 //
 // The Vite plugin gives CSS to every prefixed token written whole in this
 // folder, comments included, so a token the build mustn't have is put

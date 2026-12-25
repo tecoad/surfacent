@@ -1,12 +1,12 @@
-// API-DRAFT.md, "O atributo vence", second half of "bg-red-500!, ou o Tailwind
-// com important, num surface": with Tailwind's `important` flag every utility
-// is !important, and the attribute still wins on what it owns.
+// The attribute wins over Tailwind's important flag too (the rest is in
+// wins.test.ts): with Tailwind's `important` flag every utility is !important,
+// and the attribute still wins on what it owns.
 
 import { describe, expect, test } from "vitest";
 import { color, css, dim, hue, hueDistance, mount, styleRules } from "./helpers.ts";
 import "./fixtures/important.css";
 
-describe("O atributo vence", () => {
+describe("The attribute wins", () => {
   test("Tailwind with important, on a surface: still the surface", () => {
     dim(50);
     const $ = mount(`

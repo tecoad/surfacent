@@ -1,14 +1,13 @@
-// API-DRAFT.md, "Casos que precisam funcionar" › "Cada situação tem o valor
-// inteiro": each situation, at rest or behind a prefix, has one whole value;
-// what it doesn't say goes back to the default. On data-surface the position
-// and the move are separate parts, and a prefix replaces only the one it writes.
+// Each situation, at rest or behind a prefix, has one whole value: what it
+// doesn't say goes back to the default. On data-surface the position and the
+// move are separate parts, and a prefix replaces only the one it writes.
 
 import { describe, expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { chroma, color, css, dim, ground, hover, hue, hueDistance, levels, mount, NARROW, number, sameColor, tone, visibleShadows, WIDE } from "./helpers.ts";
 import "./fixtures/main.css";
 
-describe("Cada situação tem o valor inteiro", () => {
+describe("Each situation has one whole value", () => {
   test('data-surface="raised-2 aria-selected:raised": selected is one step, not two', () => {
     dim(50);
     const $ = mount(`<button id="tab" role="tab" aria-selected="false" data-surface="raised-2 aria-selected:raised">Month</button>`);

@@ -1,7 +1,6 @@
-// API-DRAFT.md, "Ferramentas e ambiente" › "Tamanho do CSS". The draft asked
-// that, without prefixes, the CSS weigh what it did before the attributes took
-// them: 58,078 B minified and 4,702 B gzip (commit e3b675d). The user accepted
-// that it grows past that for what came with them: per-element easing, the ink
+// The size of the plugin's CSS. The goal was that, without prefixes, it weigh
+// what it did before the attributes took them: 58,078 B minified and 4,702 B
+// gzip (commit e3b675d). The user accepted that it grows past that for what came with them: per-element easing, the ink
 // worked out from the fill painted on every frame, every color inside sRGB; and
 // later for the light: its direction, every shadow layer offset away from it,
 // a cast shadow in five layers as Beautiful Shadows layers it, and a recess's

@@ -600,15 +600,17 @@ export function Disclosures({ children, defaultValue, className = "" }: Children
  * An Accordion item, Polymarket's info row: its trigger, loose like
  * Polymarket's 16px rows (the title in the strong face, what it holds while
  * it's closed, a chevron that turns down as it opens and comes up from faint
- * when pointed at), a row that rises when pointed at, its text flush with the
- * card's; and its panel. One that `grows` takes the card's room while it's
- * open.
+ * when pointed at), a row that rises when pointed at; and its panel, back at the
+ * card's density, its text in line with the title. It takes the card's whole
+ * width but for its padding, so the row follows the card's corners; the line
+ * over it, after the first, is as wide as the text. One that `grows` takes the
+ * card's room while it's open.
  */
 export function Disclosure({ value, title, summary, grows = false, children }: Children & { value: string; title: string; summary?: ReactNode; grows?: boolean }) {
   return (
-    <AccordionItem value={value} data-blank className={`flex min-h-0 flex-col ${grows ? "data-open:flex-1" : ""}`}>
-      <AccordionHeader data-density="loose" className="flex">
-        <AccordionTrigger data-surface="hover:up active:down" data-corner="concentric" className="group -mx-(--density-inset) flex h-(--density-control) min-w-0 flex-1 items-center gap-3 px-(--density-inset) text-left">
+    <AccordionItem value={value} data-blank data-density="loose" className={`flex min-h-0 flex-col not-first:before:mx-(--density-inset) not-first:before:border-t ${grows ? "data-open:flex-1" : ""}`}>
+      <AccordionHeader className="flex">
+        <AccordionTrigger data-surface="hover:up active:down" data-corner="concentric" className="group flex h-(--density-control) min-w-0 flex-1 items-center gap-3 px-(--density-inset) text-left">
           <span className="min-w-0 flex-1 truncate font-medium">{title}</span>
           {/* What it holds comes back to the card's density: tight inside the loose row. */}
           {summary && (
@@ -619,7 +621,11 @@ export function Disclosure({ value, title, summary, grows = false, children }: C
           <ChevronRight aria-hidden="true" data-text="faint group-hover:muted" className="size-4 shrink-0 transition-transform group-data-open:rotate-90" />
         </AccordionTrigger>
       </AccordionHeader>
-      <AccordionPanel className="flex min-h-0 flex-1 flex-col gap-2 pb-4">{children}</AccordionPanel>
+      <AccordionPanel className="flex min-h-0 flex-1 flex-col px-(--density-inset)">
+        <div data-density="tight" className="flex min-h-0 flex-1 flex-col gap-2 pb-4">
+          {children}
+        </div>
+      </AccordionPanel>
     </AccordionItem>
   );
 }

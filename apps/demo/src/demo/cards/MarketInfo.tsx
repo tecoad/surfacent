@@ -14,9 +14,13 @@ const done = marketInfo.steps.filter((step) => step.done).length;
 // then all of them.
 export default function MarketInfo() {
   return (
-    <Card className="flex flex-col gap-2 p-5">
-      <h2 data-text="heading">Market info</h2>
-      <Disclosures defaultValue={["rules"]} className="flex min-h-0 flex-1 flex-col divide-y">
+    <Card className="flex flex-col p-1">
+      <div data-density="loose" className="flex h-(--density-control) shrink-0 items-center px-(--density-inset)">
+        <h2 data-density="tight" data-text="heading">
+          Market info
+        </h2>
+      </div>
+      <Disclosures defaultValue={["rules"]} className="flex min-h-0 flex-1 flex-col">
         <Disclosure value="rules" title="Market rules" grows>
           <Growing label="Rules" least={1}>
             {marketInfo.rules.map((rule) => (

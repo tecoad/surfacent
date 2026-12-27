@@ -107,7 +107,7 @@ export function SwatchSelect({
           <ChevronsUpDown aria-hidden="true" absoluteStrokeWidth strokeWidth={1.5} className="size-3.5 shrink-0 opacity-60" />
         </span>
       </SelectTrigger>
-      <SelectContent side="bottom" align="start" sideOffset={4} className={cx(swatchMenu, "w-(--anchor-width) min-w-[216px]")}>
+      <SelectContent data-base-ui-swipe-ignore side="bottom" align="start" sideOffset={4} className={cx(swatchMenu, "w-(--anchor-width) min-w-[216px]")}>
         <ScrollArea tabIndex={-1} contentClassName={swatchBody}>
           <div className="grid gap-2">
             <SwatchGroups groups={groups} />

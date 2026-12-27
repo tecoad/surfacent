@@ -89,7 +89,7 @@ export function TokenSelect({
           <ChevronsUpDown aria-hidden="true" absoluteStrokeWidth strokeWidth={1.5} className="size-3.5 shrink-0 opacity-60" />
         </span>
       </SelectTrigger>
-      <SelectContent
+      <SelectContent data-base-ui-swipe-ignore
         side="bottom"
         align="end"
         sideOffset={6}

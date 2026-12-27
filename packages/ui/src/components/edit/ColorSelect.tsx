@@ -104,7 +104,7 @@ export function ColorSelect({
             )}
             <span className="min-w-0 truncate">{color}</span>
           </SelectTrigger>
-          <SelectContent side="top" align="end" sideOffset={6} collisionPadding={pinned ? -4000 : undefined} className={swatchMenu}>
+          <SelectContent data-base-ui-swipe-ignore side="top" align="end" sideOffset={6} collisionPadding={pinned ? -4000 : undefined} className={swatchMenu}>
             <ScrollArea tabIndex={-1} contentClassName={swatchBody}>
               <ColorMenuItems />
             </ScrollArea>
@@ -123,7 +123,7 @@ export function ColorSelect({
           >
             {none ? "—" : meta}
           </SelectTrigger>
-          <SelectContent side="bottom" align="end" sideOffset={6} collisionPadding={pinned ? -4000 : undefined} className={cx(menuPopup, "w-[168px]")}>
+          <SelectContent data-base-ui-swipe-ignore side="bottom" align="end" sideOffset={6} collisionPadding={pinned ? -4000 : undefined} className={cx(menuPopup, "w-[168px]")}>
             <ScrollArea tabIndex={-1} contentClassName={menuBody}>
               <OpacityMenuItems />
             </ScrollArea>

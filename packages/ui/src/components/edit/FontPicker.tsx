@@ -42,7 +42,7 @@ function SourceSelect({ value, onValueChange }: { value: Source; onValueChange: 
         <SelectValue />
         <ChevronDown aria-hidden="true" absoluteStrokeWidth strokeWidth={1.5} className="size-3.5 opacity-60" />
       </SelectTrigger>
-      <SelectContent side="bottom" align="start" sideOffset={4} className={cx(menuPopup, "w-(--anchor-width)")}>
+      <SelectContent data-base-ui-swipe-ignore side="bottom" align="start" sideOffset={4} className={cx(menuPopup, "w-(--anchor-width)")}>
         <ScrollArea tabIndex={-1} contentClassName={menuBody}>
           {SOURCES.map((source) => (
             <SelectItem key={source.value} value={source.value} label={source.label} className={optionRow}>
@@ -237,7 +237,7 @@ export function FontPicker({
               <ChevronDown aria-hidden="true" absoluteStrokeWidth strokeWidth={1.5} className="size-3.5 shrink-0 opacity-60" />
             </span>
           </ComboboxTrigger>
-          <ComboboxContent
+          <ComboboxContent data-base-ui-swipe-ignore
             anchor={anchor}
             side="bottom"
             align="end"

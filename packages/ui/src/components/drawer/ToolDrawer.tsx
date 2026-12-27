@@ -16,6 +16,10 @@ import { DRAWER_WIDTH, drawerIconButton } from "./styles"
  * its title with a status and actions, its navigation (`nav`: tabs, then the
  * parts of the one picked), the content (the only part that scrolls), and two
  * bars that stay put: `context` (what the content is about) and `footer`.
+ *
+ * A press on anything but a button, a link or a field starts the swipe and takes
+ * the pointer, so what's dragged or picked inside it (a pad, a menu's options)
+ * carries `data-base-ui-swipe-ignore`, or it never hears the release.
  */
 export function ToolDrawer({
   open,

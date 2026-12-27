@@ -136,7 +136,7 @@ function ValueMenu({
           <ChevronsUpDown aria-hidden="true" absoluteStrokeWidth strokeWidth={1.5} className="size-3.5 shrink-0 opacity-60" />
         </span>
       </SelectTrigger>
-      <SelectContent side="bottom" align="start" sideOffset={4} className={cx(menuPopup, "w-(--anchor-width)")}>
+      <SelectContent data-base-ui-swipe-ignore side="bottom" align="start" sideOffset={4} className={cx(menuPopup, "w-(--anchor-width)")}>
         <ScrollArea tabIndex={-1} contentClassName={menuBody}>
           {items.map((item) => (
             <SelectItem key={item.value} value={item.value} label={item.label} className={optionRow}>

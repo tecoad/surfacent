@@ -2,7 +2,7 @@
 // comment, so the comment synced to the server carries the full instruction.
 
 import type { Annotation } from "../types";
-import { agentGuide, describeChanges, hasChanges, inspectElement, settings, type AspectChanges } from "./aspects";
+import { agentGuide, describeChanges, getSetting, hasChanges, inspectElement, type AspectChanges } from "./aspects";
 import { findElement } from "./preview";
 import { runtimeNotes } from "./runtime-notes";
 
@@ -83,7 +83,7 @@ export function guideFor(annotations: Annotation[]): string {
 /** Prompt that asks an agent to persist settings when the dev server can't write them. */
 export function settingsPrompt(values: Record<string, number>): string {
   const lines = Object.entries(values)
-    .filter(([key]) => settings.some((setting) => setting.key === key))
+    .filter(([key]) => getSetting(key))
     .map(([key, value]) => `  ${key}: ${value};`);
   return [
     'Update the design settings in the CSS file that contains `@plugin "surfacent/tailwind"`.',

@@ -1,11 +1,13 @@
 import color from "./aspects/color.ts";
 import corner from "./aspects/corner.ts";
 import density from "./aspects/density.ts";
+import material from "./aspects/material.ts";
 import surface from "./aspects/surface.ts";
 import text from "./aspects/text.ts";
 import { easedProperties, easesVariable, keptColor } from "./define.ts";
+import { canName, namedSetting, withNamed } from "./names.ts";
 import { howToSuggest, PHILOSOPHY as PHILOSOPHY_TEXT } from "./philosophy.ts";
-import { groupApplies, parseAttribute, parseWord, restWords, splitVariants } from "./syntax.ts";
+import { closestWord, groupApplies, parseAttribute, parseWord, restWords, splitVariants } from "./syntax.ts";
 import { MOTION } from "./theme.ts";
 import type {
   Aspect,
@@ -24,6 +26,7 @@ import type {
 export type * from "./types.ts";
 export * from "./syntax.ts";
 export { defineAspect } from "./define.ts";
+export { namedVariable, withNamed } from "./names.ts";
 export { nestingChain, property } from "./chain.ts";
 export { DARK_SELECTOR, DIMMER, GROUND, LIGHT_FILL_L, PAINT } from "./theme.ts";
 
@@ -31,7 +34,7 @@ export { DARK_SELECTOR, DIMMER, GROUND, LIGHT_FILL_L, PAINT } from "./theme.ts";
  * The layers of the tool, in the order they appear in the UI and in prompts.
  * Each is one file in ./aspects.
  */
-export const aspects: readonly Aspect[] = Object.freeze([surface, color, corner, density, text]);
+export const aspects: readonly Aspect[] = Object.freeze([surface, color, material, corner, density, text]);
 
 /** How an app installs surfacent and names its Tailwind plugin. */
 export const PACKAGE = { name: "surfacent", install: "bun add -d surfacent", plugin: "surfacent/tailwind" } as const;
@@ -42,6 +45,12 @@ export { PHILOSOPHY } from "./philosophy.ts";
 
 export function getAspect(key: string): Aspect | undefined {
   return aspects.find((aspect) => aspect.key === key);
+}
+
+/** The aspects as an app has them: with the values its `@plugin` options name (names.ts). `aspects` itself when they name none. */
+export function aspectsFor(options: PluginOptions = {}): readonly Aspect[] {
+  const own = aspects.map((aspect) => withNamed(aspect, Object.keys(options)));
+  return own.every((aspect, index) => aspect === aspects[index]) ? aspects : Object.freeze(own);
 }
 
 /** Every setting of every aspect, flat. Keys are unique across aspects. */
@@ -105,8 +114,15 @@ export function themePrefix(options: PluginOptions = {}): string {
   return value;
 }
 
+/** A setting by its key: one of the aspects', or of a value an app names (`material-ice-blur`). */
 export function getSetting(key: string): RegisteredSetting | undefined {
-  return settings.find((setting) => setting.key === key);
+  const own = settings.find((setting) => setting.key === key);
+  if (own) return own;
+  for (const aspect of aspects) {
+    const named = namedSetting(aspect, key);
+    if (named) return { ...named.setting, aspect: aspect.key };
+  }
+  return undefined;
 }
 
 function decimals(step: number): number {
@@ -153,10 +169,16 @@ export function settingsToVars(values: SettingValues): Record<string, string> {
   return vars;
 }
 
-/** Resolves `@plugin` options into setting values: each option normalized, the default where it's missing. */
+/**
+ * Resolves `@plugin` options into setting values: each option normalized, the
+ * default where it's missing. Of a value the app names, only what it sets: the
+ * rest follows the one it's like.
+ */
 export function resolveSettings(options: PluginOptions = {}): SettingValues {
   const values: SettingValues = {};
-  for (const setting of settings) values[setting.key] = normalizeSetting(setting, options[setting.key] ?? setting.default);
+  for (const setting of aspectsFor(options).flatMap((aspect) => aspect.settings)) {
+    values[setting.key] = normalizeSetting(setting, options[setting.key] ?? setting.default);
+  }
   return values;
 }
 
@@ -260,6 +282,12 @@ export function inspectElement(element: Element, keys: readonly string[] = aspec
   return aspects.flatMap((aspect) => (aspect.inspect && keys.includes(aspect.key) ? aspect.inspect(element) : []));
 }
 
+/** What an element is without the aspect's attribute, where it sits, or null where only what's around it says. Browser only, like `inspectElement`. */
+export function defaultOf(aspect: Aspect, element?: Element | null): string | null {
+  if (aspect.defaultValue === undefined) return null;
+  return !element || !aspect.defaultHolds || aspect.defaultHolds(element) ? aspect.defaultValue : null;
+}
+
 // -----------------------------------------------------------------------------
 // Agent prompts
 // -----------------------------------------------------------------------------
@@ -275,6 +303,7 @@ const PAINTS: readonly (readonly [RegExp, string])[] = [
   [new RegExp(`^accent-${TAILWIND_COLOR}$`), "accent-color"],
   [/^(?:inset-)?(?:shadow|ring)(?:-\S+)?$|^ring-offset-\S+$/, "box-shadow"],
   [/^rounded(?:-\S+)?$/, "border-radius"],
+  [/^backdrop-\S+$/, "backdrop-filter"],
 ];
 
 /**
@@ -453,7 +482,7 @@ export function agentGuide(keys: readonly string[] = aspects.map((aspect) => asp
   for (const aspect of used) {
     guide += `\n**${aspect.attribute}** — ${aspect.description}\nWhy it exists: ${aspect.why}\n`;
     for (const option of aspect.values) {
-      const fallback = option.value === aspect.defaultValue ? " (the default: what an element is without the attribute)" : "";
+      const fallback = option.value === aspect.defaultValue ? ` (the default: what an element is without the attribute${aspect.defaultHolds ? ", unless what it sits on makes it part of itself" : ""})` : "";
       guide += `- \`${option.value}\`${fallback}: ${option.description} When: ${option.when}\n`;
     }
     for (const option of aspect.suffixes) {
@@ -493,5 +522,12 @@ export function intentError(key: string, value: string | null): string | null {
   if (!aspect) return `Unknown aspect "${key}". Aspects: ${aspects.map((entry) => entry.key).join(", ")}.`;
   if (value === null) return null;
   if (!value.trim()) return `${aspect.attribute} needs a value, like "${aspect.values[0]?.value}"; null removes it.`;
-  return parseAttribute(aspect, value).problems.find((problem) => problem.severity === "error")?.message ?? null;
+  // A word the app could have named: its `@plugin` block isn't known here, so
+  // only a slip away from a value that's always there is an error.
+  const named = (token: string) => {
+    const word = splitVariants(token).pop()!;
+    return canName(aspect, word) && !closestWord(aspect, word);
+  };
+  const { problems } = parseAttribute(aspect, value);
+  return problems.find((problem) => problem.severity === "error" && !(problem.code === "unknown-value" && named(problem.token)))?.message ?? null;
 }

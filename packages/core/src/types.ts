@@ -233,12 +233,26 @@ export interface AspectDefinition {
   /** Values form a scale, in this order: the picker shows a slider over them. */
   ordered?: boolean;
   /**
-   * Values paint the element's material, its fill, line and shadow (a
+   * An app can name more values, each like this one but for the settings it
+   * changes: with `glass`, `material-ice-blur: 2` in the `@plugin` block is
+   * the material ice, `glass` with a blur of its own (names.ts). This value's
+   * settings, `<key>-<value>-<name>`, are the ones a named value can have, and
+   * `rules` takes any name.
+   */
+  named?: string;
+  /**
+   * Values paint what the element looks like, its fill, line and shadow (a
    * surface's positions): the picker shows each as a tile on a plane painted
    * like what the element sits on, the tile painted the way that value paints
    * this element there, read from the page.
    */
   tiles?: boolean;
+  /**
+   * Where it paints the element's fill and what's drawn inside its box, when
+   * that isn't the box itself: a layer under the content (a sheet of glass, on
+   * `::before`). What reads how an element looks reads it there.
+   */
+  layer?: "::before";
   /**
    * A value that stands apart from the others, e.g. corners' `concentric`: the
    * picker shows it as a switch, and the other values (a slider when ordered)
@@ -252,6 +266,12 @@ export interface AspectDefinition {
    * attribute isn't set, and picking it removes the attribute.
    */
   defaultValue?: string;
+  /**
+   * With a default, whether it's what this element is where it sits, read from
+   * the page: always, without this. A surface is solid without data-material,
+   * but one that's part of a sheet of glass is glass.
+   */
+  defaultHolds?: (element: Element) => boolean;
   /**
    * What the element is while its attribute has only prefixed tokens, like
    * corners' `concentric` (`data-corner="md:1"` follows the curve around it

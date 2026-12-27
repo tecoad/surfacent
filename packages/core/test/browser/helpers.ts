@@ -86,7 +86,7 @@ export function ground(): number {
   return number(document.documentElement, "--_surface-ground");
 }
 
-/** How many levels apart two tones are, in steps of the neutral material. */
+/** How many levels apart two tones are, in steps of the neutral pigment. */
 export function levels(from: number, to: number): number {
   return (to - from) / SETTINGS.step;
 }
@@ -137,6 +137,7 @@ interface Media {
   colorScheme?: "light" | "dark";
   reducedMotion?: "reduce" | "no-preference";
   forcedColors?: "active" | "none";
+  reducedTransparency?: "reduce" | "no-preference";
 }
 
 /**
@@ -145,11 +146,12 @@ interface Media {
  * Playwright gives every page (a light screen with motion and no forced
  * colors), whatever the machine running the tests is set to.
  */
-export async function emulate({ media = "screen", colorScheme = "light", reducedMotion = "no-preference", forcedColors = "none" }: Media): Promise<void> {
+export async function emulate({ media = "screen", colorScheme = "light", reducedMotion = "no-preference", forcedColors = "none", reducedTransparency = "no-preference" }: Media): Promise<void> {
   const features = [
     { name: "prefers-color-scheme", value: colorScheme },
     { name: "prefers-reduced-motion", value: reducedMotion },
     { name: "forced-colors", value: forcedColors },
+    { name: "prefers-reduced-transparency", value: reducedTransparency },
   ];
   await cdp().send("Emulation.setEmulatedMedia", { media, features });
 }
@@ -398,9 +400,10 @@ function readShadow(layer: string): ShadowLayer {
   return { inset: /\binset\b/.test(rest), x, y, blur, spread, color };
 }
 
-/** The layers of a computed box-shadow that show, read. */
-export function shadows(element: Element): ShadowLayer[] {
-  const value = css(element, "box-shadow");
+/** The layers of a computed box-shadow that show, read: a pseudo-element's with `pseudo`. */
+export function shadows(element: Element, pseudo?: string): ShadowLayer[] {
+  settle();
+  const value = getComputedStyle(element, pseudo).boxShadow;
   if (value === "none") return [];
   return splitList(value)
     .map(readShadow)

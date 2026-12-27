@@ -30,7 +30,7 @@ export function generate(engine: Engine, tokens: Iterable<FoundToken>): string {
 }
 
 function rank(aspect: Aspect): number {
-  const index = aspects.indexOf(aspect);
+  const index = aspects.findIndex((entry) => entry.key === aspect.key);
   return index < 0 ? aspects.length : index;
 }
 

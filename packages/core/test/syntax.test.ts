@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { defineAspect } from "../src/define.ts";
+import { namedSetting, withNamed } from "../src/names.ts";
 import {
   formatWord,
   groupApplies,
@@ -58,6 +59,13 @@ const text = define({
   suffixes: words("muted", "faint"),
   suffixGroups: [{ label: "Ink", values: ["muted", "faint"] }],
   suffixesAlone: true,
+});
+
+const material = define({
+  key: "material",
+  values: words("glass", "solid"),
+  named: "glass",
+  settings: (["blur", "bend"] as const).map((name) => ({ key: `material-glass-${name}`, group: "Material", label: `Glass ${name}`, description: `Its ${name}.`, min: 0, max: 40, step: 1, default: 12 })),
 });
 
 const parsed = (part: ParsedValue["part"], base: string | null, suffix: string | null = null, share: number | null = null): ParsedValue => ({ part, base, suffix, share });
@@ -492,6 +500,26 @@ test("a suffix group goes with the values it applies to", () => {
   assert.equal(groupApplies(ink, null), true);
 });
 
+test("an app's options name values, by a setting of the one they're like", () => {
+  const own = withNamed(material, ["surface-step", "material-glass-blur", "material-ice-blur", "material-thick-ice-bend", "material-ice-bend"]);
+  // Right after the one they're like, each once.
+  assert.deepEqual(own.values.map(({ value, label }) => `${value}: ${label}`), ["glass: glass", "ice: Ice", "thick-ice: Thick ice", "solid: solid"]);
+  assert.deepEqual(own.settings.slice(2).map(({ key, label, max }) => `${key}: ${label}, ${max}`), ["material-ice-blur: Ice blur, 40", "material-thick-ice-bend: Thick ice bend, 40", "material-ice-bend: Ice bend, 40"]);
+  assert.deepEqual(kept(own, "ice md:thick-ice hover:solid"), ["ice", "md:thick-ice", "hover:solid"]);
+  assert.deepEqual(problems(own, "ice md:thick-ice hover:solid"), []);
+  // Taking them again changes nothing, and options that name none leave the aspect as it is.
+  assert.deepEqual(withNamed(own, ["material-ice-blur"]).values.map(({ value }) => value), ["glass", "ice", "thick-ice", "solid"]);
+  assert.equal(withNamed(material, ["material-glass-blur", "material-ice-shine", "material-solid-blur", "material-Ice-blur", "material--blur", "material-blur"]), material);
+  assert.equal(withNamed(surface, ["surface-ice-blur"]), surface);
+  assert.equal(namedSetting(material, "material-glass-blur"), undefined);
+
+  // Without its option, a word says how to name it, unless it's a slip away from one there is.
+  assert.deepEqual(messages(material, "ice"), ['data-material: "ice" isn\'t a value. Use glass or solid, or name it in the @plugin block, like "material-ice-blur".']);
+  assert.deepEqual(messages(material, "glas"), ['data-material: "glas" isn\'t a value. Did you mean "glass"?']);
+  assert.deepEqual(messages(material, "2x"), ['data-material: "2x" isn\'t a value. Use glass or solid.']);
+  assert.deepEqual(messages(surface, "ice"), ['data-surface: "ice" isn\'t a value. Use flat, raised, sunken or ground, or after a prefix up or down.']);
+});
+
 test("defineAspect checks suffixes, moves and the rest default", () => {
   const throws = (definition: Partial<AspectDefinition>, message: RegExp) =>
     assert.throws(() => define({ key: "x", values: words("a", "b"), ...definition }), message);
@@ -500,6 +528,9 @@ test("defineAspect checks suffixes, moves and the rest default", () => {
   throws({ restDefault: "c" }, /rest default "c" isn't one of its values/);
   throws({ defaultValue: "c" }, /default "c" isn't one of its values/);
   throws({ suffixesAlone: true }, /lets suffixes stand alone but has none/);
+  throws({ named: "c" }, /named values are like "c", which isn't one of its values/);
+  throws({ named: "a" }, /lets an app name values like "a" by its settings, but "a" has none: name them x-a-<name>/);
+  throws({ named: "a", settings: [{ key: "x-a-blur", group: "X", label: "A blur", description: "Its blur.", min: 0, max: 1, step: 1, default: 0 }], suffixes: words("z") }, /lets an app name values, so it can't have suffixes or moves/);
   throws({ suffixGroups: [{ label: "G", values: ["z"] }] }, /names "z", which isn't one of its suffixes/);
   throws({ suffixes: words("z"), suffixGroups: [{ label: "G", values: ["z"], appliesTo: ["c"] }] }, /applies to "c", which isn't one of its values/);
   throws({ suffixes: words("z"), suffixGroups: [{ label: "G", values: ["z"], appliesTo: [] }] }, /applies to no value/);

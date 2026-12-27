@@ -7,7 +7,9 @@
 // shade following the same distance; and later for speed: the ink, the edge
 // and what they're found from registered, so a setting changed live restyles
 // a page in half the time instead of copying their formulas into every
-// element (the edge alone into every element's border color).
+// element (the edge alone into every element's border color); and later for
+// glass: how much of a surface light goes through, the tone everything on it is
+// found for, where it lands and on every frame, and the layer it's painted on.
 // This keeps it from growing further unnoticed: the plugin's part of a build
 // with no classes (Tailwind alone subtracted), minified as a production build
 // minifies it, against the budget below.
@@ -24,12 +26,13 @@ const plugin = path.join(repo, "packages/core/src/tailwind.ts");
 
 /**
  * The plugin's CSS at default settings, minified and gzipped at level 9, a
- * little above what it weighs now (61,121 B and 7,049 B). Each word at rest has
+ * little above what it weighs now (72,184 B and 8,468 B). Each word at rest has
  * CSS; prefixed tokens add only their own rules, from the build. Raise it on
  * purpose, with the reason, when new behavior needs the bytes: `--config-paint`
- * took 589 B (60 gzipped), every position's numbers following it.
+ * took 589 B (60 gzipped), every position's numbers following it, and
+ * materials 11,063 B (1,419 gzipped).
  */
-const BUDGET = { minified: 61_200, gzip: 7_100 };
+const BUDGET = { minified: 72_300, gzip: 8_500 };
 
 async function build(source: string): Promise<string> {
   const compiler = await compile(source, { base: repo, onDependency: () => {} });

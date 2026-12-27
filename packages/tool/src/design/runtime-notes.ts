@@ -19,7 +19,7 @@
 //   paints the page with.
 
 import { cssContext, parseAttribute, type Aspect, type CssRules } from "surfacent-core";
-import { aspects, type AspectChanges } from "./aspects";
+import { pageAspects, type AspectChanges } from "./aspects";
 import { originalValue } from "./preview";
 import { devServerStale, hasTokenCss, tokenRefusal, tokenWarning } from "./token-css";
 
@@ -234,7 +234,7 @@ function backdropNotes(element: Element, aspect: Aspect, value: string | null): 
  * otherwise), read from the page as it is.
  */
 export function runtimeNotes(element: Element, keys: readonly string[], changes: AspectChanges = {}): string[] {
-  return aspects
+  return pageAspects()
     .filter((aspect) => keys.includes(aspect.key))
     .flatMap((aspect) => {
       const source = originalValue(element, aspect.attribute);
@@ -252,7 +252,7 @@ export function runtimeNotes(element: Element, keys: readonly string[], changes:
  * page.
  */
 export function lintNotes(element: Element): string[] {
-  return aspects.flatMap((aspect) => {
+  return pageAspects().flatMap((aspect) => {
     const value = element.getAttribute(aspect.attribute);
     if (value === null) return [];
     return [...problemNotes(aspect, value), ...missingCssNotes(element, aspect, originalValue(element, aspect.attribute), value), ...warningNotes(aspect, value)];

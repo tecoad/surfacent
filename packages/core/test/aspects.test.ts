@@ -53,10 +53,10 @@ const texts = (of: Aspect) => [
   ...(of.agent.migrate ?? []),
 ];
 
-test("the registry is surface, color, corner, density and text: the response is gone into surface moves", () => {
+test("the registry is surface, color, material, corner, density and text: the response is gone into surface moves", () => {
   assert.deepEqual(
     aspects.map((entry) => entry.key),
-    ["surface", "color", "corner", "density", "text"],
+    ["surface", "color", "material", "corner", "density", "text"],
   );
   assert.equal(getAspect("response"), undefined);
   assert.deepEqual(settings.filter((setting) => setting.key.startsWith("response-")), []);
@@ -221,7 +221,7 @@ test("each situation is whole: every value of a part declares what any other doe
   sameKeys(surface, moveWords(surface));
   sameKeys(aspect("corner"), restWords(aspect("corner")));
   sameKeys(aspect("density"), restWords(aspect("density")));
-  // A color is its material's number, the one thing every formula reads: its hue, past 1000 for a tint, -1 for the neutral.
+  // A color is its pigment's number, the one thing every formula reads: its hue, past 1000 for a tint, -1 for the neutral.
   // Where a value applies, it eases its mark, which it keeps from around it
   // without one; its ink eases everywhere, through its variable, and so does
   // the full ink inside, which text there is worked out from on every frame.
@@ -297,7 +297,7 @@ test("a position is measured from the parent, a move from where the element is",
   for (const word of moveWords(surface)) assert.ok(!("--_surface-position" in rules(surface, word)), word);
   const css = toCss(surface.css(cssContext(surface)));
   assert.match(css, /--_surface-shown: max\(var\(--_surface-position\), var\(--_surface-rising\), var\(--_surface-sinking\)\);/);
-  assert.match(css, /background-color: oklch\(from var\(--_surface-fill\) l c h \/ calc\(alpha \* var\(--_surface-shown\)\)\) !important;/);
+  assert.match(css, /background-color: oklch\(from var\(--_surface-fill\) l c h \/ calc\(alpha \* var\(--_surface-alpha\)\)\) !important;/);
   assert.match(css, /@property --_surface-position \{\n\s+syntax: "<number>";\n\s+inherits: false;\n\s+initial-value: 0;/);
   assert.match(css, /@property --_surface-dz-move \{/);
   assert.doesNotMatch(css, /dz-state|_surface-steps|data-response/);
@@ -364,8 +364,8 @@ test("the attribute wins on what it owns, and only there", () => {
     color,
     /\[data-color\]:not\(\[data-surface\]\) \{\n\s+--_color-fill-y: var\(--_surface-luminance\);\n\s+--_color-dark: max\(0, sign\(var\(--_surface-luminance\) - 0\.179129\)\);\n\s+--_surface-ink-kept: var\(--_color-ink\);\n\s+--_surface-ink-full: var\(--_surface-ink-kept\);\n\s+accent-color: var\(--_color-ink\) !important;/,
   );
-  // On a surface it's the material: the surface paints it.
-  assert.match(color, /\[data-color\]\[data-surface\] \{\n\s+--_surface-material: var\(--_color-painted, calc\(/);
+  // On a surface it's its pigment: the surface paints it.
+  assert.match(color, /\[data-color\]\[data-surface\] \{\n\s+--_surface-pigment: var\(--_color-painted, calc\(/);
 });
 
 test("the plugin adds no classes: each aspect's own CSS, then its words at rest, in registry order", () => {
@@ -395,6 +395,7 @@ test("the plugin adds no classes: each aspect's own CSS, then its words at rest,
 test("each element eases what its own attributes paint, in one transition, never with reduced motion", () => {
   assert.deepEqual(aspect("surface").eases, ["background-color", "color", "border-color", "box-shadow"]);
   assert.deepEqual(aspect("color").eases, ["color", "accent-color"]);
+  assert.deepEqual(aspect("material").eases, ["backdrop-filter"]);
   assert.deepEqual(aspect("corner").eases, ["border-radius"]);
   assert.deepEqual(aspect("text").eases, ["color"]);
   assert.deepEqual(aspect("density").eases, []);
@@ -404,20 +405,20 @@ test("each element eases what its own attributes paint, in one transition, never
   // value eases back to the color around it; the mark eases only where a value applies.
   assert.deepEqual(aspect("surface").keepsAround, ["color"]);
   assert.deepEqual(aspect("color").keepsAround, ["color", "accent-color"]);
-  for (const key of ["corner", "density", "text"]) assert.deepEqual(aspect(key).keepsAround, [], key);
+  for (const key of ["material", "corner", "density", "text"]) assert.deepEqual(aspect(key).keepsAround, [], key);
   const motion = "var(--config-surface-motion)";
   const inert = "--_surface-inert";
   const universal = { syntax: '"*"', inherits: "false" };
   const kept = { syntax: '"<color>"', inherits: "false", "initial-value": "currentcolor" };
   const all = transitionRules();
   // Each aspect's own list, never inherited: an element doesn't ease what an attribute around it paints.
-  for (const key of ["surface", "color", "corner", "text"]) assert.deepEqual(all[`@property --_${key}-eases`], universal, key);
+  for (const key of ["surface", "color", "material", "corner", "text"]) assert.deepEqual(all[`@property --_${key}-eases`], universal, key);
   assert.equal(all["@property --_density-eases"], undefined);
   assert.deepEqual(all["@media (prefers-reduced-motion: no-preference)"], {
     // Density eases nothing, so an element with only data-density keeps the transitions its classes give it.
-    "body, [data-surface], [data-color], [data-corner], [data-text]": {
+    "body, [data-surface], [data-color], [data-material], [data-corner], [data-text]": {
       transition: motion,
-      "transition-property": `var(--_surface-eases, ${inert}), var(--_color-eases, ${inert}), var(--_corner-eases, ${inert}), var(--_text-eases, ${inert})`,
+      "transition-property": `var(--_surface-eases, ${inert}), var(--_color-eases, ${inert}), var(--_material-eases, ${inert}), var(--_corner-eases, ${inert}), var(--_text-eases, ${inert})`,
     },
   });
   const list = (rule: string, variable: string) => String((all[rule] as Record<string, string>)[variable]).split(", ");
@@ -440,6 +441,8 @@ test("each element eases what its own attributes paint, in one transition, never
   }
   assert.ok(list(":where([data-color])", "--_color-eases").includes("--_surface-ink-kept"));
   assert.deepEqual(all[":where([data-text])"], { "--_text-eases": "--_text-ink, --_text-floor" });
+  // A sheet's blur, its bend and how much its fill covers ease through the numbers they're made of.
+  assert.deepEqual(all[":where([data-material])"], { "--_material-eases": "--_material-clarity-now, --_material-soft, --_material-edge" });
   // A value eases all of it: a color its mark too. Where the list is the same at
   // rest (a surface eases its text color everywhere), the attribute's says it all.
   for (const word of [...restWords(aspect("surface")), ...moveWords(aspect("surface"))]) {
@@ -450,8 +453,11 @@ test("each element eases what its own attributes paint, in one transition, never
   assert.equal(rules(aspect("text"), "caption")["--_text-eases"], undefined);
   // The page is the ground: it eases a surface's paint, which a new dimmer changes.
   assert.match(toCss(aspect("surface").css(cssContext(aspect("surface")))), /body \{[^}]*\n\s+--_surface-eases: background-color, color, border-color, box-shadow;/);
-  // No aspect writes a transition of its own, which would replace the others' on an element with both.
-  for (const entry of aspects) assert.doesNotMatch(toCss(entry.css(cssContext(entry))), /transition/, entry.key);
+  // No aspect writes a transition of its own on an element, which would replace the others' on one with both. A sheet's layer has its own.
+  for (const entry of aspects) {
+    const own = Object.entries(entry.css(cssContext(entry))).filter(([selector]) => !selector.endsWith("::before"));
+    assert.doesNotMatch(toCss(Object.fromEntries(own)), /transition/, entry.key);
+  }
   const throws = (fields: Pick<AspectDefinition, "eases" | "keepsAround" | "easesThrough">, message: RegExp) =>
     assert.throws(
       () => defineAspect({ key: "x", label: "X", description: "An aspect.", why: "A test.", values: [{ value: "a", label: "A", description: "A.", when: "Always." }], agent: {}, css: () => ({}), rules: () => ({}), ...fields }),

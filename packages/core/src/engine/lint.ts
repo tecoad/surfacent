@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { withNamed } from "../names.ts";
 import { parseAttribute } from "../syntax.ts";
 import type { Problem, ProblemCode, Token } from "../syntax.ts";
 import type { Aspect } from "../types.ts";
@@ -30,30 +31,42 @@ const LINTED = new Set(
  * attribute shows by itself (`parseAttribute`), what only the engines know
  * (an unknown prefix, one that styles something else), and a value that code
  * picks or puts together. `engines` are those of every CSS file that loads
- * surfacent's plugin: a prefix any of them knows is the project's. Without
- * engines, prefixes go unchecked. A token's problem is placed where the token
+ * surfacent's plugin: a prefix any of them knows is the project's, and so is
+ * a value any of them names (`material-ice-blur`). Without engines, prefixes
+ * go unchecked. A token's problem is placed where the token
  * is written; the value's own (a condition, tokens put together), where the
  * attribute is.
  */
 export function lintSource(engines: readonly Engine[], file: string, content: string): Diagnostic[] {
   if (!LINTED.has(path.extname(file).slice(1).toLowerCase())) return [];
   const diagnostics: Diagnostic[] = [];
+  const own = namedByAny(engines);
   for (const attribute of extractAttributes(content, file)) {
+    const aspect = own.get(attribute.aspect.key) ?? attribute.aspect;
     const report = ({ code, severity, message }: Omit<Problem, "token">, { line, column }: { line: number; column: number } = attribute) =>
       diagnostics.push({ file, line, column, severity, code, message });
     if (attribute.kind === "conditional") report({ code: "conditional", severity: "error", message: conditional(attribute) });
     if (attribute.kind === "dynamic") report({ code: "dynamic", severity: "warning", message: dynamic(attribute) });
     for (const [index, literal] of attribute.literals.entries()) {
       const at = (token: string) => attribute.positions[index]?.find((position) => position.token === token) ?? attribute;
-      const { tokens, problems } = parseAttribute(attribute.aspect, literal);
+      const { tokens, problems } = parseAttribute(aspect, literal);
       for (const problem of problems) report(problem, at(problem.token));
       for (const token of tokens) {
-        const problem = prefixProblem(engines, attribute.aspect, token);
+        const problem = prefixProblem(engines, aspect, token);
         if (problem) report(problem, at(token.raw));
       }
     }
   }
   return diagnostics.sort((a, b) => a.line - b.line || a.column - b.column);
+}
+
+/** The aspects whose values an app names, by key, with those any of its CSS files names. */
+function namedByAny(engines: readonly Engine[]): Map<string, Aspect> {
+  const found = new Map<string, Aspect>();
+  for (const aspect of engines.flatMap((engine) => engine.aspects.filter((entry) => entry.named))) {
+    found.set(aspect.key, withNamed(found.get(aspect.key) ?? aspect, aspect.settings.map((setting) => setting.key)));
+  }
+  return found;
 }
 
 /** `lintSource` for every file `listFiles` finds where the engines' CSS says (`@source`, `source()`), from `root` by default. */

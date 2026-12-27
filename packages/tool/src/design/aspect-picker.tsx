@@ -22,7 +22,7 @@ import {
   StepperRow,
   ToggleRow,
 } from "surfacent-ui";
-import { aspects, inspectElement, type Aspect, type AspectChanges } from "./aspects";
+import { defaultOf, inspectElement, pageAspects, type Aspect, type AspectChanges } from "./aspects";
 import {
   changeFor,
   keptTokens,
@@ -172,8 +172,8 @@ type InState = {
 /**
  * One aspect's rows, each with the control its part calls for, for the value
  * at rest or, in a state, for what that state changes. The value: segments
- * for a few, swatches for colors, tiles for a material, a menu for many, a
- * slider for a scale. Then its suffixes; in a state, its move; at rest, the
+ * for a few, swatches for colors, tiles for what paints the element, a menu
+ * for many, a slider for a scale. Then its suffixes; in a state, its move; at rest, the
  * prefixed tokens it keeps as written. Each control edits its part and keeps
  * every other token.
  */
@@ -200,6 +200,8 @@ function AspectRows({
   const moveShown = !!state && !!moves && !suffixesOnly && (interaction || moveIn(aspect, current, prefix) !== null);
   const name = aspect.label.toLowerCase();
   const noneLabel = state ? SAME : NOT_SET;
+  // What the element is without the attribute, where that's one of the values: it takes Not set's place.
+  const fallback = state ? null : defaultOf(aspect, element);
 
   /** Keeps `next`, the attribute's whole value, or drops the change when it's the source's again. */
   const commit = (next: string | null) => onChange({ [aspect.key]: changeFor(next, source) });
@@ -241,7 +243,7 @@ function AspectRows({
   };
 
   // A value picked: Not set (Same, in a state) is none, and every other token stays.
-  const after = (value: string) => withBase(aspect, current, source, value === NONE ? null : value, prefix);
+  const after = (value: string) => withBase(aspect, current, source, value === NONE ? null : value, prefix, fallback);
   const pick = (value: string) => commit(after(value));
   let noneHint = `Same: while ${state?.definition.label.toLowerCase()}, its ${name} stays what it is at rest.`;
   if (!state) {
@@ -268,7 +270,7 @@ function AspectRows({
       </div>
     ) : undefined;
 
-  // Values that paint the element's material: each as a tile painted the way it paints this element
+  // Values that paint the element itself: each as a tile painted the way it paints this element
   // where it sits, Not set first (Same, in a state: what it is at rest). Where the page can't be
   // read, they fall back to the other controls.
   const material = useMaterial(
@@ -282,7 +284,16 @@ function AspectRows({
       : null,
   );
 
-  // A few values step with the kit's cycle button: Not set, then each value, then around.
+  // The values a scale, a cycle or a menu offers, Not set (Same) first unless the default takes its place, marked while the element has none of its own.
+  const choices = (values: Aspect["values"]) => [
+    ...(fallback === null ? [{ value: NONE, label: noneLabel }] : []),
+    ...values.map((entry) => ({ value: entry.value, label: `${entry.label}${own.base === null && entry.value === fallback ? " · default" : ""}` })),
+  ];
+
+  const picks = choices(aspect.values);
+  const picked = own.base ?? fallback ?? NONE;
+
+  // A few values step with the kit's cycle button: each in turn, then around.
   const cycle = valueShown && !suffixesOnly && !aspect.ordered && !swatches && !material && aspect.values.length <= MAX_CYCLE;
 
   let control: ReactNode = null;
@@ -294,10 +305,7 @@ function AspectRows({
     const resting = state ? own.base : restValue(aspect, current);
     const switched = !!switchOption && resting === switchOption.value;
     const wasSwitched = !!switchOption && (state ? valueIn(aspect, source, prefix).base : restValue(aspect, source)) === switchOption.value;
-    const fallback = state ? null : (aspect.defaultValue ?? null);
-    const options = aspect.values.filter((entry) => entry !== switchOption);
-    // Without a default (what no attribute gives), the scale starts at Not set (Same), where an element without the attribute sits.
-    const scale = fallback ? options : [{ value: NONE, label: noneLabel }, ...options];
+    const scale = choices(aspect.values.filter((entry) => entry !== switchOption));
     const position = resting ?? fallback ?? NONE;
     const switchOff = () => (state ? after(NONE) : switchedOff(aspect, current, source));
     const slider = switched ? null : (
@@ -309,11 +317,7 @@ function AspectRows({
           max={scale.length - 1}
           step={1}
           stops={scale.length}
-          display={(index) => {
-            const entry = scale[index];
-            if (!entry) return "";
-            return `${entry.label}${!state && own.base === null && entry.value !== NONE && entry.value === position ? " · default" : ""}`;
-          }}
+          display={(index) => scale[index]?.label ?? ""}
           onValueChange={(index) => {
             const entry = scale[index];
             if (entry) pick(entry.value);
@@ -376,8 +380,8 @@ function AspectRows({
     control = (
       <ValueMenu
         label={aspect.label}
-        items={[{ value: NONE, label: noneLabel }, ...aspect.values.map((entry) => ({ value: entry.value, label: entry.label }))]}
-        value={own.base ?? NONE}
+        items={picks}
+        value={picked}
         placeholder={noneLabel}
         onPick={pick}
         onBrowse={tryValue}
@@ -542,7 +546,7 @@ function AspectRows({
       {suffixesOnly ? null : cycle ? (
         // The kit's cycle row: the label (blue once changed), and the value that steps on each press.
         <div
-          onMouseOver={() => hover.setHint(own.base ? describe(own.base) : noneHint)}
+          onMouseOver={() => hover.setHint(own.base || fallback ? describe(own.base ?? fallback) : noneHint)}
           onMouseOut={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget as Node | null)) hover.setHint(null);
           }}
@@ -552,9 +556,9 @@ function AspectRows({
             modified={modified}
             onReset={reset}
             warning={warning}
-            items={[noneLabel, ...aspect.values.map((entry) => entry.label)]}
-            value={option(own.base)?.label ?? noneLabel}
-            onValueChange={(label) => pick(aspect.values.find((entry) => entry.label === label)?.value ?? NONE)}
+            items={picks.map((entry) => entry.label)}
+            value={picks.find((entry) => entry.value === picked)?.label ?? noneLabel}
+            onValueChange={(label) => pick(picks.find((entry) => entry.label === label)?.value ?? NONE)}
           />
         </div>
       ) : (
@@ -610,7 +614,7 @@ function StatesSection({ element, changes, onChange, onPreview, hover }: AspectP
   const update = (next: Partial<StatesView>) => setView({ ...own, ...next });
 
   const kind = kindOf(element);
-  const offered = aspects.filter((aspect) => aspect.inStates !== "none");
+  const offered = pageAspects().filter((aspect) => aspect.inStates !== "none");
   const values = new Map(offered.map((aspect) => [aspect.key, currentOf(aspect, element, changes)]));
   const shown = (aspect: Aspect) => (token: Token) => inStates(aspect, token);
 
@@ -769,7 +773,7 @@ export function AspectPicker({
   return (
     <div data-aspect-picker="" className="flex flex-col">
       {part === "style" ? (
-        aspects.map((aspect) => <AspectRows key={aspect.key} aspect={aspect} {...props} hover={hover} />)
+        pageAspects().map((aspect) => <AspectRows key={aspect.key} aspect={aspect} {...props} hover={hover} />)
       ) : (
         <StatesSection {...props} hover={hover} />
       )}

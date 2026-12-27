@@ -1,4 +1,4 @@
-// The picker's tiles for an aspect whose values paint the element's material
+// The picker's tiles for an aspect whose values paint the element itself
 // (`tiles`, the surface's positions): how each candidate value paints this
 // element at rest where it sits, read from the page. A stand-in for the
 // element, with its attributes and the candidate value, goes beside it for the
@@ -29,8 +29,8 @@ export type Material = { plane: string; paints: Record<string, MaterialPaint> };
 /** Elements a stand-in would make load or run something: read as a div. */
 const INERT = new Set(["audio", "canvas", "embed", "iframe", "img", "link", "object", "picture", "script", "slot", "source", "style", "template", "track", "video"]);
 
-/** Attributes the stand-in leaves behind: identity, what loads or runs, and the toolbar's preview marks. */
-const DROPPED = new Set(["id", "name", "for", "form", "src", "srcset", "autofocus", "data-design-preview", "data-design-try"]);
+/** Attributes the stand-in leaves behind: identity, what loads or runs, the toolbar's preview marks, and the one of a sheet that isn't its CSS's to paint (surfacent/material). */
+const DROPPED = new Set(["id", "name", "for", "form", "src", "srcset", "autofocus", "data-design-preview", "data-design-try", "data-surfacent-drawn"]);
 
 /** Hidden, out of the flow, still. */
 const STAND_IN: [string, string][] = [
@@ -107,12 +107,14 @@ export function readMaterial(element: Element | null | undefined, attribute: str
     previewTry(standIns[index]!, aspect.key, [tried]);
   });
   try {
+    const plane = planeOf(element, view);
     const paints: Record<string, MaterialPaint> = {};
     candidates.forEach(({ key }, index) => {
-      const style = view.getComputedStyle(standIns[index]!);
-      paints[key] = paintOf(style.backgroundColor, style.boxShadow);
+      const { fill, shadow } = boxOf(standIns[index]!, view);
+      const paint = paintOf(fill, shadow);
+      paints[key] = { ...paint, fill: paint.fill && over(paint.fill, plane) };
     });
-    return { plane: planeOf(element, view), paints };
+    return { plane, paints };
   } finally {
     for (const standIn of standIns) standIn.remove();
     if (candidates.some(({ tried }) => tried)) pruneCss(doc);
@@ -127,13 +129,31 @@ export function atRest(raw: string | null): string {
     .join(" ");
 }
 
-/** The fill of the nearest ancestor that paints one: what the element sits on. */
+/** What the element sits on, as one color: the fill of the nearest ancestor that paints one, over what it lets through. */
 function planeOf(element: Element, view: Window): string {
+  const fills: string[] = [];
   for (let node = element.parentElement; node; node = node.parentElement) {
     const fill = fillOf(node, view);
-    if (alphaOf(fill) > 0.5) return fill;
+    fills.push(fill);
+    if (alphaOf(fill) > 0.99) break;
   }
-  return "white";
+  return fills.reduceRight((under, fill) => over(fill, under), "white");
+}
+
+/** A color over another, as one: what's under a sheet of glass shows through it. */
+function over(color: string, under: string): string {
+  const alpha = alphaOf(color);
+  if (alpha > 0.99) return color;
+  return alpha <= 0.01 ? under : `color-mix(in srgb, oklch(from ${color} l c h) ${(alpha * 100).toFixed(1)}%, ${under})`;
+}
+
+/** What an element's box shows: its fill and its layers of shadow, those of the layer under its content too, where an aspect paints it there. */
+function boxOf(node: Element, view: Window): { fill: string; shadow: string } {
+  const own = view.getComputedStyle(node);
+  const layer = aspects.find((aspect) => aspect.layer && node.hasAttribute(aspect.attribute))?.layer;
+  const under = layer && view.getComputedStyle(node, layer);
+  if (!under || under.content === "none") return { fill: own.backgroundColor, shadow: own.boxShadow };
+  return { fill: under.backgroundColor, shadow: [under.boxShadow, own.boxShadow].filter((shadow) => shadow !== "none").join(", ") || "none" };
 }
 
 /**
@@ -147,7 +167,7 @@ function fillOf(node: Element, view: Window): string {
     .find((animation) => "transitionProperty" in animation && animation.transitionProperty === "background-color");
   const effect = easing?.effect;
   const to = effect && "getKeyframes" in effect ? (effect as KeyframeEffect).getKeyframes().at(-1)?.backgroundColor : undefined;
-  return typeof to === "string" ? to : view.getComputedStyle(node).backgroundColor;
+  return typeof to === "string" ? to : boxOf(node, view).fill;
 }
 
 /** A paint from computed values: the fill, the layers drawn inside the box, and whether any falls outside it. */

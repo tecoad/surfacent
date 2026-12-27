@@ -1,7 +1,7 @@
 // The design settings as the page has them: CSS variables on <html>, which
 // the design panels override live and the dev server saves to the @plugin block.
 
-import { settingFromCss, settings, settingVar, STRICT } from "./aspects";
+import { pageSettings, settingFromCss, settingVar, STRICT } from "./aspects";
 import { dropLive } from "./live";
 
 export type Values = Record<string, number>;
@@ -31,7 +31,7 @@ export function readStrict(): boolean {
 export function readVars(): Values {
   const style = getComputedStyle(root());
   const values: Values = {};
-  for (const setting of settings) {
+  for (const setting of pageSettings()) {
     values[setting.key] = settingFromCss(setting, style.getPropertyValue(settingVar(setting.key)).trim()) ?? setting.default;
   }
   return values;
@@ -72,19 +72,19 @@ export function readPersisted(): Values {
   const declared = declaredOnRoot();
   if (declared) {
     const values: Values = {};
-    for (const setting of settings) {
+    for (const setting of pageSettings()) {
       values[setting.key] = settingFromCss(setting, declared.get(settingVar(setting.key)) ?? "") ?? setting.default;
     }
     return values;
   }
-  const overrides = settings.map((setting) => [setting.key, root().style.getPropertyValue(settingVar(setting.key))] as const);
+  const overrides = pageSettings().map((setting) => [setting.key, root().style.getPropertyValue(settingVar(setting.key))] as const);
   for (const [key] of overrides) root().style.removeProperty(settingVar(key));
   const values = readVars();
   for (const [key, value] of overrides) if (value) root().style.setProperty(settingVar(key), value);
   return values;
 }
 
-export function clearOverrides(keys: readonly string[] = settings.map((setting) => setting.key)) {
+export function clearOverrides(keys: readonly string[] = pageSettings().map((setting) => setting.key)) {
   for (const key of keys) {
     dropLive(settingVar(key));
     root().style.removeProperty(settingVar(key));

@@ -1,7 +1,8 @@
 /* The CSS of an app, through the real pipeline: Tailwind, surfacent's plugin at
    rest, and the CSS surfacent's Vite plugin adds for the prefixed tokens it
    scans in this folder. Every setting is written out (they are the defaults),
-   so the numbers the tests expect don't move when a default does. */
+   so the numbers the tests expect don't move when a default does, and so are
+   two materials the app names. */
 @import "tailwindcss";
 @custom-variant selected (&[aria-selected="true"]);
 @plugin "../../../../core/src/tailwind.ts" {
@@ -17,6 +18,15 @@
   color-tone: 0.58;
   color-step-scale: 0.5;
   color-tint: 0.15;
+  material-clarity: 1;
+  material-glass-clarity: 0.5;
+  material-glass-blur: 12;
+  material-glass-bend: 0;
+  /* Two materials of the app's own. */
+  material-ice-clarity: 1;
+  material-ice-blur: 2;
+  material-ice-bend: 1;
+  material-fog-blur: 30;
   corner-radius: 12;
   corner-min: 0.66;
   density-base: 1;

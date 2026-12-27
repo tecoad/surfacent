@@ -46,6 +46,7 @@ import {
   sourceFilter,
   sourceFolders,
 } from "surfacent-core/engine";
+import type { Aspect } from "surfacent-core";
 import type { Diagnostic, Engine, FoundToken, Resolvers } from "surfacent-core/engine";
 import type { HmrOptions, Logger, Plugin, ResolvedConfig, ViteDevServer } from "vite";
 
@@ -55,6 +56,8 @@ type PluginBlockOptions = Record<string, string>;
 // current aspect registry (it hot-reloads), the dev server process doesn't.
 const OPTION_KEY = /^[a-z][a-z0-9-]*$/;
 const OPTION_VALUE = /^-?(?:\d+\.?\d*|\.\d+)$/;
+/** An option in the block, its key, its colon and its value, or a comment, which holds none. */
+const OPTION = /\/\*[\s\S]*?\*\/|([\w-]+)(\s*:\s*)[^;/]*[^;/\s]/g;
 
 /** Problems the terminal shows at once; `surfacent lint` lists them all. */
 const SHOWN = 30;
@@ -75,9 +78,12 @@ export interface SurfacentOptions {
 
 /** The files one CSS reads tokens from: where its sources say, and a check for a file that appears. */
 interface Scope {
-  /** Its sources, as JSON: a new engine with the same ones keeps the scope. */
+  /** Its sources and the words its attributes take, as JSON: a new engine with the same ones keeps the scope. */
   key: string;
-  files: Set<string>;
+  /** The aspects as this CSS has them, with the values it names. */
+  aspects: readonly Aspect[];
+  /** The tokens with a prefix in each of its files. */
+  files: Map<string, FoundToken[]>;
   accepts: (file: string) => boolean;
 }
 
@@ -99,8 +105,6 @@ export function surfacent({ css = "src/index.css", mcpPort = Number(process.env.
   let rootCss: string[] | undefined;
   // The files each of those CSS files reads tokens from, by file.
   const scopes = new Map<string, Scope>();
-  // The tokens with a prefix in each file read.
-  const fileTokens = new Map<string, FoundToken[]>();
   // The diagnostics last shown for each file, so a save without changes shows nothing again.
   const shown = new Map<string, string>();
   // The engine each CSS file last had: a new one (a new @custom-variant) checks the code again.
@@ -118,29 +122,29 @@ export function surfacent({ css = "src/index.css", mcpPort = Number(process.env.
     logger?.warn(`[surfacent] ${message}`, { timestamp: true });
   };
 
-  /** Reads a file's tokens again (none with null). Whether they changed. */
-  const index = (file: string, content: string | null): boolean => {
-    const found = content === null ? [] : extractTokens(content);
-    const before = fileTokens.get(file) ?? [];
-    fileTokens.set(file, found);
+  /** Reads a file's tokens again for a CSS that takes them from it (none with null). Whether they changed. */
+  const index = ({ aspects: own, files }: Scope, file: string, content: string | null): boolean => {
+    const found = content === null ? [] : extractTokens(content, own);
+    const before = files.get(file) ?? [];
+    files.set(file, found);
     return tokenKeys(before) !== tokenKeys(found);
   };
 
   /** The files a CSS reads tokens from, read the first time, and watched where Vite doesn't watch already. */
   const scopeOf = (file: string, engine: Engine): Scope => {
-    const key = JSON.stringify(engine.sources);
+    const key = JSON.stringify([engine.sources, engine.aspects.map((aspect) => aspect.values.map(({ value }) => value))]);
     const current = scopes.get(file);
     if (current?.key === key) return current;
-    const files = new Set(listFiles(root, engine.sources));
-    for (const source of files) if (!fileTokens.has(source)) index(source, read(source));
-    const scope = { key, files, accepts: sourceFilter(root, engine.sources) };
+    const scope: Scope = { key, aspects: engine.aspects, files: new Map(), accepts: sourceFilter(root, engine.sources) };
+    const files = listFiles(root, engine.sources);
+    for (const source of files) index(scope, source, read(source));
     scopes.set(file, scope);
     // Vite watches its root: sources outside it are watched here, so their
     // tokens apply without a restart too. A folder above the root would be
     // too much to watch, so only the files found there are.
     const outside = [
       ...sourceFolders(root, engine.sources).filter((folder) => !within(root, folder) && !within(folder, root)),
-      ...[...files].filter((source) => !within(root, source)),
+      ...files.filter((source) => !within(root, source)),
     ];
     if (server && outside.length) server.watcher.add(outside);
     return scope;
@@ -282,7 +286,7 @@ export function surfacent({ css = "src/index.css", mcpPort = Number(process.env.
         // an edit there updates this CSS, and loadEngine loads it again.
         for (const dependency of engine.dependencies) if (fs.existsSync(dependency)) this.addWatchFile(dependency);
         const { files } = scopeOf(file, engine);
-        const extra = generate(engine, [...files].flatMap((source) => fileTokens.get(source) ?? []));
+        const extra = generate(engine, [...files.values()].flat());
         return extra ? { code: `${code}\n${extra}`, map: null } : undefined;
       },
     },
@@ -317,21 +321,23 @@ export function surfacent({ css = "src/index.css", mcpPort = Number(process.env.
           if (!aspect || !tokens.length) {
             return send(res, 400, { error: `Pass ?aspect=<${aspects.map((entry) => entry.key).join("|")}> and token=<one token>, once for each token.` });
           }
-          // The CSS that knows every prefix, or the first one.
+          // The CSS that knows every prefix and every word, or the first one.
           const current = await currentEngines();
-          const engine = current.find((entry) => tokens.every((token) => "css" in entry.compile(aspect, token))) ?? current[0];
+          const ownAspect = (entry: Engine) => entry.aspects.find(({ key }) => key === aspect.key)!;
+          const engine = current.find((entry) => tokens.every((token) => "css" in entry.compile(ownAspect(entry), token))) ?? current[0];
           if (!engine) return send(res, 500, { error: "Tailwind's variants didn't load: the dev server's terminal says why." });
+          const own = ownAspect(engine);
           const problems = tokens.flatMap((token) => {
-            const result = engine.compile(aspect, token);
+            const result = engine.compile(own, token);
             return "problem" in result ? [{ token, message: result.problem.message }] : [];
           });
           if (problems.length === tokens.length) return send(res, 400, { error: problems.map((problem) => problem.message).join("\n") });
           const warnings = tokens.flatMap((token) => {
-            const [parsed] = problems.some((problem) => problem.token === token) ? [] : parseAttribute(aspect, token).tokens;
-            const warning = parsed && engine.checkPrefix(aspect, parsed);
+            const [parsed] = problems.some((problem) => problem.token === token) ? [] : parseAttribute(own, token).tokens;
+            const warning = parsed && engine.checkPrefix(own, parsed);
             return warning ? [{ token, message: warning.message }] : [];
           });
-          send(res, 200, { css: generate(engine, tokens.map((token) => ({ aspect, token }))), problems, warnings });
+          send(res, 200, { css: generate(engine, tokens.map((token) => ({ aspect: own, token }))), problems, warnings });
         } catch (error) {
           send(res, 500, { error: message(error) });
         }
@@ -346,13 +352,8 @@ export function surfacent({ css = "src/index.css", mcpPort = Number(process.env.
         if (file.endsWith(".css") && rootCss && carriesPlugin(file) !== rootCss.includes(file)) rootCss = undefined;
         let content: string | null | undefined;
         const text = () => (content === undefined ? (content = read(file)) : content);
-        const reading = [...scopes].filter(([, scope]) => scope.files.has(file) || scope.accepts(file));
-        if (reading.length || fileTokens.has(file)) {
-          const differs = index(file, text());
-          for (const [css, scope] of reading) {
-            scope.files.add(file);
-            if (differs) reload(css);
-          }
+        for (const [css, scope] of scopes) {
+          if ((scope.files.has(file) || scope.accepts(file)) && index(scope, file, text())) reload(css);
         }
         lintChanged(file, text).catch((error) => warn(`couldn't check ${path.relative(root, file)}: ${message(error)}`));
       };
@@ -361,9 +362,11 @@ export function surfacent({ css = "src/index.css", mcpPort = Number(process.env.
       devServer.watcher.on("unlink", (file) => {
         if (rootCss?.includes(file)) rootCss = undefined;
         for (const [id, loaded] of tracked) if (loaded === file) tracked.delete(id);
-        const had = Boolean(fileTokens.get(file)?.length);
-        fileTokens.delete(file);
-        for (const [css, scope] of scopes) if (scope.files.delete(file) && had) reload(css);
+        for (const [css, scope] of scopes) {
+          const had = Boolean(scope.files.get(file)?.length);
+          scope.files.delete(file);
+          if (had) reload(css);
+        }
         shown.delete(file);
       });
       lintAll()
@@ -460,20 +463,31 @@ function readOptions(file: string): PluginBlockOptions {
   return options;
 }
 
-/** Merges `@plugin` options (already named and normalized by the toolbar) into the block. */
+/**
+ * Merges `@plugin` options (already named and normalized by the toolbar) into
+ * the block: each where it's written, the new ones at the end. The rest of it,
+ * comments too, stays as it is.
+ */
 function writeOptions(file: string, updates: Record<string, unknown>): PluginBlockOptions {
   const source = fs.readFileSync(file, "utf8");
   const options = pluginOptions(source);
   if (!options) throw new Error(`No surfacent @plugin block in ${file}`);
+  const added: string[] = [];
   for (const [key, value] of Object.entries(updates)) {
     const text = String(value);
     if (!OPTION_KEY.test(key) || !OPTION_VALUE.test(text)) throw new Error(`Invalid option ${key}: ${text}`);
+    if (!(key in options)) added.push(`  ${key}: ${text};\n`);
     options[key] = text;
   }
-  const block = `{\n${Object.entries(options)
-    .map(([key, value]) => `  ${key}: ${value};`)
-    .join("\n")}\n}`;
-  fs.writeFileSync(file, source.replace(PLUGIN_BLOCK, `$1${block}`));
+  fs.writeFileSync(
+    file,
+    source.replace(PLUGIN_BLOCK, (_, plugin: string, _quote, block: string) => {
+      const body = block.slice(1, -1).trimEnd();
+      const written = body.replace(OPTION, (match, key?: string, colon?: string) => (key && key in updates ? `${key}${colon}${options[key]}` : match));
+      const closed = /(?:^|;)\s*$/.test(body.replace(/\/\*[\s\S]*?\*\//g, ""));
+      return `${plugin}${block === ";" ? " " : ""}{${written}${closed ? "" : ";"}\n${added.join("")}}`;
+    }),
+  );
   return options;
 }
 

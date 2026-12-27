@@ -2,7 +2,7 @@
 // group, each group a part of its tab. A group no panel names (a new aspect's)
 // shows in the last one.
 
-import { colorFields, lightFields, rangeFields, settingGroups, type AspectSetting, type ColorField, type LightField, type RangeField } from "./aspects";
+import { colorFields, lightFields, pageSettings, rangeFields, settingGroups, type AspectSetting, type ColorField, type LightField, type RangeField } from "./aspects";
 
 /** A row of a panel: a setting, or a color, range or light field standing for the settings it's made of. */
 export type PanelEntry = { setting: AspectSetting } | { color: ColorField } | { range: RangeField } | { light: LightField };
@@ -10,13 +10,13 @@ export type PanelEntry = { setting: AspectSetting } | { color: ColorField } | { 
 export type DesignPanelId = "surface" | "corners" | "rhythm";
 
 export const DESIGN_PANELS: { id: DesignPanelId; title: string; label: string; groups: string[] }[] = [
-  { id: "surface", title: "Surface", label: "Surface and color", groups: ["Surface", "Color"] },
+  { id: "surface", title: "Surface", label: "Surface, color and material", groups: ["Surface", "Color", "Material"] },
   { id: "corners", title: "Corners", label: "Corners", groups: ["Corners"] },
   { id: "rhythm", title: "Rhythm", label: "Rhythm: density and text", groups: ["Density", "Text"] },
 ];
 
 /**
- * A panel's setting groups, in registry order. A color's channels show once,
+ * A panel's setting groups on this page, in registry order. A color's channels show once,
  * as the color, a range's ends once, as the range, and a light's parts once,
  * as the light, where the first of them is.
  */
@@ -24,7 +24,7 @@ export function panelGroups(id: DesignPanelId): Array<{ group: string; entries: 
   const named = new Set(DESIGN_PANELS.flatMap((panel) => panel.groups));
   const last = DESIGN_PANELS[DESIGN_PANELS.length - 1]!;
   const own = DESIGN_PANELS.find((panel) => panel.id === id)!.groups;
-  return settingGroups()
+  return settingGroups(pageSettings())
     .filter(({ group }) => own.includes(group) || (id === last.id && !named.has(group)))
     .map(({ group, settings }) => {
       const entries: PanelEntry[] = [];

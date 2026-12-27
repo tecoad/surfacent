@@ -1,8 +1,10 @@
 import plugin, { type PluginAPI } from "tailwindcss/plugin";
 import {
   aspects,
+  aspectsFor,
   cssContext,
   isStrict,
+  namedVariable,
   resolveSettings,
   restRules,
   settingsToVars,
@@ -52,12 +54,15 @@ for (const namespace of strictTheme) {
  *   surface-ground-min: 0.17;
  *   surface-ground-max: 0.97;
  *   surface-step: 0.03;
+ *   material-ice-clarity: 1;
  *   strict: 1;
  * }
  * ```
  *
  * Settings become CSS variables on :root (`--config-surface-step`), so the
- * toolbar can preview changes live before writing them back to this block.
+ * toolbar can preview changes live before writing them back to this block. A
+ * setting of a value the block names (`material-ice-clarity`) makes it one of
+ * the attribute's words (`data-material="ice"`).
  * `strict: 1` turns off Tailwind's scales that the aspects replace (colors,
  * radii, text sizes, shadows), so their classes can't come back. `prefix: tw`
  * repeats the import's `prefix(tw)`, which a plugin can't see, so density
@@ -75,8 +80,14 @@ export default plugin.withOptions<PluginOptions>(
     ({ addBase, matchUtilities, theme }) => {
       const values = resolveSettings(options);
       const prefix = themePrefix(options);
-      addBase({ ":root": { ...settingsToVars(values), [STRICT.variable]: isStrict(options) ? "1" : "0" } });
-      for (const aspect of aspects) {
+      const own = aspectsFor(options);
+      // The options that name values, for the toolbar, which reads the page's CSS and not the block.
+      const named = own.flatMap((aspect, index) => {
+        const added = aspect.settings.slice(aspects[index]!.settings.length).map((setting) => setting.key);
+        return added.length ? [[namedVariable(aspect), added.join(" ")]] : [];
+      });
+      addBase({ ":root": { ...settingsToVars(values), [STRICT.variable]: isStrict(options) ? "1" : "0", ...Object.fromEntries(named) } });
+      for (const aspect of own) {
         const context = cssContext(aspect, values, prefix);
         addBase(aspect.css(context));
         addBase(restRules(aspect, context));

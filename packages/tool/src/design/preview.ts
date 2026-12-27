@@ -12,7 +12,7 @@
 // go.
 
 import { cssContext, parseAttribute, type Aspect, type CssRules } from "surfacent-core";
-import { aspects, type AspectChanges } from "./aspects";
+import { aspects, pageAspects, type AspectChanges } from "./aspects";
 import { addCss, ensureTokenCss, pruneCss } from "./token-css";
 
 // The aspects the element previews, `surface color`: the CSS a preview fetches applies to them alone.
@@ -58,7 +58,7 @@ export function originalValue(element: Element, attribute: string): string | nul
 /** Shows exactly `changes` on the element; aspects not in `changes` go back to their original value. */
 export function previewChanges(element: Element, changes: AspectChanges = {}) {
   const doc = element.ownerDocument;
-  for (const aspect of aspects) {
+  for (const aspect of pageAspects()) {
     if (!(aspect.key in changes)) {
       revertAspect(element, aspect);
       continue;
@@ -135,7 +135,7 @@ export function situationCss(aspect: Aspect, token: string): string | null {
  */
 export function previewTry(element: Element, key?: string, tokens: readonly string[] = []) {
   const doc = element.ownerDocument;
-  const aspect = aspects.find((entry) => entry.key === key);
+  const aspect = pageAspects().find((entry) => entry.key === key);
   const others = aspect ? (element.getAttribute(TRY) ?? "").split(/\s+/).filter((entry) => entry && !entry.startsWith(`${aspect.key}:`)) : [];
   const own = aspect
     ? tokens.flatMap((token) => {

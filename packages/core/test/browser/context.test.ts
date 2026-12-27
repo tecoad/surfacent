@@ -332,7 +332,7 @@ describe("Relative to the context", () => {
         <span id="thumb" data-surface="raised-2" data-color="neutral" data-corner="pill" class="block aspect-square h-full"></span>
       </button>`);
     expect.soft(chroma(color($("track"), "background-color")), `the track: ${css($("track"), "background-color")}`).toBeGreaterThan(0.08);
-    expect.soft(number($("thumb"), "--_surface-material"), "the thumb's material: the page's").toBe(number(document.documentElement, "--_surface-material"));
+    expect.soft(number($("thumb"), "--_surface-pigment"), "the thumb's pigment: the page's").toBe(number(document.documentElement, "--_surface-pigment"));
     expect(chroma(color($("thumb"), "background-color")), `the thumb: ${css($("thumb"), "background-color")}`).toBeLessThan(0.02);
   });
 

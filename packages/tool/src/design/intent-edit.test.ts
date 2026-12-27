@@ -24,6 +24,7 @@ const surface = getAspect("surface")!;
 const color = getAspect("color")!;
 const corner = getAspect("corner")!;
 const density = getAspect("density")!;
+const material = getAspect("material")!;
 const text = getAspect("text")!;
 
 const steps = surface.suffixGroups.find((group) => group.label === "Steps")!;
@@ -54,6 +55,9 @@ describe("picking the value at rest", () => {
   it("writes the default only where the source does", () => {
     expect(withBase(density, "tight lg:loose", "tight lg:loose", "same")).toBe("lg:loose");
     expect(withBase(density, "tight", "same", "same")).toBe("same");
+    expect(withBase(material, "glass md:solid", null, "solid")).toBe("md:solid");
+    // On a sheet of glass a surface without the attribute isn't solid, so picking it writes it.
+    expect(withBase(material, "glass", null, "solid", "", null)).toBe("solid");
   });
 
   it("turning the switch off goes back to the source's own value, or the aspect's", () => {

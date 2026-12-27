@@ -1,3 +1,4 @@
+import { canName, namingOption } from "./names.ts";
 import type { Aspect, ParsedValue, SuffixGroup } from "./types.ts";
 
 // The attribute's syntax: `data-<aspect>="<word> <prefix>:<word> …"`. A word is
@@ -382,14 +383,19 @@ function excluding(body: string, suffixes: string[]): string {
   return distinct.length > 1 ? `${list(distinct, "and")} exclude one another in "${body}": keep one.` : `"${body}" repeats ${distinct[0]}: keep one.`;
 }
 
-/** For a word that isn't one: the word it's a slip away from, or what the attribute takes. A number is no slip: `0.3` isn't `0.5` misspelled. */
+/** The word of an aspect that `body` is a slip away from, if there's one. A number is no slip: `0.3` isn't `0.5` misspelled. */
+export function closestWord(aspect: Aspect, body: string): string | undefined {
+  return /^[\d.]+$/.test(body) ? undefined : closest(body, [...restWords(aspect), ...moveWords(aspect)]);
+}
+
+/** For a word that isn't one: the word it's a slip away from, or what the attribute takes and how an app names one, where it can. */
 function unknown(aspect: Aspect, body: string): string {
-  const near = /^[\d.]+$/.test(body) ? undefined : closest(body, [...restWords(aspect), ...moveWords(aspect)]);
+  const near = closestWord(aspect, body);
   if (near) return `"${body}" isn't a value. Did you mean "${near}"?`;
   const values = aspect.values.map((option) => option.value);
   const alone = suffixesOf(aspect, "value", null);
   const moves = (aspect.moves?.values ?? []).map((option) => option.value);
-  return `"${body}" isn't a value. Use ${list(values, "or")}${alone.length ? `, or ${list(alone, "or")} alone` : ""}${moves.length ? `, or after a prefix ${list(moves, "or")}` : ""}.`;
+  return `"${body}" isn't a value. Use ${list(values, "or")}${alone.length ? `, or ${list(alone, "or")} alone` : ""}${moves.length ? `, or after a prefix ${list(moves, "or")}` : ""}${canName(aspect, body) ? `, or name it in the @plugin block, like "${namingOption(aspect, body)}"` : ""}.`;
 }
 
 /** The candidate a slip away from `word` (a typo, two letters swapped, a missing hyphen), if there's one. */

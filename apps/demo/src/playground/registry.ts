@@ -229,7 +229,7 @@ export const PAGES: PageEntry[] = [
     id: "material-tiles",
     group: "Toolbar",
     title: "Material tiles",
-    description: "Picks a value that paints the element's material, like a surface's position: each a card on a tilted plane painted like what the element sits on, the card painted the way that value paints it there. ui-sdk Toggle Group.",
+    description: "Picks a value that paints the element itself, like a surface's position: each a card on a tilted plane painted like what the element sits on, the card painted the way that value paints it there. ui-sdk Toggle Group.",
     component: MaterialTilesPage,
   },
   {

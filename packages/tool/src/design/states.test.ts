@@ -54,12 +54,12 @@ describe("a state's kind", () => {
     expect(STATES.every((entry) => entry.kind === "interaction" || entry.kind === "condition")).toBe(true);
   });
 
-  it("offers a color only in conditions, a surface and a text's ink in every state, density and corners in none", () => {
-    const offered = (key: string) => ["surface", "color", "text", "density", "corner"].filter((aspect) => offersIn(getAspect(aspect)!, state(key)));
+  it("offers a color and a material only in conditions, a surface and a text's ink in every state, density and corners in none", () => {
+    const offered = (key: string) => ["surface", "color", "material", "text", "density", "corner"].filter((aspect) => offersIn(getAspect(aspect)!, state(key)));
     expect(offered("hover")).toEqual(["surface", "text"]);
     expect(offered("press")).toEqual(["surface", "text"]);
-    expect(offered("invalid")).toEqual(["surface", "color", "text"]);
-    expect(offered("selected")).toEqual(["surface", "color", "text"]);
+    expect(offered("invalid")).toEqual(["surface", "color", "material", "text"]);
+    expect(offered("selected")).toEqual(["surface", "color", "material", "text"]);
   });
 
   it("starts each interaction with a move", () => {

@@ -6,6 +6,7 @@ import { lintSource, loadEngine } from "../src/engine/index.ts";
 import type { Engine } from "../src/engine/index.ts";
 import {
   aspects,
+  aspectsFor,
   colorFields,
   cssContext,
   describeChanges,
@@ -121,11 +122,13 @@ test("every example in the texts is a value the lint takes without a word", () =
     ["the migration prompt", MIGRATION],
     ["the settings", [...settings, ...colorFields, ...rangeFields, ...lightFields].map((entry) => entry.description).join("\n")],
   ];
+  // The material the texts name in their `@plugin` block, as the fixture's does.
+  const own = aspectsFor({ "material-ice-blur": 2 });
   let count = 0;
   for (const [name, text] of texts) {
-    for (const [, key, value] of text.matchAll(/data-(surface|color|corner|density|text)="([^"]*)"/g)) {
+    for (const [, key, value] of text.matchAll(/data-(surface|color|material|corner|density|text)="([^"]*)"/g)) {
       count++;
-      const { problems } = parseAttribute(getAspect(key!)!, value!);
+      const { problems } = parseAttribute(own.find((aspect) => aspect.key === key)!, value!);
       assert.deepEqual(problems, [], `${name}: data-${key}="${value}"`);
       assert.deepEqual(lint(`data-${key}="${value}"`), [], `${name}: data-${key}="${value}"`);
     }
@@ -429,6 +432,7 @@ test("the migration prompt names every CSS feature the plugin relies on, and onl
     [/\blinear\(/, /linear\(\)/],
     [/@container style\(/, /container style queries/],
     [/:has\(/, /:has\(\)/],
+    [/backdrop-filter:/, /backdrop-filter/],
   ];
   for (const [used, named] of features) {
     const uses = used.test(PLUGIN_CSS);
@@ -614,6 +618,28 @@ test("the lint reads attributes as the runtime does, and points out only a :visi
   assert.match(lint, /title=\{"\}"\}/);
   // L1: the build reads a JS string's escapes too, so a token there gets its CSS.
   assert.match(lint, /gets its CSS/);
+});
+
+test("glass: what the texts say of its settings and its level is what the code does", () => {
+  const material = section(AGENTS, "### Material");
+  // The settings a material an app names can have.
+  const ice = aspectsFor({ "material-ice-blur": 2, "material-ice-clarity": 1, "material-ice-bend": 1 }).find((aspect) => aspect.key === "material")!;
+  const parts = ice.settings.filter((setting) => setting.key.startsWith("material-ice-")).map((setting) => setting.key.slice("material-ice-".length));
+  assert.deepEqual(parts.toSorted(), ["bend", "blur", "clarity"]);
+  for (const part of parts) {
+    assert.match(material, new RegExp(`three settings[^.]*\`${part}\``), part);
+    assert.ok(section(AGENTS, "## Configuration").includes(`\`material-<name>-${part}\``), part);
+  }
+  // Its blur, and as much again for each level above the ground.
+  const blur = settings.find((setting) => setting.key === "material-glass-blur")!.default;
+  for (const [where, level] of [["flat", 0], ["raised one", 1], ["raised in a raised card", 2], ["`raised-3`", 3], ["hovered", 1.6]] as const) {
+    const soft = Number((blur * (1 + level)).toFixed(2));
+    assert.match(material, new RegExp(`${String(soft).replace(".", "\\.")}px on [^,]*${where}`), `${where}: ${soft}px`);
+  }
+  // Glass is for what floats over a page, in every text that says when it fits.
+  for (const [name, text] of [["the guide", GUIDE], ["the material's texts", agentTexts(getAspect("material")!).join("\n")]] as const) {
+    assert.match(text, /card on a plain page/i, name);
+  }
 });
 
 test("the toolbar: a token the build refused gets the lint's own message, and closing it undoes a preview no note owns", () => {

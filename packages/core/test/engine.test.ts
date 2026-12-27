@@ -433,6 +433,44 @@ test("a prefix that any of the project's CSS files knows is fine: each file's @c
   assert.deepEqual(short(lintProject({ root, engines: [engines[0], tailwind] })).slice(0, 1), ["src/Admin.tsx:2 warning unknown-prefix"]);
 });
 
+test("a value the @plugin block names is the project's: its words at rest, its tokens and the lint, whichever of its CSS files names it", async () => {
+  const plugin = `@plugin "${path.join(repo, "packages/core/src/tailwind.ts")}"`;
+  const root = project(
+    {
+      "src/index.css": `@import "tailwindcss";\n${plugin} {\n  /* clear; and barely soft: material-frost-blur: 9; */\n  material-ice-clarity: 1;\n  material-ice-blur: 2; /* px */\n}\n`,
+      "src/admin.css": `@import "tailwindcss";\n${plugin};\n`,
+      "src/App.tsx": '<a data-material="ice md:solid" />\n<b data-material="md:ice" />\n<i data-material="frost md:iced" />\n',
+    },
+    true,
+  );
+  const [index, admin] = await Promise.all(["src/index.css", "src/admin.css"].map((file) => loadEngine(path.join(root, file))));
+  const values = (from: Engine) => from.aspects.find(({ key }) => key === "material")!.values.map(({ value }) => value);
+  assert.deepEqual(values(index), ["glass", "ice", "solid"]);
+  assert.deepEqual(values(admin), ["glass", "solid"]);
+
+  // The build finds its tokens for the CSS that names it, and writes them.
+  const code = fs.readFileSync(path.join(root, "src/App.tsx"), "utf8");
+  const found = (from: Engine) => extractTokens(code, from.aspects).map(({ token }) => token);
+  assert.deepEqual(found(index), ["md:solid", "md:ice"]);
+  assert.deepEqual(found(admin), ["md:solid"]);
+  assert.match(generate(index, extractTokens(code, index.aspects)), /\[data-material~="md:ice"\][^}]*--_material-blur: var\(--config-material-ice-blur, var\(--config-material-glass-blur\)\)/);
+
+  // The lint takes it whichever CSS names it, and says how to name one that none does.
+  for (const engines of [
+    [index, admin],
+    [admin, index],
+  ]) {
+    assert.deepEqual(
+      lintProject({ root, engines }).map(({ line, column, message }) => `${line}:${column} ${message}`),
+      [
+        '3:19 data-material: "frost" isn\'t a value. Use glass, ice or solid, or name it in the @plugin block, like "material-frost-clarity".',
+        '3:25 data-material: "iced" isn\'t a value. Did you mean "ice"?',
+      ],
+    );
+  }
+  assert.deepEqual(lintProject({ root, engines: [admin] }).filter(({ code }) => code === "unknown-value").map(({ line, column }) => `${line}:${column}`), ["1:19", "2:19", "3:19", "3:25"]);
+});
+
 test("a :visited variant is pointed out: browsers take only colors from it, and the attributes work through variables", async () => {
   // Browsers take every link as unvisited for all but its colors: a variant
   // that needs a visited link never applies, a negation always does, and a
@@ -719,5 +757,6 @@ test("the engine's CSS is the one with surfacent's @plugin, and its block holds 
   assert.deepEqual(findPluginCss(root), [path.join(root, "src/index.css")]);
   assert.deepEqual(pluginOptions(fs.readFileSync(path.join(root, "src/index.css"), "utf8")), { "surface-step": "0.05", strict: "1" });
   assert.deepEqual(pluginOptions('@plugin "surfacent/tailwind";'), {});
+  assert.deepEqual(pluginOptions('@plugin "surfacent/tailwind" {\n  /* a: 1; */ surface-step: 0.05; /* b */\n  strict: 1\n}'), { "surface-step": "0.05", strict: "1" });
   assert.equal(pluginOptions('@import "tailwindcss";'), null);
 });

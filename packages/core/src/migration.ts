@@ -2,13 +2,13 @@
 // to surfacent. It's generated from the aspect registry, like every other
 // prompt, so a new aspect, value or setting shows up in it by itself.
 
-import { PACKAGE, PREFIX, STRICT, agentGuide, aspects, normalizeSetting, resolveSettings, settings, strictTheme } from "./index.ts";
+import { PACKAGE, PREFIX, STRICT, agentGuide, aspects, aspectsFor, normalizeSetting, resolveSettings, strictTheme } from "./index.ts";
 import { PHILOSOPHY } from "./philosophy.ts";
 import type { SettingValues } from "./types.ts";
 
-/** The `@plugin` block with these values. */
+/** The `@plugin` block with these values, those of the values an app names too. */
 function pluginBlock(values: SettingValues): string {
-  const lines = settings.map((setting) => `  ${setting.key}: ${normalizeSetting(setting, values[setting.key] ?? setting.default)};`);
+  const lines = aspectsFor(values).flatMap((aspect) => aspect.settings).map((setting) => `  ${setting.key}: ${normalizeSetting(setting, values[setting.key] ?? setting.default)};`);
   return [`@import "tailwindcss";`, "", `@plugin "${PACKAGE.plugin}" {`, ...lines, "}"].join("\n");
 }
 
@@ -47,7 +47,7 @@ export function migrationPrompt(options: { settings?: SettingValues; elements?: 
     "## 1. Requirements",
     "",
     "- Tailwind CSS v4, configured in CSS (`@import \"tailwindcss\"`). surfacent is a Tailwind plugin: it doesn't work with Tailwind v3 or without Tailwind. If the app isn't on Tailwind v4, stop and say so: that comes first.",
-    "- Browsers: Chrome and Edge 138+, Safari 16.4+, Firefox 128+. The CSS relies on @property, oklch(), relative colors (`oklch(from …)`, `color(from … srgb r g b)`), color-mix(), pow(), sqrt(), round(), sign(), abs(), cos() and sin(); sign() and abs() set the least Chrome and Edge. Two features only refine it: linear() easings (Safari 17.2+; without them nothing eases) and container style queries (Chrome and Edge 111+, Safari 18+, not yet Firefox), which only an ink alone inside a title uses. Without them, that ink keeps a weight of its own if it has one (a font-* class, an inline style, a <b>'s bold) and otherwise inherits the title's, so it looks the same.",
+    "- Browsers: Chrome and Edge 138+, Safari 16.4+, Firefox 128+. The CSS relies on @property, oklch(), relative colors (`oklch(from …)`, `color(from … srgb r g b)`), color-mix(), pow(), sqrt(), round(), sign(), abs(), cos() and sin(), and backdrop-filter for glass; sign() and abs() set the least Chrome and Edge. Two features only refine it: linear() easings (Safari 17.2+; without them nothing eases) and container style queries (Chrome and Edge 111+, Safari 18+, not yet Firefox), which only an ink alone inside a title uses. Without them, that ink keeps a weight of its own if it has one (a font-* class, an inline style, a <b>'s bold) and otherwise inherits the title's, so it looks the same.",
     "",
     "## 2. Install",
     "",
@@ -83,7 +83,7 @@ export function migrationPrompt(options: { settings?: SettingValues; elements?: 
     "",
     "## 5. From classes to attributes",
     "",
-    "Convert an element in one go: set its attribute, remove the classes it replaces, and convert the neutral colors inside it. The attribute wins over classes on what it owns (a surface's fill, ink, line and shadow, a radius, a text's size and ink), whatever their variant or `!important`, so an element shows the attribute as soon as it has it; the classes it replaces are left doing nothing, and removing them is part of converting. That goes for a brand color too: on an element that gets data-surface or data-text, bg-indigo-600 or text-white does nothing, and the brand becomes data-color on the same element. States, hovers and breakpoints become prefixes inside the attribute, never a value a condition picks (the lint reports it as an error): `data-surface={selected ? \"raised\" : \"flat\"}` is `data-surface=\"flat aria-selected:raised\"`, and `hover:bg-gray-100 active:bg-gray-200` is `hover:up active:down`. An attribute eases what it paints over surface-motion, on its own element, so the transition classes that would replace that go too: transition and transition-all, transition-colors where data-surface, data-color or data-text is set, transition-shadow where data-surface is, and the duration-*, ease-* and delay-* classes that time them. A transition class that stays replaces the attributes' easing while it's there: transition-colors where data-corner is set but none of those three, transition-shadow without data-surface, and a transition-transform or transition-opacity while the element still animates a transform or opacity; that one goes with the active:scale-* that active:down replaces.",
+    "Convert an element in one go: set its attribute, remove the classes it replaces, and convert the neutral colors inside it. The attribute wins over classes on what it owns (a surface's fill, ink, line and shadow, the blur behind it, a radius, a text's size and ink), whatever their variant or `!important`, so an element shows the attribute as soon as it has it; the classes it replaces are left doing nothing, and removing them is part of converting. That goes for a brand color too: on an element that gets data-surface or data-text, bg-indigo-600 or text-white does nothing, and the brand becomes data-color on the same element. States, hovers and breakpoints become prefixes inside the attribute, never a value a condition picks (the lint reports it as an error): `data-surface={selected ? \"raised\" : \"flat\"}` is `data-surface=\"flat aria-selected:raised\"`, and `hover:bg-gray-100 active:bg-gray-200` is `hover:up active:down`. An attribute eases what it paints over surface-motion, on its own element, so the transition classes that would replace that go too: transition and transition-all, transition-colors where data-surface, data-color or data-text is set, transition-shadow where data-surface is, and the duration-*, ease-* and delay-* classes that time them. A transition class that stays replaces the attributes' easing while it's there: transition-colors where data-corner is set but none of those three, transition-shadow without data-surface, and a transition-transform or transition-opacity while the element still animates a transform or opacity; that one goes with the active:scale-* that active:down replaces.",
   );
   for (const aspect of aspects) {
     if (!aspect.agent.replaces && !aspect.agent.migrate?.length) continue;
@@ -149,7 +149,7 @@ export function migrationPrompt(options: { settings?: SettingValues; elements?: 
     "```md",
     "## Styling with surfacent",
     "",
-    `Elements say what they are with data attributes (${attributes()}), and surfacent's Tailwind plugin (\`${PACKAGE.plugin}\`) derives colors, radii, sizes and text from its \`@plugin\` block, relative to where each element sits. In new UI, don't write neutral or brand colors (bg-white, bg-gray-*, text-gray-*, border-gray-*, bg-indigo-600: data-color names a color), shadows and rings, hover colors, transitions of what the attributes paint, rounded-*, text sizes or size props: set the attribute. States, interaction and breakpoints go inside it with Tailwind's prefixes (\`data-surface="raised hover:up active:down"\`, \`data-color="aria-invalid:red-tint"\`, \`data-corner="0 md:1"\`), never as a value a condition picks.`,
+    `Elements say what they are with data attributes (${attributes()}), and surfacent's Tailwind plugin (\`${PACKAGE.plugin}\`) derives colors, radii, sizes and text from its \`@plugin\` block, relative to where each element sits. In new UI, don't write neutral or brand colors (bg-white, bg-gray-*, text-gray-*, border-gray-*, bg-indigo-600: data-color names a color), shadows and rings, backdrop blurs, hover colors, transitions of what the attributes paint, rounded-*, text sizes or size props: set the attribute. States, interaction and breakpoints go inside it with Tailwind's prefixes (\`data-surface="raised hover:up active:down"\`, \`data-color="aria-invalid:red-tint"\`, \`data-corner="0 md:1"\`), never as a value a condition picks.`,
     "",
     "Prompts from the surfacent toolbar say things like `Set data-surface=\"raised\" on this element` with a source location. Edit that element: add the attribute and remove the classes the prompt says it now owns.",
     "```",

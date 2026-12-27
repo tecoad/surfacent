@@ -12,6 +12,7 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
 import tailwindcss from "@tailwindcss/vite";
@@ -212,6 +213,19 @@ test("with two CSS files that load the plugin, the build, the dev server and `su
   assert.deepEqual(cliLint(root), { code: 1, problems: expected });
 });
 
+test("a value one CSS file names is that file's: its tokens with a prefix get CSS there, and the lint takes it", async () => {
+  const { root, cacheDir } = project({
+    "index.html": page("/src/index.css", "/src/admin.css"),
+    "src/index.css": `@import "tailwindcss";\n${plugin.trimEnd().slice(0, -1)} { material-ice-blur: 2; }\n`,
+    "src/admin.css": `@import "tailwindcss";\n${plugin}`,
+    "src/App.tsx": '<a data-surface="raised" data-material="md:ice" />\n',
+  });
+  const { lines, css } = await viteBuild(root, cacheDir);
+  assert.deepEqual(problems(lines), []);
+  assert.equal(css.split('[data-material~="md:ice"]').length - 1, 1);
+  assert.deepEqual(cliLint(root), { code: 0, problems: [] });
+});
+
 test("the CSS is read the way Tailwind's Vite plugin reads it: through Vite's aliases", async () => {
   const { root, cacheDir } = project({
     "index.html": page("/src/index.css"),
@@ -227,15 +241,49 @@ test("the CSS is read the way Tailwind's Vite plugin reads it: through Vite's al
   assert.ok(css.includes('[data-surface~="pinned:raised"]'), "the alias's variant gives the token its CSS");
 });
 
-test("/__surfacent/css serves the CSS of several tokens of one aspect, in Tailwind's order, as the build writes them, and the lint's warning on each", async (t) => {
-  const { root, cacheDir } = project({ "index.html": page("/src/index.css"), "src/index.css": `@import "tailwindcss";\n${plugin}` });
-  const { server } = await devServer(root, cacheDir, [tailwindcss(), surfacent({ mcpConfig: false })]);
+/** The address a dev server answers at while the test runs. */
+async function listen(t: TestContext, server: ViteDevServer): Promise<string> {
   const listening = http.createServer(server.middlewares);
   await new Promise<void>((resolve) => listening.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise<void>((resolve) => listening.close(() => resolve())));
-  const { port } = listening.address() as AddressInfo;
+  return `http://127.0.0.1:${(listening.address() as AddressInfo).port}`;
+}
+
+test("/__surfacent/settings writes each setting where the block has it, the new ones at its end, and keeps the rest", async (t) => {
+  const start = '@import "tailwindcss";\n/* the look */\n@plugin "surfacent/tailwind"';
+  const { root, cacheDir } = project({ "index.html": page("/src/index.css"), "src/index.css": `${start};\n` });
+  const file = path.join(root, "src/index.css");
+  const { server } = await devServer(root, cacheDir, [surfacent({ mcpConfig: false })]);
+  const address = `${await listen(t, server)}/__surfacent/settings`;
+  const save = async (block: string, options: Record<string, unknown>) => {
+    fs.writeFileSync(file, `${start}${block}\nbody {}\n`);
+    const response = await fetch(address, { method: "POST", body: JSON.stringify({ options }) });
+    const body = (await response.json()) as { options?: Record<string, string>; error?: string };
+    const css = fs.readFileSync(file, "utf8");
+    assert.ok(css.startsWith(start) && css.endsWith("\nbody {}\n"), css);
+    return { status: response.status, block: css.slice(start.length, -"\nbody {}\n".length), ...body };
+  };
+  assert.deepEqual(await save(" {\n  /* clear, surface-step: 1; */\n  material-ice-clarity: 1;\n  strict:1;\n  surface-step: 0.03; /* a level */\n}", { "surface-step": "0.05", "material-ice-clarity": 0.8, "surface-hue": 200 }), {
+    status: 200,
+    file: "src/index.css",
+    options: { "material-ice-clarity": "0.8", strict: "1", "surface-step": "0.05", "surface-hue": "200" },
+    block: " {\n  /* clear, surface-step: 1; */\n  material-ice-clarity: 0.8;\n  strict:1;\n  surface-step: 0.05; /* a level */\n  surface-hue: 200;\n}",
+  });
+  // A block that doesn't end its last option, one with none, and one that isn't there.
+  assert.equal((await save(" { surface-step: 0.03 /* a level */ }", { "surface-hue": 200 })).block, " { surface-step: 0.03 /* a level */;\n  surface-hue: 200;\n}");
+  assert.equal((await save(" {}", { "surface-hue": 200 })).block, " {\n  surface-hue: 200;\n}");
+  assert.equal((await save(";", { "surface-hue": 200 })).block, " {\n  surface-hue: 200;\n}");
+  // Only settings are written, or nothing.
+  const refused = await save(" { surface-step: 0.03; }", { "surface-step": "0.05; } body { color: red" });
+  assert.deepEqual([refused.status, refused.block], [500, " { surface-step: 0.03; }"]);
+});
+
+test("/__surfacent/css serves the CSS of several tokens of one aspect, in Tailwind's order, as the build writes them, and the lint's warning on each", async (t) => {
+  const { root, cacheDir } = project({ "index.html": page("/src/index.css"), "src/index.css": `@import "tailwindcss";\n${plugin}` });
+  const { server } = await devServer(root, cacheDir, [tailwindcss(), surfacent({ mcpConfig: false })]);
+  const address = await listen(t, server);
   const ask = async (query: string) => {
-    const response = await fetch(`http://127.0.0.1:${port}/__surfacent/css?${query}`);
+    const response = await fetch(`${address}/__surfacent/css?${query}`);
     return {
       status: response.status,
       body: (await response.json()) as { css?: string; problems?: { token: string; message: string }[]; warnings?: { token: string; message: string }[]; error?: string },

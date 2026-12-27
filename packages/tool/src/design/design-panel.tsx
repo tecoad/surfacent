@@ -21,7 +21,7 @@ import {
   toOklch,
 } from "surfacent-ui";
 import { copyTextToClipboard } from "../utils/clipboard";
-import { cssValue, normalizeSetting, settings, settingVar, type AspectSetting, type ColorField, type LightField, type RangeField } from "./aspects";
+import { cssValue, normalizeSetting, pageSettings, settings, settingVar, type AspectSetting, type ColorField, type LightField, type RangeField } from "./aspects";
 import { panelGroups, type DesignPanelId } from "./design-panels";
 import { writeLive } from "./live";
 import { settingsPrompt } from "./prompt";
@@ -261,7 +261,7 @@ export function DesignPanel({ panel, group }: { panel: DesignPanelId; group?: st
     };
   }, []);
 
-  const dirty = settings.filter((setting) => values[setting.key] !== persisted[setting.key]);
+  const dirty = pageSettings().filter((setting) => values[setting.key] !== persisted[setting.key]);
 
   const change = (setting: AspectSetting, raw: unknown) => {
     const value = normalizeSetting(setting, raw);
@@ -297,7 +297,7 @@ export function DesignPanel({ panel, group }: { panel: DesignPanelId; group?: st
     try {
       // Normalized here, with the current registry.
       const options: Record<string, string> = {};
-      for (const setting of settings) options[setting.key] = String(normalizeSetting(setting, values[setting.key]));
+      for (const setting of pageSettings()) options[setting.key] = String(normalizeSetting(setting, values[setting.key]));
       await saveOptions(options);
       setPersisted(values);
       setStatus("saved");
@@ -309,7 +309,7 @@ export function DesignPanel({ panel, group }: { panel: DesignPanelId; group?: st
   };
 
   const copyPrompt = async () => {
-    const changed = Object.fromEntries((dirty.length ? dirty : settings).map((setting) => [setting.key, values[setting.key]]));
+    const changed = Object.fromEntries((dirty.length ? dirty : pageSettings()).map((setting) => [setting.key, values[setting.key]]));
     await copyTextToClipboard(settingsPrompt(changed));
     setStatus("copied");
   };

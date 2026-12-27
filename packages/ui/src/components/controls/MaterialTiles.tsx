@@ -14,7 +14,7 @@ export type MaterialPaint = {
 export type MaterialTile = { value: string; label: string; paint: MaterialPaint }
 
 /**
- * Values that paint an element's material, one picked: each a card on a tilted
+ * Values that paint the element itself, one picked: each a card on a tilted
  * plane, the plane painted like what the element sits on and the card the way
  * that value paints the element there. A lifted card floats over its shadow,
  * an unpainted one hovers as an outline, and the pointer raises them a little

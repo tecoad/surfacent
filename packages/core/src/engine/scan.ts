@@ -489,13 +489,17 @@ const VARIANT = String.raw`(?:[\w@*.-]|\[(?:[^[\]\s]|\[[^[\]\s]*\])*\]|\((?:[^()
 const TOKEN = new RegExp(String.raw`(?<![\w@*.\]):/\\-])((?:${VARIANT}:)+)([a-z\d.]+(?:-[a-z\d.]+)*(?:\/\d+)?)(?![\w./:[\]-])`, "g");
 const SHARE = /^(?:0|[1-9]\d?|100)$/;
 
-let vocabulary: Map<string, { aspect: Aspect; move: boolean }[]> | undefined;
+type Vocabulary = Map<string, { aspect: Aspect; move: boolean }[]>;
+
+const vocabularies = new WeakMap<readonly Aspect[], Vocabulary>();
 
 /** Each word of the aspects, at rest or a move, and the aspects it's a word of. */
-function words(): Map<string, { aspect: Aspect; move: boolean }[]> {
+function words(known: readonly Aspect[]): Vocabulary {
+  let vocabulary = vocabularies.get(known);
   if (!vocabulary) {
     vocabulary = new Map();
-    for (const aspect of aspects) {
+    vocabularies.set(known, vocabulary);
+    for (const aspect of known) {
       for (const [move, names] of [
         [false, restWords(aspect)],
         [true, moveWords(aspect)],
@@ -514,10 +518,11 @@ function words(): Map<string, { aspect: Aspect; move: boolean }[]> {
  * move. Tokens put together in code (`${bp}:raised`) aren't there to find.
  * The text is read as written and, where it has a backslash, with its JS
  * escapes read too, as the lint reads a string (`"flat\fmd:sunken"` holds
- * md:sunken): every token the lint reads gets its CSS.
+ * md:sunken): every token the lint reads gets its CSS. `own` are the aspects
+ * as the app has them (an engine's), with the values it names.
  */
-export function extractTokens(content: string): FoundToken[] {
-  const known = words();
+export function extractTokens(content: string, own: readonly Aspect[] = aspects): FoundToken[] {
+  const known = words(own);
   const found = new Map<string, FoundToken>();
   for (const text of [content, escapedRuns(content)]) {
     for (const match of text.matchAll(TOKEN)) {

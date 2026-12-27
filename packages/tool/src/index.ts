@@ -5,7 +5,7 @@
 // =============================================================================
 //
 // A floating toolbar to pick an element and state its intent (surface, color,
-// corners, density, text), previewed live and sent to coding agents.
+// material, corners, density, text), previewed live and sent to coding agents.
 //
 // Usage:
 //   import { Surfacent } from "surfacent";

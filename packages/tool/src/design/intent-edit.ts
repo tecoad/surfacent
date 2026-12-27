@@ -72,11 +72,12 @@ function withWord(aspect: Aspect, raw: string | null, prefix: string, part: Pars
 /**
  * What picking a value leaves (null for Not set, or Same in a state): that
  * value with the suffix it had, where it still goes, and every other token as
- * written. At rest, the default, what an element is without the attribute,
- * needs no word unless the source writes it.
+ * written. At rest, the default, what the element is without the attribute
+ * (`fallback`, the aspect's where the element says no other), needs no word
+ * unless the source writes it.
  */
-export function withBase(aspect: Aspect, raw: string | null, source: string | null, base: string | null, prefix = ""): string | null {
-  const word = !prefix && base !== null && base === aspect.defaultValue && restOf(aspect, source).base !== base ? null : base;
+export function withBase(aspect: Aspect, raw: string | null, source: string | null, base: string | null, prefix = "", fallback: string | null = aspect.defaultValue ?? null): string | null {
+  const word = !prefix && base !== null && base === fallback && restOf(aspect, source).base !== base ? null : base;
   return withWord(aspect, raw, prefix, "value", restWord(aspect, word, valueIn(aspect, raw, prefix).suffix));
 }
 

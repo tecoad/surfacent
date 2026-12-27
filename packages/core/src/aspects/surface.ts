@@ -1,5 +1,6 @@
 import { nestingChain, property } from "../chain.ts";
 import { defineAspect, easesVariable, keptColor } from "../define.ts";
+import { away, fade, HIGHLIGHT, INK_ON_DARK_L, INK_ON_LIGHT_L, layers, LINE, LINE_ALPHA, LIP, RIM } from "../edge.ts";
 import { restToken, withRest } from "../syntax.ts";
 import { ENCODED_GAP, insideCss, SRGB } from "../gamut.ts";
 import { CONES, DARK_SELECTOR, DIMMER, LIGHT_FILL_L, LIGHT_FILL_Y, luminance, PAINT } from "../theme.ts";
@@ -24,15 +25,12 @@ import type { AspectValue, CssRules, ParsedValue } from "../types.ts";
 // Ariakit's LAYER_L_FLOOR: below this lightness, additive steps are hard to see
 // on real displays, so raising a near-black parent first lifts it to the floor.
 const VISIBLE_L_FLOOR = 0.13;
-// The inks a surface starts from: dark on a light fill, light on a dark one.
-// Near the switch between them, where neither keeps the contrast text needs,
-// the ink moves toward black or white until it does.
-const INK_ON_LIGHT_L = 0.21;
-const INK_ON_DARK_L = 0.96;
 // The contrast the ink keeps on its fill: WCAG's 4.5:1 for text, aimed 4%
 // higher, since it's found from the ink's lightness and its chroma can take a
-// little of it away. Black or white still reach 4.58:1 on any fill.
-const INK_RATIO = 4.68;
+// little of it away. Black or white still reach 4.58:1 on any fill. Near the
+// switch between the two inks (edge.ts), where neither keeps it, the ink moves
+// toward black or white until it does.
+export const INK_RATIO = 4.68;
 // The ink is found on every frame for what's painted then, so it can change
 // side only where the fill crosses the switch, and black or white keep 4.58:1
 // there. A move doesn't take it across: it takes the fill toward the switch
@@ -52,7 +50,7 @@ const MOVE_RATIO = 4.6;
 // that paints its own background covers it.
 const RIM_PER_LEVEL = 0.1;
 // The far lip of a recess, across from the light, catches a little light too.
-const LIP = 0.03;
+const LIP_PER_LEVEL = 0.03;
 // What a raised surface casts is layered, as Beautiful Shadows (the Figma
 // plugin) layers it: an umbra under the edge, a penumbra further out. Each
 // layer falls further from the light than the one before, by the square of its
@@ -98,40 +96,41 @@ const MOTIONS = [
 ];
 
 /**
- * What a surface is made of is one number, `--_surface-material`, inherited:
- * whatever sits on a surface is made of the same material unless it says
- * otherwise. The neutral material is the page itself, -1: the ground tone,
- * moved a full step per level, in the surface settings' hue and chroma, which
- * taper toward black and white at these rates, chroma per lightness: inside
- * sRGB at any hue (gamut.ts), so the tint hue can be any. A surface's ink
- * keeps under them too, whatever its material. The color aspect brings the
- * others and derives from the number what every material is: its hue and
- * chroma (`--_surface-hue`, `--_surface-chroma`), their tapers, its tone on
- * the page plane (`--_surface-anchor`) and how much a level moves it
- * (`--_surface-follow`, a share of Step).
+ * What colors a surface is one number, its pigment, `--_surface-pigment`,
+ * inherited: whatever sits on a surface has the same pigment unless it says
+ * otherwise. The neutral one is the page itself, -1: the ground tone, moved a
+ * full step per level, in the surface settings' hue and chroma, which taper
+ * toward black and white at these rates, chroma per lightness: inside sRGB at
+ * any hue (gamut.ts), so the tint hue can be any. A surface's ink keeps under
+ * them too, whatever its pigment. The color aspect brings the others and
+ * derives from the number what every pigment is: its hue and chroma
+ * (`--_surface-hue`, `--_surface-chroma`), their tapers, its tone on the page
+ * plane (`--_surface-anchor`) and how much a level moves it
+ * (`--_surface-follow`, a share of Step). What light does to a surface,
+ * whether it stops there or goes through, is its material (material.ts).
  */
 export const NEUTRAL = { id: -1, taperLight: 0.46, taperDark: 0.168 } as const;
 
 /**
- * A surface's material without a color of its own: its parent's, or the
+ * A surface's pigment without a color of its own: its parent's, or the
  * page's for ground, which starts over from the page plane at any depth.
  */
-export const MATERIAL_AROUND = `calc((1 - var(--_surface-from-ground)) * (var(--_surface-material-parent) + ${-NEUTRAL.id}) + ${NEUTRAL.id})`;
+export const PIGMENT_AROUND = `calc((1 - var(--_surface-from-ground)) * (var(--_surface-pigment-parent) + ${-NEUTRAL.id}) + ${NEUTRAL.id})`;
 
-/** 1 when materials `a` and `b` are the same one, else 0. */
-const sameMaterial = (a: string, b: string) => `max(0, 1 - max(${a} - ${b}, ${b} - ${a}) * 100)`;
+/** 1 when pigments `a` and `b` are the same one, else 0. */
+const samePigment = (a: string, b: string) => `max(0, 1 - max(${a} - ${b}, ${b} - ${a}) * 100)`;
 
 /** One step per level; raising a near-black base first lifts it to the visible floor. */
 const levelDelta = (base: string) =>
   `calc(var(--_surface-dz) * var(--config-surface-step) + max(0, ${VISIBLE_L_FLOOR} - ${base}) * clamp(0, var(--_surface-dz) * 1000, 1))`;
 
-// 1 when the parent is made of the same material.
-const SAME_MATERIAL = "var(--_surface-same)";
-// What the element starts from before its own level: on the same material,
-// the parent's tone; where the material changes, the new material's tone in
-// the parent's light (its page-plane tone, moved by its share of how far the
+// 1 when the parent has the same pigment.
+const SAME_PIGMENT = "var(--_surface-same)";
+// What the element starts from before its own level: on the same pigment,
+// the parent's tone; where the pigment changes, the new one's tone in the
+// parent's light (its page-plane tone, moved by its share of how far the
 // neutral there is from the ground).
-const BASE_L = `calc(${SAME_MATERIAL} * var(--_surface-l-parent) + (1 - ${SAME_MATERIAL}) * (var(--_surface-anchor) + var(--_surface-follow) * (var(--_surface-n-parent) - var(--_surface-ground))))`;
+const BASE_L = `calc(${SAME_PIGMENT} * var(--_surface-l-parent) + (1 - ${SAME_PIGMENT}) * (var(--_surface-anchor) + var(--_surface-follow) * (var(--_surface-n-parent) - var(--_surface-ground))))`;
 
 /** Where a surface's tone heads: its base, moved by its level. */
 const SURFACE_L_TARGET = "clamp(0, calc(var(--_surface-base) + var(--_surface-delta)), 1)";
@@ -144,20 +143,20 @@ const from = (parent: string, page: string) => `calc((1 - ${FROM_GROUND}) * ${pa
 const N_FROM = from("var(--_surface-n-parent)", "var(--_surface-ground)");
 
 /**
- * `color` at `amount` (0 to 1) of its strength. A relative color, not
- * color-mix(): Tailwind writes every color-mix() with a variable twice, a
- * fallback for browsers without it and the mix under @supports.
- */
-const fade = (color: string, amount: string) => `oklch(from ${color} l c h / calc(alpha * ${amount}))`;
-
-/**
  * How much of its paint a surface shows, 0 or 1: all of it with a position or
  * while it moves, none for a ghost at rest.
  */
-const SHOWN = "var(--_surface-shown)";
+export const SHOWN = "var(--_surface-shown)";
 
 /** How much of its paint shows now: that, eased as its paint eases, so between while it fades in or out. */
-const SHOWN_NOW = "var(--_surface-shown-now)";
+export const SHOWN_NOW = "var(--_surface-shown-now)";
+
+/**
+ * How much of what's behind it its fill covers, where it lands and now: all
+ * of what it shows, but for what its material lets through (material.ts).
+ */
+export const ALPHA = "var(--_surface-alpha)";
+export const ALPHA_NOW = "var(--_surface-alpha-now)";
 
 /** 1 where its text is its own ink, found on every frame for what shows behind it (`--_surface-placed`). */
 const PLACED = "var(--_surface-placed)";
@@ -183,32 +182,28 @@ const FORCED_EDGE = "calc((var(--_surface-shown) + var(--_surface-rising) + var(
  */
 const SHOWS = { [keptColor("surface")]: "var(--_surface-ink-own)", "--_surface-ink-kept": "var(--_surface-ink-own)" };
 
-/**
- * Everything a surface draws inside its box and under it, the same layers
- * on every surface, each as strong as its position and its move ask, so a
- * change from one to another eases layer by layer. It owns box-shadow whole:
- * Tailwind's shadow, ring and inset layers don't show on a surface, and a
- * focus ring there is an outline.
- */
+// Everything a surface draws inside its box and under it, the same layers
+// on every surface, each as strong as its position and its move ask, so a
+// change from one to another eases layer by layer. It owns box-shadow whole:
+// Tailwind's shadow, ring and inset layers don't show on a surface, and a
+// focus ring there is an outline.
 const shade = (amount: string) => `oklch(0 0 0 / calc(var(--_surface-shade) * ${amount}))`;
-/** An offset of `length` away from the light, as a shadow's x and y: straight down with the light above. */
-const away = (length: string) => `calc(var(--_surface-away-x) * ${length}) calc(var(--_surface-away-y) * ${length})`;
-const SHADOW = [
-  // The light on the edge facing it, which grows with elevation, over the edge line it overlaps.
-  `inset ${away("1px")} 0 0 var(--_surface-rim)`,
-  // The edge line, inside the box.
-  `inset 0 0 0 1px ${fade("var(--_surface-edge)", "var(--_surface-line)")}`,
-  // A raised surface's contact shadow and the layers it casts, on what it sits on, away from the light.
+/** Inside its box. */
+export const INSIDE = layers([
+  RIM,
+  LINE,
+  // A recess's shade, under the edge facing the light, while it's below its parent.
+  `inset ${away("var(--_surface-recess)")} var(--_surface-recess-blur) 0 ${shade("var(--_surface-below)")}`,
+  LIP,
+]);
+/** Outside it: a raised surface's contact shadow and the layers it casts, on what it sits on, away from the light. */
+export const OUTSIDE = layers([
   `${away("1px")} 2px -1px ${shade("var(--_surface-lit)")}`,
   ...CAST.map(
     ({ reach, blur, strength }) =>
       `${away(`var(--_surface-cast) * ${reach}`)} calc(var(--_surface-cast) * ${blur}) ${shade(`var(--_surface-lit) * ${strength}`)}`,
   ),
-  // A recess's shade, under the edge facing the light, while it's below its parent.
-  `inset ${away("var(--_surface-recess)")} var(--_surface-recess-blur) 0 ${shade("var(--_surface-below)")}`,
-  // The far lip of a recess.
-  `inset ${away("-1px")} 0 0 var(--_surface-lip)`,
-].join(", ");
+]);
 
 /**
  * What a surface paints eases when a prefix changes it, a move or a new
@@ -272,7 +267,7 @@ function position(base: string, steps: number): Record<string, string> {
   return {
     "--_surface-position": painted("1"),
     "--_surface-dz-rest": painted(String((STEPPED[base] ?? 0) * steps)),
-    // Ground starts over from the page plane, in its material; anything else from its parent.
+    // Ground starts over from the page plane, in its pigment; anything else from its parent.
     "--_surface-from-ground": painted(base === "ground" ? "1" : "0"),
     ...SHOWS,
   };
@@ -328,10 +323,10 @@ const PAGE_Y = "var(--_surface-luminance-page)";
 /** A cube root, as CSS takes it. */
 const cbrt = (value: string) => `pow(${value}, 0.333333)`;
 
-/** The material's tapers toward black and white (a colored one's follow sRGB's edge at its hue: gamut.ts). */
+/** The pigment's tapers toward black and white (a colored one's follow sRGB's edge at its hue: gamut.ts). */
 const TAPERS = { dark: "var(--_surface-taper-dark)", light: "var(--_surface-taper-light)", curve: "var(--_surface-taper-curve)" };
 
-/** The material's chroma at tone `l`, tapering to 0 at black and white at the material's rate. */
+/** The pigment's chroma at tone `l`, tapering to 0 at black and white at its rate. */
 const chromaAt = (l: string) => `max(0, min(var(--_surface-chroma), ${insideCss(l, "0", TAPERS)}))`;
 
 /**
@@ -339,14 +334,16 @@ const chromaAt = (l: string) => `max(0, min(var(--_surface-chroma), ${insideCss(
  * one that reads as dark: the side where an ink reaches more contrast on it.
  * One or the other, never between.
  */
-const lightSide = (y: string) => `max(0, sign(${y} - ${LIGHT_FILL_Y}))`;
+export const lightSide = (y: string) => `max(0, sign(${y} - ${LIGHT_FILL_Y}))`;
 
-// The browser composites a fill that fades in or out over what's behind it
-// channel by channel, in sRGB's encoding: luminance alone can't tell what
-// shows, a saturated fill's least of all (up to 15% off near the switch).
+// The browser composites a fill that fades in or out, or lets light through,
+// over what's behind it channel by channel, in sRGB's encoding: luminance
+// alone can't tell what shows, a saturated fill's least of all (up to 15% off
+// near the switch).
 
-/** A linear sRGB channel, or a luminance, in sRGB's encoding, and back. */
-const encoded = (linear: string) => `(1.055 * pow(${linear}, 0.416667) - 0.055)`;
+/** A linear sRGB channel, or a luminance, in sRGB's encoding, whose first stretch from black is straight. */
+export const encoded = (linear: string) => `max(min(12.92 * ${linear}, 0.04045), 1.055 * pow(${linear}, 0.416667) - 0.055)`;
+/** And back, without that stretch: near black, up to 0.0008 more. */
 const decoded = (value: string) => `pow((${value} + 0.055) / 1.055, 2.4)`;
 
 /** WCAG's weight of each sRGB channel in luminance. */
@@ -355,29 +352,22 @@ const WEIGHTS = [0.2126, 0.7152, 0.0722];
 /** Channel `k` of its fill that shows now, linear, from its cones (`--_surface-cone-<i>`). */
 const channel = (k: number) => `clamp(0, ${SRGB[k]!.map((weight, cone) => `${weight} * var(--_surface-cone-${cone + 1})`).join(" + ")}, 1)`;
 
-/** The luminance of its fill at `alpha` over a neutral of luminance `bottom`, channel by channel. */
-const fillOver = (alpha: string, bottom: string) =>
-  `calc(${WEIGHTS.map((weight, k) => `${weight} * ${decoded(`${alpha} * ${encoded(channel(k))} + (1 - ${alpha}) * ${encoded(bottom)}`)}`).join(" + ")})`;
-
-/** The luminance of a neutral of luminance `top` at `alpha` over one of `bottom`. */
-const over = (alpha: string, top: string, bottom: string) => decoded(`${alpha} * ${encoded(top)} + (1 - ${alpha}) * ${encoded(bottom)}`);
-
 /**
- * A color's channels in sRGB's encoding, weighted as luminance weighs them,
- * from its cone responses, cubed: what text blends with, channel by channel,
- * so the floors of muted and faint text are kept against it (text.ts).
+ * The channels of its fill that shows now in sRGB's encoding, weighted as
+ * luminance weighs them: what text blends with, channel by channel, so the
+ * floors of muted and faint text are kept against it (text.ts).
  */
-const encodedOf = (cones: string[]) =>
-  `calc(${WEIGHTS.map((weight, k) => `${weight} * ${encoded(`clamp(0, ${SRGB[k]!.map((m, index) => `${m} * ${cones[index]}`).join(" + ")}, 1)`)}`).join(" + ")})`;
+export const FILL_ENCODED = `(${WEIGHTS.map((weight, k) => `${weight} * var(--_surface-channel-${k + 1})`).join(" + ")})`;
 
-/** The material's chroma at the tone that shows now. */
+/** The pigment's chroma at the tone that shows now. */
 const CHROMA_SHOWN = "var(--_surface-c-shown)";
 
-/** What's behind it where it shows no paint: its parent's luminance. */
+/** What's behind it where it shows no paint: its parent's luminance, and that in sRGB's encoding. */
 const AROUND_Y = "var(--_surface-luminance-parent)";
+export const AROUND = "var(--_surface-around)";
 
-/** Of what's behind it and a fill of luminance `y`, the one that leaves less contrast to the ink on the side it rests on. */
-const worse = (y: string) => `(var(--_surface-light-rest) * min(${AROUND_Y}, ${y}) + (1 - var(--_surface-light-rest)) * max(${AROUND_Y}, ${y}))`;
+/** Of what's behind it and a fill, in sRGB's encoding, the one that leaves less contrast to the ink on the side it rests on. */
+const worse = (fill: string) => `(${AROUND} + clamp(-1 * var(--_surface-light-rest), ${fill} - ${AROUND}, 1 - var(--_surface-light-rest)))`;
 
 /** The ink on side `light` of a fill of luminance `y`: moved toward black or white as far as it takes to keep its contrast there. */
 const inkLevel = (y: string, light: string) =>
@@ -392,7 +382,7 @@ const inkLevel = (y: string, light: string) =>
  * with its exact luminance, so the two never disagree.
  */
 const tokens: Record<string, string> = {
-  // The material's chroma at the tone painted now: inside sRGB there.
+  // The pigment's chroma at the tone painted now: inside sRGB there.
   "--_surface-c": chromaAt("var(--_surface-l-now)"),
   "--_surface-fill": "oklch(var(--_surface-l-now) var(--_surface-c) var(--_surface-hue))",
   // The tone of the fill that shows now: the one painted, or, while it fades
@@ -400,8 +390,8 @@ const tokens: Record<string, string> = {
   // to the one it has where it shows none, on its parent's level).
   "--_surface-l-shown": `clamp(0, (var(--_surface-l-now) - (1 - ${SHOWN_NOW}) * (var(--_surface-l-target) - var(--_surface-follow) * var(--_surface-dz) * var(--config-surface-step))) / max(0.001, ${SHOWN_NOW}), 1)`,
   "--_surface-c-shown": chromaAt("var(--_surface-l-shown)"),
-  // Its cone responses, cubed, and its luminance, exact, which its ink keeps
-  // its contrast against.
+  // Its cone responses, cubed, its luminance, exact, which its ink keeps its
+  // contrast against, and its channels in sRGB's encoding.
   ...Object.fromEntries(
     CONES.map(([a, b], index) => [
       `--_surface-cone-${index + 1}`,
@@ -409,9 +399,17 @@ const tokens: Record<string, string> = {
     ]),
   ),
   "--_surface-y": `calc(${WEIGHTS.map((weight, k) => `${weight} * ${channel(k)}`).join(" + ")})`,
-  // The same, of what shows behind what sits on it: its fill as it shows now,
-  // over what's behind it, as the browser blends them.
-  "--_surface-encoded": `calc(${SHOWN_NOW} * ${encodedOf(CONES.map((_, index) => `var(--_surface-cone-${index + 1})`))} + (1 - ${SHOWN_NOW}) * var(--_surface-encoded-parent))`,
+  ...Object.fromEntries(WEIGHTS.map((_, k) => [`--_surface-channel-${k + 1}`, encoded(channel(k))])),
+  // How much of what's behind it its fill covers, where it lands and now, and
+  // what's left of what's behind it, in sRGB's encoding, as the browser blends
+  // them. A material that lets light through says both (material.ts).
+  "--_surface-alpha": `calc(${SHOWN} * var(--_surface-cover))`,
+  "--_surface-alpha-now": SHOWN_NOW,
+  "--_surface-around": encoded(AROUND_Y),
+  "--_surface-behind": `calc((1 - ${ALPHA}) * ${AROUND})`,
+  "--_surface-behind-now": `calc((1 - ${ALPHA_NOW}) * ${AROUND})`,
+  // What shows behind what sits on it: its fill over what's behind it.
+  "--_surface-encoded": `calc(${ALPHA_NOW} * ${FILL_ENCODED} + (1 - ${ALPHA_NOW}) * var(--_surface-encoded-parent))`,
   // At rest: its tone, its exact luminance and the side its ink takes there.
   "--_surface-l-rest": REST_L,
   "--_surface-c-rest": chromaAt("var(--_surface-l-rest)"),
@@ -420,6 +418,7 @@ const tokens: Record<string, string> = {
   // The luminance of the fill it lands on.
   "--_surface-c-landed": chromaAt("var(--_surface-l)"),
   "--_surface-y-landed": luminance("var(--_surface-l)", "var(--_surface-c-landed)", "var(--_surface-hue)"),
+  "--_surface-encoded-landed": encoded("var(--_surface-y-landed)"),
   // The luminance behind what sits on it, which text keeps its contrast
   // against: its fill's, or, while it shows none (a ghost at rest), what's
   // behind it, whatever its color. A ghost's text where a move shows its fill
@@ -429,8 +428,10 @@ const tokens: Record<string, string> = {
   // colored text and rings inside take and ease to once, and on every frame,
   // as it shows while its fill fades in or out (`--_surface-luminance-now`),
   // which text inside takes, worked out on every frame too.
-  "--_surface-luminance": over(SHOWN, `calc(${PLACED} * var(--_surface-y-landed) + (1 - ${PLACED}) * ${worse("var(--_surface-y-landed)")})`, AROUND_Y),
-  "--_surface-luminance-now": `calc(${PLACED} * ${fillOver(SHOWN_NOW, AROUND_Y)} + (1 - ${PLACED}) * ${over(SHOWN_NOW, worse("var(--_surface-y)"), AROUND_Y)})`,
+  "--_surface-luminance": decoded(
+    `${ALPHA} * (${PLACED} * var(--_surface-encoded-landed) + (1 - ${PLACED}) * ${worse("var(--_surface-encoded-landed)")}) + var(--_surface-behind)`,
+  ),
+  "--_surface-luminance-now": `calc(${PLACED} * (${WEIGHTS.map((weight, k) => `${weight} * ${decoded(`${ALPHA_NOW} * var(--_surface-channel-${k + 1}) + var(--_surface-behind-now)`)}`).join(" + ")}) + (1 - ${PLACED}) * ${decoded(`${SHOWN_NOW} * ${worse(encoded("var(--_surface-y)"))} + (1 - ${SHOWN_NOW}) * ${AROUND}`)})`,
   // What its own ink is found for: what shows now where it's placed, where it
   // lands elsewhere; and the side that ink takes: what shows now reads as, or
   // the side of what's behind it at rest, which a move keeps its fill on.
@@ -440,9 +441,10 @@ const tokens: Record<string, string> = {
   "--_surface-ink-l": inkLevel("var(--_surface-y-ink)", "var(--_surface-light)"),
   "--_surface-ink-c": `max(0, min(var(--_surface-chroma) * 1.5, (1 - var(--_surface-ink-l)) * ${NEUTRAL.taperLight}, var(--_surface-ink-l) * ${NEUTRAL.taperDark}))`,
   "--_surface-ink": "oklch(var(--_surface-ink-l) var(--_surface-ink-c) var(--_surface-hue))",
-  "--_surface-edge": "oklch(var(--_surface-ink-l) var(--_surface-ink-c) var(--_surface-hue) / 0.11)",
-  // How dark a drop shadow is: it falls on what the surface sits on, so its strength follows the parent tone.
-  "--_surface-shade": "calc((0.08 + (1 - var(--_surface-l-parent)) * 0.3) * var(--config-surface-shadow))",
+  "--_surface-edge": `oklch(var(--_surface-ink-l) var(--_surface-ink-c) var(--_surface-hue) / ${LINE_ALPHA})`,
+  // How dark a drop shadow is: it falls on what the surface sits on, so its strength follows the parent
+  // tone, and it's the light the surface stops, so as much of it as its fill covers.
+  "--_surface-shade": "calc((0.08 + (1 - var(--_surface-l-parent)) * 0.3) * var(--config-surface-shadow) * var(--_surface-cover))",
   // Away from the light, where shadows fall: surface-light is where it comes from, counterclockwise
   // from the right, so 90deg (above) makes it straight down (0, 1) on the screen.
   "--_surface-away-x": "calc(-1 * cos(var(--config-surface-light)))",
@@ -458,7 +460,7 @@ const tokens: Record<string, string> = {
   // get none. It shows above its parent, the recess's lip below it.
   "--_surface-zpos": "max(0, var(--_surface-z))",
   "--_surface-rim": `oklch(1 0 0 / calc(min(0.3, var(--config-surface-highlight) * ${RIM_PER_LEVEL} * var(--_surface-zpos)) * var(--_surface-lit)))`,
-  "--_surface-lip": `oklch(1 0 0 / calc(var(--config-surface-highlight) * ${LIP} * var(--_surface-below)))`,
+  "--_surface-lip": `oklch(1 0 0 / calc(var(--config-surface-highlight) * ${LIP_PER_LEVEL} * var(--_surface-below)))`,
   // Closer to the viewer, further from what's below: the cast shadow moves
   // down and spreads with height. The contact shadow at the edge stays crisp.
   "--_surface-height": `min(${MAX_CAST_LEVELS}, var(--_surface-zpos))`,
@@ -615,7 +617,7 @@ const surface = defineAspect({
       min: 0,
       max: 1,
       step: 0.01,
-      default: 0.6,
+      default: HIGHLIGHT,
     },
     {
       key: "surface-light",
@@ -724,8 +726,8 @@ const surface = defineAspect({
       `A move travels ${SHARE}% of its distance, so every element moves alike; -2 and -3 take two and three levels (hover:up-2). A share after \`/\`, 0 to 100, sets it for one element: hover:up-2/50 rises one level. Write a share only where an element must move differently from the rest.`,
       "Without a position, only prefixed tokens (data-surface=\"hover:up active:down\"), the element is a ghost: on its parent's level with no fill, line or shadow, as if it had no attribute, and its text keeps the color around it. While it moves it shows its fill and its line at its new level, as flat draws them, faded in with the move; risen, it casts the shadow of the level it reaches. At rest its text is the color around it, whatever that color is (a data-color, a muted data-text, a class's). While a move shows its fill, its text eases to an ink that reads on both what's behind it and its fill, and leaving the move it eases back to the color around it with its fill, never at once. Ghost buttons, menu items, list rows. A prefixed position paints it in that state: data-surface=\"hover:up active:down aria-[current=page]:raised\" is a raised surface on the current page.",
       "It eases its own paint (background-color, color, border-color, box-shadow) over surface-motion when it changes (a move, a new value behind a prefix, the dimmer), and what sits on it moves with it; nothing eases under prefers-reduced-motion. What its classes change otherwise doesn't ease, as without the attribute. A transition, transition-all, transition-colors or transition-shadow class on it would replace that easing, and so would the duration-*, ease-* and delay-* classes timing them: remove them. A transition-transform or transition-opacity stays while the element animates a transform or opacity, but while it's there the surface's changes don't ease.",
-      "Its material is neutral unless data-color is on the same element. A brand fill or text color on it (bg-indigo-600 text-white) does nothing, since it owns the fill, ink and line: the brand becomes data-color on the same element (accent, a hue, or its -tint), or goes. It owns no radius: corners come from data-corner.",
-      "What sits on it takes its material: text its ink, borders and dividers without a color class (border, divide-y) its hairline, placeholders the faint ink there. Never write a neutral color, as a gray class or a variable: secondary text is data-text=\"muted\".",
+      "Its color is neutral unless data-color is on the same element. A brand fill or text color on it (bg-indigo-600 text-white) does nothing, since it owns the fill, ink and line: the brand becomes data-color on the same element (accent, a hue, or its -tint), or goes. It owns no radius: corners come from data-corner.",
+      "What sits on it takes its color: text its ink, borders and dividers without a color class (border, divide-y) its hairline, placeholders the faint ink there. Never write a neutral color, as a gray class or a variable: secondary text is data-text=\"muted\".",
       "It's relative to where it is in the DOM: a menu or popover portaled to <body> sits on the ground, not on the dialog that opened it. Portal it into its opener (libraries take a `container`), or, where that can't be done, give it one more step: data-surface=\"raised-2\".",
       "Never repeat a surface on wrappers that are only layout: a new surface is a new level.",
       "flat, raised, sunken and a moving ghost draw their edge line inside their box (a raised surface on a dark fill only where its top-edge light falls); only the shadows of a surface above its parent fall outside, and ground draws none. A child flush with the edge that paints its own background (a sticky header) covers the line: inset it by 1px (mx-px mt-px).",
@@ -758,13 +760,22 @@ const surface = defineAspect({
     ...property("_surface-dz-rest", { inherits: false, initial: "0" }),
     ...property("_surface-dz-move", { inherits: false, initial: "0" }),
     ...property("_surface-n", { initial: "1" }),
-    ...property("_surface-material", { initial: String(NEUTRAL.id) }),
-    // How far a level moves its material's tone: a number, which the toolbar's check reads.
+    ...property("_surface-pigment", { initial: String(NEUTRAL.id) }),
+    // How far a level moves its pigment's tone: a number, which the toolbar's check reads.
     ...property("_surface-follow", { initial: "1" }),
     ...property("_surface-y", { inherits: false, initial: "1" }),
     ...property("_surface-y-rest", { inherits: false, initial: "1" }),
     ...Object.assign({}, ...CONES.map((_, index) => property(`_surface-cone-${index + 1}`, { inherits: false, initial: "1" }))),
-    // The material's chroma at the tone painted now, that shows, at rest and where it lands, worked out once.
+    ...Object.assign({}, ...WEIGHTS.map((_, k) => property(`_surface-channel-${k + 1}`, { inherits: false, initial: "1" }))),
+    // How much its fill covers of what's behind it while it shows: all of it, unless its material lets light through.
+    ...property("_surface-cover", { inherits: false, initial: "1" }),
+    ...Object.assign(
+      {},
+      ...["alpha", "alpha-now", "around", "behind", "behind-now", "encoded-landed"].map((name) => property(`_surface-${name}`, { inherits: false, initial: "0" })),
+    ),
+    // The share of the light behind it that reaches what sits on it: none, unless its material lets it.
+    ...property("_surface-through", { inherits: false, initial: "0" }),
+    // The pigment's chroma at the tone painted now, that shows, at rest and where it lands, worked out once.
     ...Object.assign({}, ...["", "-shown", "-rest", "-landed"].map((at) => property(`_surface-c${at}`, { inherits: false, initial: "0" }))),
     // What's behind what sits on it, a number at each surface: where it lands
     // and on every frame, and what its own ink is found for.
@@ -817,8 +828,10 @@ const surface = defineAspect({
     [DARK_SELECTOR]: { "color-scheme": "dark", [DIMMER]: "0" },
 
     // Each surface reads what it sits on: its tone, the neutral tone there, its
-    // elevation and its material. Eleven deep, a level more than the ten that
-    // still step apart; every level is a rule, which the CSS's size pays for.
+    // elevation, its pigment, what shows behind what sits on it (where it lands
+    // and, for its material, on every frame) and the light that goes through
+    // it. Eleven deep, a level more than the ten that still step apart; every
+    // level is a rule, which the CSS's size pays for.
     // A surface deeper still reads the one two levels up.
     ...nestingChain({
       selector: S,
@@ -827,9 +840,11 @@ const surface = defineAspect({
         "_surface-l": "var(--_surface-ground)",
         "_surface-n": "var(--_surface-ground)",
         "_surface-z": "0",
-        "_surface-material": String(NEUTRAL.id),
+        "_surface-pigment": String(NEUTRAL.id),
         "_surface-luminance": PAGE_Y,
+        "_surface-luminance-now": PAGE_Y,
         "_surface-encoded": "var(--_surface-encoded-page)",
+        "_surface-through": "0",
       },
     }),
 
@@ -838,12 +853,12 @@ const surface = defineAspect({
     // do the top-edge light and the cast shadow of whatever is above its
     // parent. What a position doesn't change, a ghost has too.
     [S]: {
-      // What it's made of: its parent's material, or the page's for ground. data-color gives it its own.
-      "--_surface-material": MATERIAL_AROUND,
-      // The neutral tone here: the light at this spot, for any material that starts on it.
+      // What colors it: its parent's pigment, or the page's for ground. data-color gives it its own.
+      "--_surface-pigment": PIGMENT_AROUND,
+      // The neutral tone here: the light at this spot, for any pigment that starts on it.
       "--_surface-n": `clamp(0, calc(${N_FROM} + ${levelDelta(N_FROM)}), 1)`,
-      "--_surface-same": sameMaterial("var(--_surface-material)", "var(--_surface-material-parent)"),
-      // On the page plane, ground takes its material's tone there: the page's, unless data-color is on it.
+      "--_surface-same": samePigment("var(--_surface-pigment)", "var(--_surface-pigment-parent)"),
+      // On the page plane, ground takes its pigment's tone there: the page's, unless data-color is on it.
       "--_surface-base": from(BASE_L, "var(--_surface-anchor)"),
       "--_surface-delta": `calc(var(--_surface-follow) * ${levelDelta("var(--_surface-base)")})`,
       "--_surface-l-target": SURFACE_L_TARGET,
@@ -883,10 +898,10 @@ const surface = defineAspect({
       // position shows, its text is its ink, found on every frame for what
       // shows behind it, so a position that comes or goes across the switch
       // changes its side there, where both keep 4.5:1, never easing across.
-      "background-color": `${fade("var(--_surface-fill)", SHOWN)} !important`,
+      "background-color": `${fade("var(--_surface-fill)", ALPHA)} !important`,
       color: `${SURFACE_INK} !important`,
       "border-color": "var(--_surface-edge) !important",
-      "box-shadow": `${SHADOW} !important`,
+      "box-shadow": `${layers([INSIDE, OUTSIDE])} !important`,
     },
 
     [`:root, ${S}`]: tokens,
@@ -915,7 +930,7 @@ const surface = defineAspect({
       [easesVariable("surface")]: EASES.join(", "),
     },
 
-    // What sits on a surface takes its material: a border or a divider without
+    // What sits on a surface takes its color: a border or a divider without
     // a color class draws the hairline there (a placeholder, the faint ink: text.ts).
     // After preflight's `border: 0 solid`, at the same specificity, so any class wins.
     "*, ::before, ::after, ::backdrop, ::file-selector-button": { "border-color": "var(--_surface-edge)" },

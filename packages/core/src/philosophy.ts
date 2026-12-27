@@ -8,9 +8,9 @@ export const PHILOSOPHY = `## The idea
 Surfacent styles an interface by intent, not by value. An element says what it is and how it behaves (a raised card, a sunken field, a heading, a tight toolbar) and the CSS derives its colors, radii, spacing and type from where it sits. Nothing renders a fixed color or size: a raised card inside a dialog is one step above the dialog, not the same gray as a card on the page.
 
 - **Context over tokens.** Every intent is relative to the nearest ancestor in the same aspect. Judge an element by what it sits on and what it holds, never in isolation.
-- **One physical world.** Light comes from one direction, above unless the surface-light setting turns it: what's raised catches more of it, what's sunken less. Attention brings an element closer; a press pushes it in, the same way for every element.
+- **One physical world.** Light comes from one direction, above unless the surface-light setting turns it: what's raised catches more of it, what's sunken less, and it goes through glass, so what's behind shows. Attention brings an element closer; a press pushes it in, the same way for every element.
 - **Opinions are features.** How a surface relates to what's on it, ink to its surface, a press to a hover: these are decided once, by the aspects. An element only states its role.
-- **Sameness is the default; depth is a choice.** Most elements need no intent: they inherit their context. Add one only where an element has a role of its own: a new material, a new level, a text role, a region with its own density.
+- **Sameness is the default; depth is a choice.** Most elements need no intent: they inherit their context. Add one only where an element has a role of its own: a new level, a color with a meaning, a text role, a region with its own density.
 - **Low effort, high adaptability.** Defaults cover the common case. An intent is how an element departs from it, not something every element carries.
 - **The attribute wins, and holds every situation.** What an aspect paints, no class overrides, so moving to surfacent is adding attributes. States, interaction and breakpoints live inside the attribute, with Tailwind's prefixes: \`data-surface="flat md:sunken aria-selected:raised hover:up"\`.
 `;
@@ -27,6 +27,7 @@ You get candidates from one page: elements that still carry classes an aspect re
 - text: pick the role by what the text is, then its ink (-muted, -faint) by how much it should stand out: "caption-muted", or "muted" alone to keep the role around it.
 - density: set it on regions (a toolbar, a sidebar, a form), never on each control inside them.
 - color: only for meaning: the accent for the main action, hues for status. Never decoration.
+- material: glass only on what floats over content that moves or shows under it (a sticky header, a toolbar over a map or a photo, a menu), beside its position. Never on a card on a plain page, where nothing shows through.
 - corner: concentric on a shape inside a rounded one (a button in a card, a field, a tab in its list), a radius of its own only where a shape starts a tree (a card on the page, a dialog). An element without data-corner has no radius from surfacent.
 - Keep each reason to one line: what the element is, and why these intents fit it.
 

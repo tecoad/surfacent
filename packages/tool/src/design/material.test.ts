@@ -111,6 +111,27 @@ describe("readMaterial", () => {
     expect(Array.from(sheet!.cssRules, (rule) => (rule as CSSLayerBlockRule).cssRules.length)).toEqual([0]);
   });
 
+  it("reads a sheet of glass on the layer it paints itself on, over what it lets through", () => {
+    document.body.innerHTML = `<section style="background: rgb(30, 30, 30)"><div data-surface="flat" data-material="glass" data-surfacent-drawn=""><p id="card" data-surface="raised" data-material="glass"></p></div></section>`;
+    const sheet = { content: '""', backgroundColor: "rgba(250, 250, 250, 0.6)", boxShadow: "oklch(1 0 0 / 0.5) 0px 1px 0px 0px inset" };
+    const computed = window.getComputedStyle.bind(window);
+    const drawn: boolean[] = [];
+    vi.spyOn(window, "getComputedStyle").mockImplementation((node, pseudo) => {
+      if (!pseudo) return computed(node);
+      drawn.push(node.hasAttribute("data-surfacent-drawn"));
+      return sheet as CSSStyleDeclaration;
+    });
+    const material = readMaterial(document.getElementById("card"), "data-surface", [
+      { key: "raised", value: "raised" },
+      { key: "none", value: null },
+    ])!;
+    const over = (under: string) => `color-mix(in srgb, oklch(from rgba(250, 250, 250, 0.6) l c h) 60.0%, ${under})`;
+    expect(material.plane).toBe(over("rgb(30, 30, 30)"));
+    expect(material.paints.raised).toEqual({ fill: over(material.plane), shadow: sheet.boxShadow, lifted: false });
+    // The sheet around it as it is; the stand-ins without the mark of a sheet something else draws.
+    expect(drawn).toEqual([true, false, false]);
+  });
+
   it("reads nothing where no stand-in can sit beside the element", () => {
     expect(readMaterial(null, "data-surface", [{ key: "flat", value: "flat" }])).toBeNull();
     expect(readMaterial(document.body, "data-surface", [{ key: "flat", value: "flat" }])).toBeNull();

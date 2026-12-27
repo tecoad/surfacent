@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type * as TailwindNode from "@tailwindcss/node";
-import { cssContext, PREFIX, resolveSettings } from "../index.ts";
+import { aspectsFor, cssContext, PREFIX, resolveSettings } from "../index.ts";
 import { parseAttribute } from "../syntax.ts";
 import type { Problem, Token } from "../syntax.ts";
 import type { Aspect, CssRules, SettingValues } from "../types.ts";
@@ -30,7 +30,7 @@ export function pluginOptions(source: string): Record<string, string> | null {
   if (block === undefined) return null;
   const options: Record<string, string> = {};
   if (block === ";") return options;
-  for (const declaration of block.slice(1, -1).split(";")) {
+  for (const declaration of block.slice(1, -1).replace(/\/\*[\s\S]*?\*\//g, "").split(";")) {
     const match = declaration.match(/^\s*([\w-]+)\s*:\s*([\s\S]+?)\s*$/);
     if (match) options[match[1]] = match[2];
   }
@@ -57,6 +57,8 @@ export interface Engine {
   warnings: string[];
   /** Where its CSS says the tokens are (`@source`, `source()`): without either, the default folder alone. */
   sources: Sources;
+  /** The aspects as its `@plugin` block has them: with the values the app names there. */
+  aspects: readonly Aspect[];
   /**
    * The files its CSS was built from, besides itself: the stylesheets it
    * imports, the plugins it loads and the files they import. `loadEngine`
@@ -157,6 +159,7 @@ async function createEngine(source: string, base: string, file: string | null, b
   const tailwind = await import("@tailwindcss/node");
   const options = pluginOptions(source);
   const settings = resolveSettings(options ?? {});
+  const aspects = aspectsFor(options ?? {});
   // The prefix the block repeats, unquoted: Tailwind reads `prefix: "tw"` as tw too.
   const declared = options === null ? null : (options[PREFIX.option] ?? "").replace(/^(["'])(.*)\1$/, "$2");
   const depend = (dependency: string) => {
@@ -179,7 +182,7 @@ async function createEngine(source: string, base: string, file: string | null, b
         const error = css === source ? null : failure instanceof Error ? failure.message : String(failure);
         // Tailwind's own variants alone don't know the project's prefix.
         const warnings = declared === null || css === TAILWIND ? [] : prefixWarnings(declared, design.theme.prefix ?? "");
-        return engineOf(design, tailwind.optimize, settings, { file, error, warnings, sources: await sources, dependencies: [...built.keys()] });
+        return engineOf(design, tailwind.optimize, settings, { file, error, warnings, sources: await sources, aspects, dependencies: [...built.keys()] });
       } catch (caught) {
         failure ??= caught;
       }
@@ -261,7 +264,7 @@ function engineOf(
   design: DesignSystem,
   optimize: typeof TailwindNode.optimize,
   settings: SettingValues,
-  { file, error, warnings, sources, dependencies }: Pick<Engine, "file" | "error" | "warnings" | "sources" | "dependencies">,
+  { file, error, warnings, sources, aspects, dependencies }: Pick<Engine, "file" | "error" | "warnings" | "sources" | "aspects" | "dependencies">,
 ): Engine {
   const prefix = design.theme.prefix;
   const complete = file !== null && error === null;
@@ -344,6 +347,7 @@ function engineOf(
     error,
     warnings,
     sources,
+    aspects,
     dependencies,
 
     checkPrefix(aspect, token) {

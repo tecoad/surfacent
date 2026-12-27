@@ -88,6 +88,15 @@ export function defineAspect(definition: AspectDefinition): Aspect {
   ) {
     throw new Error(`[surfacent] Aspect "${key}" switch-off value "${definition.switchOffValue}" must be one of its values other than its switch`);
   }
+  if (definition.named !== undefined) {
+    const { named } = definition;
+    if (!values.includes(named)) throw new Error(`[surfacent] Aspect "${key}" named values are like "${named}", which isn't one of its values`);
+    if (!definition.settings?.some((setting) => setting.key.startsWith(`${key}-${named}-`))) {
+      throw new Error(`[surfacent] Aspect "${key}" lets an app name values like "${named}" by its settings, but "${named}" has none: name them ${key}-${named}-<name>`);
+    }
+    // A name can be any word, which a suffix or a move could then read as.
+    if (suffixes.length || moves) throw new Error(`[surfacent] Aspect "${key}" lets an app name values, so it can't have suffixes or moves`);
+  }
   if (definition.suffixesAlone && !suffixes.length) {
     throw new Error(`[surfacent] Aspect "${key}" lets suffixes stand alone but has none`);
   }

@@ -22,14 +22,15 @@
 
 It's three things that work together:
 
-- **Five attributes** for Tailwind CSS v4, below.
+- **Six attributes** for Tailwind CSS v4, below.
 - **A toolbar** on your own page, in development: click an element, choose what it is, see it at once.
 - **A link to your coding agent**, which writes what you chose into your code.
 
 | Attribute | Says | For example |
 | --- | --- | --- |
 | `data-surface` | How it sits on what's below it, and how it moves | `raised`, `sunken`, `flat`, `hover:up` |
-| `data-color` | What it's made of | `accent`, `red`, `green-tint` |
+| `data-color` | What color it is | `accent`, `red`, `green-tint` |
+| `data-material` | What it's made of | `glass`, `solid`, or one you name |
 | `data-corner` | How round it is | `concentric`, `1`, `pill` |
 | `data-density` | How much room a region takes | `tight`, `loose` |
 | `data-text` | What a piece of text is | `title`, `prose`, `caption-muted` |
@@ -156,6 +157,7 @@ The [reference](https://github.com/tecoad/surfacent/blob/main/packages/core/src/
 | --- | --- |
 | Copy a button, a field, tabs, a switch | [Examples](https://github.com/tecoad/surfacent/blob/main/packages/core/src/aspects/AGENTS.md#examples) |
 | Know what a value does, or which one to use | [Attributes](https://github.com/tecoad/surfacent/blob/main/packages/core/src/aspects/AGENTS.md#attributes) |
+| Use glass, or make a material of your own | [Material](https://github.com/tecoad/surfacent/blob/main/packages/core/src/aspects/AGENTS.md#material) |
 | Write states, hovers and breakpoints | [Syntax](https://github.com/tecoad/surfacent/blob/main/packages/core/src/aspects/AGENTS.md#syntax) |
 | Know which classes an attribute replaces | [Precedence](https://github.com/tecoad/surfacent/blob/main/packages/core/src/aspects/AGENTS.md#precedence) |
 | Change how the whole app looks | [Configuration](https://github.com/tecoad/surfacent/blob/main/packages/core/src/aspects/AGENTS.md#configuration) |

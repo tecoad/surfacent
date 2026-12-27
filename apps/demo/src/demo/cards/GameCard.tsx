@@ -6,8 +6,8 @@ import { Badge, Card, Logo, Meter, Price, Prices } from "./parts";
 // Print 1, Polymarket's game card, 16px in as its market cards: the title
 // and kickoff, then each side of the game, a 40px row of marks 4px from the
 // next (its helmet, the odds bar under its name in its hue) ending in the
-// payout and its price to buy, one chosen at most; at the foot, the way into
-// a combo, how many markets and their volume, and WATCH.
+// payout and its price to buy, raised and made of glass, one chosen at most; at
+// the foot, the way into a combo, how many markets and their volume, and WATCH.
 export default function GameCard() {
   return (
     <Card className="flex flex-col gap-3 p-4">
@@ -31,7 +31,7 @@ export default function GameCard() {
               <span data-text="muted" className="tabular-nums">
                 {price !== null && multiplier(price)}
               </span>
-              <Price value={team.abbreviation} label={`${label}, ${percent(price)}`} hue={team.hue} className="w-15">
+              <Price value={team.abbreviation} label={`${label}, ${percent(price)}`} hue={team.hue} surface="raised hover:up active:down" material="glass" corner="1" className="w-15">
                 {percent(price)}
               </Price>
             </li>

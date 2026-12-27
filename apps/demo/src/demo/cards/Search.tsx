@@ -23,7 +23,7 @@ const CHIPS = search.chips.map((chip) => ({ label: chip, icon: CHIP_ICONS[chip] 
 // the ended ones last under their label; and See all results.
 export default function Search() {
   return (
-    <Card className="flex flex-col gap-4 p-5">
+    <Card className="flex flex-col gap-4 p-4.5">
       <h2 className="sr-only">Search</h2>
       <Input label="Search" defaultValue={search.query} icon={<SearchIcon aria-hidden="true" data-text="muted" className="size-5 shrink-0" />} clearable />
       <Chips items={CHIPS} label="Browse" />

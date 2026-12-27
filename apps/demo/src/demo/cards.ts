@@ -7,6 +7,7 @@ import GameCard from "./cards/GameCard";
 import LiveVote from "./cards/LiveVote";
 import MarketInfo from "./cards/MarketInfo";
 import MatchupCard from "./cards/MatchupCard";
+import Materials from "./cards/Materials";
 import OrderBook from "./cards/OrderBook";
 import Positions from "./cards/Positions";
 import Profile from "./cards/Profile";
@@ -22,6 +23,7 @@ import type { CardSpec } from "./types";
  */
 export const CARDS: readonly CardSpec[] = [
   { id: "event", label: "Event with chart", origin: "print", span: 2, grows: true, element: createElement(EventCard) },
+  { id: "materials", label: "Materials", origin: "proposal", span: 1, element: createElement(Materials) },
   { id: "game", label: "Game", origin: "print", span: 1, element: createElement(GameCard) },
   { id: "matchup", label: "Featured game", origin: "print", span: 1, element: createElement(MatchupCard) },
   { id: "ticket", label: "Trade ticket", origin: "print", span: 1, element: createElement(TradeTicket) },

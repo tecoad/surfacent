@@ -1,7 +1,7 @@
 import { ArrowUpRight, BadgeCent, ChartPie, ChevronRight, DecimalsArrowRight, Hourglass, LifeBuoy, Mail, Megaphone, Monitor, Moon, MoonStar, Percent, ShieldCheck, Sun } from "lucide-react";
 import type { ReactNode } from "react";
 import { settings } from "../data";
-import { Card, Segmented, Select, Switch } from "./parts";
+import { Segmented, Select, Switch } from "./parts";
 
 /** A row's icon: Polymarket's 20px, muted. */
 const icon = (glyph: ReactNode) => (
@@ -34,7 +34,7 @@ const PURPOSE_ICONS: Record<string, ReactNode> = {
   "Essential Services": <ShieldCheck aria-hidden="true" />,
 };
 
-// Polymarket's settings, sunk into the board: each section a heading over a
+// Polymarket's settings, straight on the board: each section a heading over a
 // raised group of rows, each row an icon, its name and its control. Preferences: the
 // theme as a segmented control of icons, the odds format as a select as wide,
 // that previews each in its menu, where their icons are (the row has its own).
@@ -44,7 +44,7 @@ const PURPOSE_ICONS: Record<string, ReactNode> = {
 // open outside. Each link is a row that rises when pointed at.
 export default function Settings() {
   return (
-    <Card surface="sunken" className="flex flex-col gap-4 p-5">
+    <article data-part="Card" data-blank data-corner="1" className="flex flex-col gap-4">
       <h2 data-text="heading">Settings</h2>
       <Section title="Preferences">
         <Row icon={<MoonStar aria-hidden="true" />} label="Theme">
@@ -64,7 +64,7 @@ export default function Settings() {
         <LinkRow icon={<LifeBuoy aria-hidden="true" />} label="Help center" external />
         <LinkRow icon={<Mail aria-hidden="true" />} label="Contact support" external />
       </Section>
-    </Card>
+    </article>
   );
 }
 

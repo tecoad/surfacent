@@ -1,5 +1,15 @@
-// The providers' marks, which lucide doesn't draw: Polymarket's Google G and
-// Apple apple (20 × 20), each in the ink around it, so the G is one color too.
+// The brands' marks, which lucide doesn't draw: Polymarket's own, its Google G
+// and its Apple apple (20 × 20), each in the ink around it, so the G is one
+// color too.
+
+/** Polymarket's mark. */
+export function PolymarketMark({ className = "size-5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" className={`shrink-0 ${className}`}>
+      <path d="M16.686 17.416c0 .787 0 1.18-.257 1.375s-.636.089-1.393-.124l-12.17-3.415c-.456-.128-.684-.192-.816-.366s-.132-.41-.132-.884V5.999c0-.474 0-.711.132-.885s.36-.238.817-.366l12.169-3.415c.757-.213 1.136-.319 1.393-.124s.257.588.257 1.375zM4.953 14.14l10.077 2.828v-5.655zm-1.378-1.312L13.649 10 3.575 7.173zm1.378-6.966L15.03 8.689V3.033z" />
+    </svg>
+  );
+}
 
 /** Google's G. */
 export function GoogleMark({ className = "size-5" }: { className?: string }) {

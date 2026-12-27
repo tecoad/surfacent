@@ -4,6 +4,8 @@ import "@fontsource-variable/geist-mono";
 import "inter-ui/inter-variable-latin.css";
 import "@fontsource-variable/instrument-sans/standard.css";
 import "../index.css";
+// Bends what a material shows along its edge (liquid and ice: index.css).
+import "surfacent-material";
 // data-blank's outline, which the cards share.
 import "./blank.css";
 import Demo from "./Demo";

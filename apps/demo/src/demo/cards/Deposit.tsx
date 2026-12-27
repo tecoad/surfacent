@@ -13,10 +13,10 @@ const ICONS: Record<string, ReactNode> = {
   usdc: <Coins aria-hidden="true" />,
 };
 
-/** A method's tile: its icon on a raised square, as Polymarket's. */
+/** A method's icon, in the middle of a control's room. */
 function Tile({ id }: { id: string }) {
   return (
-    <span data-blank data-surface="raised" data-corner="concentric" className="grid size-10 shrink-0 place-items-center [&>svg]:size-5">
+    <span data-blank data-corner="pill" className="grid size-10 shrink-0 place-items-center [&>svg]:size-5">
       {ICONS[id]}
     </span>
   );
@@ -32,7 +32,7 @@ const METHODS = deposit.methods.map((method) => ({
 // Polymarket's deposit: the amount as a figure you type into, in its
 // condensed face at twice the display size (Polymarket's 80px) with a
 // smaller dollar sign, the limit under it; presets that add to it; the
-// method it goes through, its tile, name and detail, with Change opening a
+// method it goes through, its icon, name and detail, with Change opening a
 // menu of the others; then Continue, loose like Polymarket's 48px button and
 // rounded on its own, and the terms it agrees to.
 export default function Deposit() {
@@ -40,7 +40,7 @@ export default function Deposit() {
   const [method, setMethod] = useState(deposit.method);
   const chosen = METHODS.find((item) => item.value === method) ?? METHODS[0];
   return (
-    <Card className="flex flex-col gap-4 p-5">
+    <Card material="glass" corner="1.5" className="flex flex-col gap-4 p-5">
       <h2 data-text="heading">Deposit</h2>
       <div className="flex flex-1 flex-col items-center justify-center gap-1 py-2">
         <NumberInput value={amount} onValueChange={setAmount} min={0} format={{ maximumFractionDigits: 2 }} data-part="NumberField">
@@ -56,7 +56,7 @@ export default function Deposit() {
       </div>
       <div className="flex gap-2">
         {deposit.presets.map((preset) => (
-          <Button key={preset} onClick={() => setAmount((current) => (current ?? 0) + preset)} className="min-w-0 flex-1">
+          <Button key={preset} variant="raised" corner="pill" onClick={() => setAmount((current) => (current ?? 0) + preset)} className="min-w-0 flex-1">
             +${preset}
           </Button>
         ))}
@@ -78,7 +78,7 @@ export default function Deposit() {
         </div>
       )}
       <div data-density="loose">
-        <PrimaryButton corner="0.75" className="w-full">
+        <PrimaryButton corner="1" className="w-full">
           Continue
         </PrimaryButton>
       </div>

@@ -18,7 +18,7 @@ const PILLS: Record<string, string> = {
 };
 
 // Polymarket's event chat, as its rail: how many are chatting, in the strong
-// face, with Open chat as a tight pill, over a line; the feed, tight like
+// face, with Open chat as a tight ghost, over a line; the feed, tight like
 // Polymarket's 13px chat (the poster's face in their hue, ringed if they rank,
 // their name, the position they hold as a pill in their team's hue rounded on
 // its own, the text under them with its mentions in the accent), read upward,
@@ -32,7 +32,7 @@ export default function Chat() {
       <header className="flex h-12 items-center justify-between gap-3 border-b pr-2 pl-4">
         <h2 className="font-medium tabular-nums">{compactCount(chat.chatting)} chatting</h2>
         <div data-density="tight">
-          <Button variant="subtle" corner="pill" className="font-medium">
+          <Button variant="ghost" corner="pill" className="font-medium">
             Open chat
           </Button>
         </div>

@@ -56,10 +56,10 @@ function useCardAlign<T extends HTMLElement>() {
   return { trigger, align, onOpenChange };
 }
 
-/** The card: a surface a step above the board, or as `surface` says (Settings sinks into it), rounded at the page's radius. `part` names it in Anatomy: a card, or the dialog it stands for. */
-export function Card({ children, className = "", part = "Card", surface = "raised" }: Children & { className?: string; part?: string; surface?: string }) {
+/** The card: a surface a step above the board, rounded at the page's radius, or as `corner` says. `part` names it in Anatomy: a card, or the dialog it stands for; `material` is what it's made of. */
+export function Card({ children, className = "", part = "Card", material, corner = "1" }: Children & { className?: string; part?: string; material?: string; corner?: string }) {
   return (
-    <article data-part={part} data-blank data-surface={surface} data-corner="1" className={className}>
+    <article data-part={part} data-blank data-surface="raised" data-material={material} data-corner={corner} className={className}>
       {children}
     </article>
   );
@@ -111,7 +111,7 @@ export function LiveDot() {
  * or sunk into it as `surface` says, a caption; `color` dyes it, `className`
  * sets its face (`condensed`, where Polymarket's is).
  */
-export function Badge({ children, color, surface = "flat", className = "" }: Children & { color?: string; surface?: "flat" | "sunken"; className?: string }) {
+export function Badge({ children, color, surface = "flat", className = "" }: Children & { color?: string; surface?: "flat" | "sunken" | "raised"; className?: string }) {
   return (
     <span data-part="Badge" data-blank data-surface={surface} data-color={color} data-corner="concentric" data-text="caption" className={`inline-flex h-5 shrink-0 items-center gap-1 px-1.5 tabular-nums ${className}`}>
       {children}
@@ -121,13 +121,13 @@ export function Badge({ children, color, surface = "flat", className = "" }: Chi
 
 /**
  * How a button stands out, each token whole so it gets its CSS: outlined at
- * rest, sunk into what it sits on (Polymarket's subtle one, Open chat) or a
- * ghost (a close, a text action).
+ * rest, a ghost (a close, a text action) or raised (the order book's, a
+ * deposit's presets).
  */
 const STANDS = {
   outline: "flat hover:up active:down",
-  subtle: "sunken hover:up active:down",
   ghost: "hover:up active:down",
+  raised: "raised hover:up active:down",
 } as const;
 
 type Stand = keyof typeof STANDS;
@@ -135,14 +135,15 @@ type Stand = keyof typeof STANDS;
 /**
  * Button: an action, outlined at rest or as `variant` says, rising when
  * pointed at and pressed in. `color` dyes it: a ghost's is its text, and its
- * fill while it moves. `corner` gives it a radius of its own where Polymarket's
- * size has one (its xsmall's 10px is `0.5`); disabled, it fades and takes no
- * pointer.
+ * fill while it moves. `material` is what it's made of where it floats over
+ * something. `corner` gives it a radius of its own where Polymarket's size has
+ * one (its xsmall's 10px is `0.5`); disabled, it fades and takes no pointer.
  */
 export function Button({
   children,
   variant = "outline",
   color,
+  material,
   corner = "concentric",
   disabled = false,
   onClick,
@@ -150,6 +151,7 @@ export function Button({
 }: Children & {
   variant?: Stand;
   color?: string;
+  material?: string;
   corner?: string;
   disabled?: boolean;
   onClick?: () => void;
@@ -163,6 +165,7 @@ export function Button({
       data-blank
       data-surface={STANDS[variant]}
       data-color={color}
+      data-material={material}
       data-corner={corner}
       className={`flex h-(--density-control) items-center justify-center gap-2 px-(--density-inset) whitespace-nowrap tabular-nums disabled:pointer-events-none disabled:opacity-60 ${className}`}
     >
@@ -171,14 +174,15 @@ export function Button({
   );
 }
 
-/** The card's one call to action: a Button filled with the accent, or the `color` its side takes (`green`, with a prefix for the other side). `corner` gives it a radius of its own, like Polymarket's large one. */
-export function PrimaryButton({ children, color = "accent", corner = "concentric", className = "" }: Children & { color?: string; corner?: string; className?: string }) {
+/** The card's one call to action: a Button filled with the accent, or the `color` its side takes (`green`, with a prefix for the other side). `material` is as Button's; `corner` gives it a radius of its own, like Polymarket's large one. */
+export function PrimaryButton({ children, color = "accent", material, corner = "concentric", className = "" }: Children & { color?: string; material?: string; corner?: string; className?: string }) {
   return (
     <ButtonRoot
       data-part="Button"
       data-blank
       data-surface="raised hover:up active:down"
       data-color={color}
+      data-material={material}
       data-corner={corner}
       className={`flex h-(--density-control) items-center justify-center gap-2 px-(--density-inset) font-medium whitespace-nowrap tabular-nums ${className}`}
     >
@@ -214,16 +218,17 @@ const CHOSEN: Record<string, string> = {
   teal: "data-pressed:teal",
 };
 
-/** A price to buy: a Toggle in Prices, outlined at rest; the chosen one is filled in the `hue` of what it buys. `label` says what it buys; `corner` gives it a radius of its own, like the large ones of a top game. */
-export function Price({ children, value, label, hue, corner = "concentric", className = "" }: Children & { value: string; label: string; hue: string; corner?: string; className?: string }) {
+/** A price to buy: a Toggle in Prices, outlined at rest; the chosen one is filled in the `hue` of what it buys. `label` says what it buys; `surface` is where it stands and how it moves, `material` and `corner` as Button's. */
+export function Price({ children, value, label, hue, surface = "flat hover:up active:down data-pressed:raised", material, corner = "concentric", className = "" }: Children & { value: string; label: string; hue: string; surface?: string; material?: string; corner?: string; className?: string }) {
   return (
     <Toggle
       value={value}
       aria-label={label}
       data-part="Button"
       data-blank
-      data-surface="flat hover:up active:down data-pressed:raised"
+      data-surface={surface}
       data-color={CHOSEN[hue]}
+      data-material={material}
       data-corner={corner}
       className={`flex h-(--density-control) items-center justify-center gap-2 px-(--density-inset) font-medium whitespace-nowrap tabular-nums ${className}`}
     >
@@ -232,10 +237,10 @@ export function Price({ children, value, label, hue, corner = "concentric", clas
   );
 }
 
-/** Button with only an icon: square, the control's height, outlined like Button (so its edge lines up with what's beside it) or a ghost, as `variant` says; `corner` as Button's. */
-export function IconButton({ children, label, variant = "outline", corner = "concentric" }: Children & { label: string; variant?: Stand; corner?: string }) {
+/** Button with only an icon: square, the control's height, outlined like Button (so its edge lines up with what's beside it), or as `variant` says, made of `material` where it floats over something; `corner` as Button's. */
+export function IconButton({ children, label, variant = "outline", material, corner = "concentric" }: Children & { label: string; variant?: Stand; material?: string; corner?: string }) {
   return (
-    <ButtonRoot aria-label={label} data-part="Button" data-blank data-surface={STANDS[variant]} data-corner={corner} className="grid size-(--density-control) shrink-0 place-items-center">
+    <ButtonRoot aria-label={label} data-part="Button" data-blank data-surface={STANDS[variant]} data-material={material} data-corner={corner} className="grid size-(--density-control) shrink-0 place-items-center">
       {children}
     </ButtonRoot>
   );
@@ -452,8 +457,8 @@ export function Segmented({
  */
 export function Chips({ items, label }: { items: readonly { label: string; icon?: ReactNode }[]; label: string }) {
   return (
-    <ScrollArea className="-mx-5 -my-3">
-      <ScrollAreaViewport className="px-5 py-3 [scrollbar-width:none]">
+    <ScrollArea className="-mx-4.5 -my-3">
+      <ScrollAreaViewport className="px-4.5 py-3 [scrollbar-width:none]">
         <ScrollAreaContent>
           <ToggleGroup aria-label={label} data-part="ToggleGroup" data-density="tight" className="flex gap-2">
             {items.map((item) => (
@@ -639,7 +644,7 @@ export function MenuLink({ children, items }: Children & { items: readonly strin
 }
 
 /**
- * A Menu of options behind an outlined button (Change): one checked, a check
+ * A Menu of options behind a pill of tinted glass (Change): one checked, a check
  * beside it, each with its icon, label and detail, raised over the card on
  * the button's side; picking one closes it. `label` names the button for
  * assistive tech.
@@ -667,7 +672,7 @@ export function RadioMenu({
         onOpenChange(next);
       }}
     >
-      <MenuTrigger ref={trigger} aria-label={label} data-part="Menu" data-blank data-surface="flat hover:up active:down" data-corner="concentric" className="flex h-(--density-control) shrink-0 items-center px-(--density-inset)">
+      <MenuTrigger ref={trigger} aria-label={label} data-part="Menu" data-blank data-surface="raised hover:up active:down" data-color="accent-tint" data-material="glass" data-corner="pill" className="flex h-(--density-control) shrink-0 items-center px-(--density-inset)">
         {children}
       </MenuTrigger>
       <MenuContent align={align} data-surface="raised" data-corner="concentric" className="min-w-64 p-1">

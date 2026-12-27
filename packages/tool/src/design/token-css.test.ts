@@ -43,7 +43,12 @@ function previewed(value: string) {
   return element;
 }
 
-const own = () => document.head.querySelector("style[data-surfacent-css]");
+/** Each style rule as text, those in blocks too. */
+const cssOf = (rules: Iterable<CSSRule> = []): string =>
+  Array.from(rules, (rule) => ("selectorText" in rule ? rule.cssText : cssOf((rule as CSSGroupingRule).cssRules))).join("\n").trim();
+
+/** The rules the toolbar added to the page, as text, without the blocks it leaves empty: null for none. */
+const own = () => cssOf(document.head.querySelector<HTMLStyleElement>("style[data-surfacent-css]")?.sheet?.cssRules) || null;
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -97,7 +102,7 @@ describe("asking the dev server", () => {
       "/__surfacent/css?aspect=surface&token=lg%3Araised&token=md%3Asunken",
       { headers: { Accept: "application/json" } },
     ]);
-    expect(document.head.lastElementChild).toBe(own());
+    expect(document.head.lastElementChild!.hasAttribute("data-surfacent-css")).toBe(true);
     // What the toolbar adds isn't the page's: the build still hasn't seen the token.
     expect(hasTokenCss(document, surface, "lg:raised")).toBe(false);
   });
@@ -109,7 +114,7 @@ describe("asking the dev server", () => {
     previewed("flat md:sunken lg:raised");
     ensureTokenCss(document, surface, "flat md:sunken lg:raised", SCOPE);
     await vi.waitFor(() => expect(own()).not.toBeNull());
-    const css = own()!.textContent!;
+    const css = own()!;
     expect(css).toContain(`[data-surface~="md:sunken"]:where(${SCOPE}) { --_surface-dz-rest: -1; }`);
     expect(css).toContain(`[data-surface~="lg:raised"]:where(${SCOPE}) { --_surface-dz-rest: 1; }`);
     expect(css.indexOf("md:sunken")).toBeLessThan(css.indexOf("lg:raised"));
@@ -137,8 +142,8 @@ describe("asking the dev server", () => {
     previewed("raised lg:raised md:sunken");
     ensureTokenCss(document, surface, "flat md:sunken lg:raised", SCOPE);
     ensureTokenCss(document, surface, "raised lg:raised md:sunken", other);
-    await vi.waitFor(() => expect(own()?.textContent).toContain(`:where(${other})`));
-    expect(own()!.textContent).toContain(`:where(${SCOPE})`);
+    await vi.waitFor(() => expect(own() ?? "").toContain(`:where(${other})`));
+    expect(own()).toContain(`:where(${SCOPE})`);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -160,7 +165,7 @@ describe("asking the dev server", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
     previewed("flat hovr:raised lg:raised");
     ensureTokenCss(document, surface, "flat hovr:raised lg:raised", '[data-surface="flat hovr:raised lg:raised"]');
-    await vi.waitFor(() => expect(own()?.textContent).toContain('[data-surface~="lg:raised"]:where('));
+    await vi.waitFor(() => expect(own() ?? "").toContain('[data-surface~="lg:raised"]:where('));
   });
 
   it("stops asking, quietly, when no dev server answers", async () => {
@@ -222,7 +227,7 @@ describe("asking the dev server", () => {
     // Another token, then the same one: the server is asked for both.
     ensureTokenCss(document, surface, "xl:raised", '[data-surface="xl:raised"]');
     ensureTokenCss(document, surface, "flat md:sunken lg:raised", SCOPE);
-    await vi.waitFor(() => expect(own()?.textContent).toContain(`:where(${SCOPE})`));
+    await vi.waitFor(() => expect(own() ?? "").toContain(`:where(${SCOPE})`));
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 });
@@ -287,20 +292,40 @@ describe("why the page has no CSS for a token the code has", () => {
 });
 
 describe("taking the CSS away", () => {
-  it("drops each piece no element is in the scope of any more, and the style element with the last one", async () => {
+  it("drops each piece no element is in the scope of any more, and keeps its blocks for the next", async () => {
     const { addCss, pruneCss } = await import("./token-css");
     const one = previewed("flat md:sunken");
     const two = previewed("raised md:sunken");
-    addCss(document, "one", "/* one */", '[data-surface="flat md:sunken"]');
-    addCss(document, "two", "/* two */", '[data-surface="raised md:sunken"]');
+    addCss(document, "one", "@layer base { @media (hover: hover) { a { --one: 1; } } }", '[data-surface="flat md:sunken"]');
+    const { sheet } = document.head.lastElementChild as HTMLStyleElement;
+    const layer = sheet!.cssRules[0] as CSSLayerBlockRule;
+    const block = layer.cssRules[0];
+    addCss(document, "two", "@layer base { a { --two: 1; } @media (hover: hover) { b { --two: 2; } } c { --two: 3; } }", '[data-surface="raised md:sunken"]');
+    // In its own order, in the blocks that were there.
+    expect(own()).toMatch(/--two: 1[\s\S]*--two: 2[\s\S]*--two: 3/);
+    expect(sheet!.cssRules).toHaveLength(1);
+    expect(layer.cssRules).toHaveLength(3);
     pruneCss(document);
-    expect(own()?.textContent).toBe("/* one *//* two */");
+    expect(own()).toContain("--one");
     one.remove();
     pruneCss(document);
-    expect(own()?.textContent).toBe("/* two */");
+    expect(own()).not.toContain("--one");
+    expect(own()).toContain("--two: 2");
     two.removeAttribute("data-surface");
     pruneCss(document);
     expect(own()).toBeNull();
+    expect(Array.from(layer.cssRules)).toEqual([block]);
+  });
+
+  it("stays after a stylesheet the page adds, with the pieces it had", async () => {
+    const { addCss } = await import("./token-css");
+    previewed("flat");
+    addCss(document, "one", "a { --one: 1; }", '[data-surface="flat"]');
+    addStyle("p { color: red; }");
+    addCss(document, "two", "a { --two: 1; }", '[data-surface="flat"]');
+    expect(document.head.lastElementChild!.hasAttribute("data-surfacent-css")).toBe(true);
+    expect(own()).toContain("--one: 1");
+    expect(own()).toContain("--two: 1");
   });
 
   it("adds nothing when the element left the scope before the answer came", async () => {

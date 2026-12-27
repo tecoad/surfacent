@@ -88,7 +88,6 @@ describe("readMaterial", () => {
 
   it("shows a tried token on its stand-in as if its prefix applied, a ghost's too, and takes its CSS away after", () => {
     const element = page();
-    const styles = document.head.querySelectorAll("style").length;
     const seen: Record<string, string | null>[] = [];
     const computed = window.getComputedStyle.bind(window);
     vi.spyOn(window, "getComputedStyle").mockImplementation((node: Element) => {
@@ -107,7 +106,9 @@ describe("readMaterial", () => {
       { surface: "raised", tried: "surface:hover:up/40" },
       { surface: "", tried: "surface:hover:down" },
     ]);
-    expect(document.head.querySelectorAll("style").length).toBe(styles);
+    // Its rules are gone; the layer they were in stays, empty.
+    const { sheet } = document.head.querySelector<HTMLStyleElement>("style[data-surfacent-css]")!;
+    expect(Array.from(sheet!.cssRules, (rule) => (rule as CSSLayerBlockRule).cssRules.length)).toEqual([0]);
   });
 
   it("reads nothing where no stand-in can sit beside the element", () => {

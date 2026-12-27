@@ -19,8 +19,12 @@ import "./fixtures/main.css";
 /** Where a surface's position puts it, in levels: raised 1, flat 0, sunken −1. */
 const position = (element: Element) => number(element, "--_surface-dz-rest");
 
+/** Each style rule as text, those in blocks too. */
+const cssOf = (rules: Iterable<CSSRule> = []): string =>
+  Array.from(rules, (rule) => ("selectorText" in rule ? rule.cssText : cssOf((rule as CSSGroupingRule).cssRules))).join("\n").trim();
+
 /** The CSS the toolbar added to the page for its previews, if any. */
-const added = () => document.head.querySelector("style[data-surfacent-css]")?.textContent ?? null;
+const added = () => cssOf(document.head.querySelector<HTMLStyleElement>("style[data-surfacent-css]")?.sheet?.cssRules) || null;
 
 describe("the toolbar's preview of a prefix the code doesn't have", () => {
   test("shows at once, its CSS compiled by the dev server, under its prefix's condition", async () => {

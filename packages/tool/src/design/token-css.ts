@@ -106,44 +106,82 @@ export function hasTokenCss(doc: Document, aspect: Aspect, token: string): boole
   return pageHas(doc, aspect, [token]);
 }
 
-/** A piece of the toolbar's CSS, and the elements it's for. */
-type Piece = { scope: string; text: Text };
+/** What holds rules: a stylesheet, or a block in one (`@layer`, `@media`). */
+type Container = Pick<CSSGroupingRule, "cssRules" | "insertRule" | "deleteRule">;
 
-/** The pieces of CSS in each of the toolbar's style elements, by name. */
-const pieces = new WeakMap<HTMLStyleElement, Map<string, Piece>>();
+/** A piece of the toolbar's CSS, its rules where they are in the page, and the elements it's for. */
+type Piece = { scope: string; css: string; rules: { rule: CSSRule; from: Container }[] };
 
-function ownStyle(doc: Document): HTMLStyleElement | null {
-  return doc.head.querySelector<HTMLStyleElement>(`style[${OWN}]`);
+/** The toolbar's CSS in each page: its style element and the pieces in it, by name. */
+const added = new WeakMap<Document, { style: HTMLStyleElement; pieces: Map<string, Piece> }>();
+
+/** `css` as the browser reads it, apart from the page. */
+function parse(css: string): CSSRuleList {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(css);
+  return sheet.cssRules;
+}
+
+/** A block at-rule's opening, `@media (hover: hover)`: null for any other rule. */
+const blockOf = (rule: CSSRule) => ("cssRules" in rule && !("selectorText" in rule) ? rule.cssText.slice(0, rule.cssText.indexOf("{")).trim() : null);
+
+/**
+ * Puts `rules` in `into`, in their order, each at-rule's in a block for it
+ * that's already there. A new block (or new text in a stylesheet that has one)
+ * makes the browser restyle the whole page, where a rule added to a block it
+ * has restyles only what it selects, and a drag in the picker shows a new
+ * token at each step. So the blocks stay, empty, once their rules go.
+ */
+function insert(into: Container, rules: CSSRuleList): Piece["rules"] {
+  const inserted: Piece["rules"] = [];
+  let next = 0;
+  for (const rule of rules) {
+    const block = blockOf(rule);
+    if (block === null) {
+      into.insertRule(rule.cssText, next);
+      inserted.push({ rule: into.cssRules[next]!, from: into });
+    } else {
+      // After what came before it in the piece, so the order holds.
+      let at = Array.from(into.cssRules).findIndex((entry, index) => index >= next && blockOf(entry) === block);
+      if (at < 0) at = into.insertRule(`${block} {}`, into.cssRules.length);
+      inserted.push(...insert(into.cssRules[at] as CSSGroupingRule, (rule as CSSGroupingRule).cssRules));
+      next = at;
+    }
+    next += 1;
+  }
+  return inserted;
 }
 
 /** Adds `css` to the page once, by `name`, after its own stylesheets, for the elements `scope` selects. */
 export function addCss(doc: Document, name: string, css: string, scope: string) {
-  let style = ownStyle(doc);
-  if (!style) {
-    style = doc.createElement("style");
+  let own = added.get(doc);
+  if (!own) {
+    const style = doc.createElement("style");
     style.setAttribute(OWN, "");
+    own = { style, pieces: new Map() };
+    added.set(doc, own);
   }
-  const named = pieces.get(style) ?? new Map<string, Piece>();
-  pieces.set(style, named);
-  if (named.has(name)) return;
-  // After the page's stylesheets, those added since too.
-  if (style !== doc.head.lastElementChild) doc.head.append(style);
-  const text = doc.createTextNode(css);
-  style.append(text);
-  named.set(name, { scope, text });
+  const { style, pieces } = own;
+  if (pieces.has(name)) return;
+  // After the page's stylesheets, those added since too. Moved, the element is read again from its text, which is empty.
+  if (style !== doc.head.lastElementChild) {
+    doc.head.append(style);
+    for (const piece of pieces.values()) piece.rules = insert(style.sheet!, parse(piece.css));
+  }
+  pieces.set(name, { scope, css, rules: insert(style.sheet!, parse(css)) });
 }
 
-/** Takes away the CSS whose elements are gone, or no longer in its scope, and the style element once it holds none. */
+/** Takes away the CSS whose elements are gone, or no longer in its scope. The style element and its blocks stay, empty: taking them away would restyle the whole page. */
 export function pruneCss(doc: Document) {
-  const style = ownStyle(doc);
-  if (!style) return;
-  const named = pieces.get(style);
-  for (const [name, piece] of named ?? []) {
+  const pieces = added.get(doc)?.pieces;
+  for (const [name, piece] of pieces ?? []) {
     if (doc.querySelector(piece.scope)) continue;
-    piece.text.remove();
-    named!.delete(name);
+    pieces!.delete(name);
+    for (const { rule, from } of piece.rules) {
+      const index = Array.from(from.cssRules).indexOf(rule);
+      if (index >= 0) from.deleteRule(index);
+    }
   }
-  if (!named?.size) style.remove();
 }
 
 /** `css` with the rules of `tokens` kept to the elements `scope` selects, as specific as before: `[data-surface~="md:raised"]:where(<scope>)`. */

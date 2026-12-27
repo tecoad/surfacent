@@ -28,7 +28,12 @@ function pageCss() {
   document.head.append(style);
 }
 
-const own = () => document.head.querySelector("style[data-surfacent-css]");
+/** Each style rule as text, those in blocks too. */
+const cssOf = (rules: Iterable<CSSRule> = []): string =>
+  Array.from(rules, (rule) => ("selectorText" in rule ? rule.cssText : cssOf((rule as CSSGroupingRule).cssRules))).join("\n").trim();
+
+/** The rules the toolbar added to the page, as text, without the blocks it leaves empty: null for none. */
+const own = () => cssOf(document.head.querySelector<HTMLStyleElement>("style[data-surfacent-css]")?.sheet?.cssRules) || null;
 
 describe("undoing a preview", () => {
   it("goes back to the value before the preview on elements React doesn't render", () => {
@@ -72,7 +77,7 @@ describe("undoing a preview", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ css, problems: [] }), { headers: { "Content-Type": "application/json" } })));
     const element = reactElement({ "data-surface": "flat" });
     previewChanges(element, { surface: "flat lg:raised" });
-    await vi.waitFor(() => expect(own()?.textContent).toContain('[data-surface~="lg:raised"]:where([data-design-preview~="surface"][data-surface="flat lg:raised"])'));
+    await vi.waitFor(() => expect(own() ?? "").toContain('[data-surface~="lg:raised"]:where([data-design-preview~="surface"][data-surface="flat lg:raised"])'));
     revertPreview(element);
     expect(element.getAttribute("data-surface")).toBe("flat");
     expect(own()).toBeNull();
@@ -129,12 +134,11 @@ describe("showing a token as if its prefix applied", () => {
     previewTry(element, "surface", ["active:down"]);
     previewTry(element, "surface", ["active:down"]);
     expect(element.getAttribute("data-design-try")).toBe("surface:active:down");
-    const own = document.head.querySelectorAll("style[data-surfacent-css]");
-    expect(own).toHaveLength(1);
-    expect(own[0]!.textContent!.match(/data-design-try~="surface:active:down"/g)).toHaveLength(1);
+    expect(document.head.querySelectorAll("style[data-surfacent-css]")).toHaveLength(1);
+    expect(own()!.match(/data-design-try~="surface:active:down"/g)).toHaveLength(1);
     previewTry(element);
     expect(element.hasAttribute("data-design-try")).toBe(false);
-    expect(document.head.querySelector("style[data-surfacent-css]")).toBeNull();
+    expect(own()).toBeNull();
   });
 
   it("shows a state across aspects: each aspect's tokens replace only its own", () => {

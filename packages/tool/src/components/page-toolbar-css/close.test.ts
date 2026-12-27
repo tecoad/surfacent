@@ -68,12 +68,16 @@ async function pick() {
   await settle();
 }
 
+/** Each style rule as text, those in blocks too. */
+const cssOf = (rules: Iterable<CSSRule> = []): string =>
+  Array.from(rules, (rule) => ("selectorText" in rule ? rule.cssText : cssOf((rule as CSSGroupingRule).cssRules))).join("\n").trim();
+
 /** What the page shows of the element: its value, the preview's mark and the token it shows as if its prefix applied, and the CSS the toolbar added. */
 const shown = () => ({
   value: target.getAttribute("data-surface"),
   mark: target.getAttribute("data-design-preview"),
   tried: target.getAttribute("data-design-try"),
-  css: document.head.querySelector("style[data-surfacent-css]") !== null,
+  css: cssOf(document.head.querySelector<HTMLStyleElement>("style[data-surfacent-css]")?.sheet?.cssRules) !== "",
 });
 
 beforeEach(async () => {

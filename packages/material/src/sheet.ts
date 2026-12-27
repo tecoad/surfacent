@@ -1,0 +1,221 @@
+/** One sheet that is drawn: an element, what its CSS says of it, and the canvas under its content. */
+
+import { HIGHLIGHT, VIVID } from "surfacent-core/edge";
+import { length } from "./capture/css.ts";
+import { parseColor } from "./capture/gradient.ts";
+import { numberOf } from "./find.ts";
+import { lookOf } from "./optics.ts";
+import type { Box, Material } from "./optics.ts";
+import type { Frame } from "./render/page.ts";
+import { DRAWN, layerCss, OURS, sheetOf } from "./styles.ts";
+
+/** How far around its element the canvas goes, in CSS pixels: the hairline is just outside it. */
+const MARGIN = 2;
+
+const round = (value: number) => Math.round(value * 1000) / 1000;
+
+/** Where an element is in the viewport, and how much it's scaled. */
+interface Place extends Box {
+  readonly scaleX: number;
+  readonly scaleY: number;
+}
+
+function placeOf(element: HTMLElement): Place {
+  const { x, y, width, height } = element.getBoundingClientRect();
+  const scale = (shown: number, laid: number) => (laid > 0 && Math.abs(shown - laid) > 0.5 ? shown / laid : 1);
+  const scaleX = scale(width, element.offsetWidth);
+  const scaleY = scale(height, element.offsetHeight);
+  return { x, y, width: width / scaleX, height: height / scaleY, scaleX, scaleY };
+}
+
+/** Everything an element's transforms, and those around it, do: how far they move it, and whether they turn it. */
+function transformsOf(element: HTMLElement): { x: number; y: number; turned: boolean } {
+  let [x, y, turned] = [0, 0, false];
+  for (let at: Element | null = element; at; at = at.parentElement) {
+    const { transform, translate, rotate } = getComputedStyle(at);
+    if (transform !== "none") {
+      const matrix = new DOMMatrixReadOnly(transform);
+      x += matrix.e;
+      y += matrix.f;
+      turned ||= !matrix.is2D || Math.abs(matrix.b) + Math.abs(matrix.c) > 1e-4;
+    }
+    if (translate !== "none") {
+      const [across = "0px", down = "0px"] = translate.split(" ");
+      const { offsetWidth = 0, offsetHeight = 0 } = at as Partial<HTMLElement>;
+      x += length(across, offsetWidth);
+      y += length(down, offsetHeight);
+    }
+    turned ||= rotate !== "none";
+  }
+  return { x, y, turned };
+}
+
+/** In the viewport, and how far the page was scrolled then. */
+interface Covered extends Box {
+  readonly scrollX: number;
+  readonly scrollY: number;
+}
+
+let ids = 0;
+/** The shadow roots made for sheets: an element keeps the one it got. */
+const roots = new WeakMap<HTMLElement, ShadowRoot>();
+let styles: CSSStyleSheet | undefined;
+
+/**
+ * Where a sheet's layer goes: in a shadow root with the element's content in a
+ * slot, where neither the app's selectors (`:first-child`) nor its framework
+ * see it, or, in an element that can't have one (a button, a link), as its
+ * first child.
+ */
+function rootOf(host: HTMLElement): HTMLElement | ShadowRoot {
+  const known = roots.get(host);
+  if (known) return known;
+  try {
+    const root = host.attachShadow({ mode: "closed" });
+    root.adoptedStyleSheets = [(styles ??= sheetOf(layerCss))];
+    root.append(document.createElement("slot"));
+    roots.set(host, root);
+    return root;
+  } catch {
+    return host;
+  }
+}
+
+export class Sheet {
+  readonly id = ++ids;
+  readonly host: HTMLElement;
+  readonly canvas = document.createElement("canvas");
+  readonly #layer = document.createElement(OURS);
+  /** The light and the line on a plain sheet's edge, which fade as this one bends. */
+  readonly #plain = document.createElement("i");
+  place: Place = { x: 0, y: 0, width: 0, height: 0, scaleX: 1, scaleY: 1 };
+  /** The part of the page that was drawn for it last. */
+  covered: Covered | undefined;
+  #material: Material | undefined;
+  /** How far transforms move its element. Only known when that isn't on a whole pixel. */
+  #shift = { x: 0, y: 0 };
+  /** The canvas's style, and how strong the plain light is; none while its CSS draws it. */
+  #style: Record<string, string> | undefined;
+  #written = "";
+
+  constructor(host: HTMLElement) {
+    this.host = host;
+    this.#layer.setAttribute("aria-hidden", "true");
+    this.#layer.append(this.canvas, this.#plain);
+    this.#layer.hidden = true;
+    this.attach();
+  }
+
+  attach(): void {
+    rootOf(this.host).prepend(this.#layer);
+  }
+
+  get attached(): boolean {
+    return this.#layer.isConnected;
+  }
+
+  /** Reads where it is. */
+  measure(): void {
+    this.place = placeOf(this.host);
+  }
+
+  /** Reads what only changes with the page's styles. */
+  restyle(): void {
+    const { host, place } = this;
+    const whole = (value: number) => Number.isInteger(round(value * devicePixelRatio));
+    this.#shift = { x: 0, y: 0 };
+    if (place.scaleX !== 1 || place.scaleY !== 1 || !whole(place.x) || !whole(place.y)) {
+      const { x, y, turned } = transformsOf(host);
+      this.#shift = { x, y };
+      // What's behind a turned sheet isn't upright in it: its CSS does that right.
+      if (turned) return void (this.#material = undefined);
+    }
+    const style = getComputedStyle(host);
+    const number = (name: string) => numberOf(style, name);
+    const position = number("--_surface-position-now");
+    const radius = (corner: string) =>
+      corner.endsWith("%") ? (Number.parseFloat(corner) / 100) * Math.min(host.offsetWidth, host.offsetHeight) : Number.parseFloat(corner);
+    this.#material = {
+      fill: parseColor(getComputedStyle(this.#layer).color),
+      alpha: number("--_surface-alpha-now"),
+      light: number("--_material-light-now"),
+      shown: number("--_surface-shown-now"),
+      through: number("--_material-clarity-now") * position,
+      blur: number("--_material-soft"),
+      edge: number("--_material-edge"),
+      vivid: 1 + VIVID * position,
+      // At its default, the page's highlight lights an edge in full.
+      highlight: Math.min(1, number("--config-surface-highlight") / HIGHLIGHT),
+      from: (number("--config-surface-light") * Math.PI) / 180,
+      radii: [radius(style.borderTopLeftRadius), radius(style.borderTopRightRadius), radius(style.borderBottomRightRadius), radius(style.borderBottomLeftRadius)],
+    };
+  }
+
+  /** What to draw for it now, on whole pixels of the display, or nothing where its CSS does. `put` moves the canvas there. */
+  frame(pixelRatio: number): Frame | undefined {
+    const { place, host } = this;
+    const look = this.#material && lookOf(this.#material, place.width, place.height);
+    this.#style = undefined;
+    if (!look) return undefined;
+    const snap = (value: number) => Math.round(value * pixelRatio) / pixelRatio;
+    const still = place.scaleX === 1 && place.scaleY === 1;
+    const x = still ? snap(place.x - MARGIN) - place.x : -MARGIN;
+    const y = still ? snap(place.y - MARGIN) - place.y : -MARGIN;
+    const width = Math.ceil((place.width + 2 * MARGIN) * pixelRatio) / pixelRatio;
+    const height = Math.ceil((place.height + 2 * MARGIN) * pixelRatio) / pixelRatio;
+    // Browsers put a canvas on a whole pixel first and transform it after, so the fraction that
+    // its host has from transforms can only be taken out by one.
+    const laid = { x: place.x - this.#shift.x, y: place.y - this.#shift.y };
+    const left = snap(laid.x - MARGIN) - laid.x;
+    const top = snap(laid.y - MARGIN) - laid.y;
+    this.#style = {
+      left: `${round(left - host.clientLeft)}px`,
+      top: `${round(top - host.clientTop)}px`,
+      translate: `${round(x - left)}px ${round(y - top)}px`,
+      // As large as its picture, and made smaller: that way its sides are whole numbers.
+      width: `${Math.round(width * pixelRatio)}px`,
+      height: `${Math.round(height * pixelRatio)}px`,
+      scale: String(1 / pixelRatio),
+      opacity: String(round(1 - look.soft[2])),
+    };
+    return {
+      id: this.id,
+      x: place.x + x * place.scaleX,
+      y: place.y + y * place.scaleY,
+      scaleX: place.scaleX,
+      scaleY: place.scaleY,
+      width,
+      height,
+      originX: -x,
+      originY: -y,
+      look,
+    };
+  }
+
+  /** Shows the frame's picture in place of what its CSS draws, or gives it back to it. Says whether that changed what its CSS draws. */
+  put(): boolean {
+    const written = JSON.stringify(this.#style ?? {});
+    if (written === this.#written) return false;
+    this.#written = written;
+    const drawn = this.#style !== undefined;
+    const changed = this.#layer.hidden === drawn;
+    this.#layer.hidden = !drawn;
+    this.host.toggleAttribute(DRAWN, drawn);
+    if (!this.#style) return changed;
+    const { opacity, ...box } = this.#style;
+    Object.assign(this.canvas.style, box);
+    this.#plain.style.opacity = opacity;
+    return changed;
+  }
+
+  /** Leaves it to its CSS. */
+  clear(): void {
+    this.#style = undefined;
+    this.put();
+  }
+
+  remove(): void {
+    this.#layer.remove();
+    this.host.removeAttribute(DRAWN);
+  }
+}

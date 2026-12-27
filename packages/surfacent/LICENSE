@@ -1,4 +1,4 @@
-surfacent is licensed under the MIT License below, except dist/index.js (the toolbar, `import { Surfacent } from "surfacent"`), which is licensed under the PolyForm Shield License 1.0.0, further below. dist/index.js also bundles third-party code, listed in THIRD_PARTY_NOTICES.md.
+surfacent is licensed under the MIT License below, except dist/index.js (the toolbar, `import { Surfacent } from "surfacent"`), which is licensed under the PolyForm Shield License 1.0.0, further below. dist/index.js also bundles third-party code, and dist/engine-*.js, which dist/material.js loads, is based on some: both are listed in THIRD_PARTY_NOTICES.md.
 
 --------------------------------------------------------------------------------
 

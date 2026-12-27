@@ -620,7 +620,7 @@ test("the lint reads attributes as the runtime does, and points out only a :visi
   assert.match(lint, /gets its CSS/);
 });
 
-test("glass: what the texts say of its settings and its level is what the code does", () => {
+test("glass: what the texts say of its settings, its level and its import is what the code does", () => {
   const material = section(AGENTS, "### Material");
   // The settings a material an app names can have.
   const ice = aspectsFor({ "material-ice-blur": 2, "material-ice-clarity": 1, "material-ice-bend": 1 }).find((aspect) => aspect.key === "material")!;
@@ -639,6 +639,12 @@ test("glass: what the texts say of its settings and its level is what the code d
   // Glass is for what floats over a page, in every text that says when it fits.
   for (const [name, text] of [["the guide", GUIDE], ["the material's texts", agentTexts(getAspect("material")!).join("\n")]] as const) {
     assert.match(text, /card on a plain page/i, name);
+  }
+  // What bends it is an entry of the published package.
+  const { exports } = JSON.parse(read("packages/surfacent/package.json")) as { exports: Record<string, unknown> };
+  assert.ok("./material" in exports);
+  for (const [name, text] of [["AGENTS.md", section(AGENTS, "### Glass that bends")], ["the material's notes", notes("material")]] as const) {
+    assert.ok(text.includes('import "surfacent/material"'), name);
   }
 });
 

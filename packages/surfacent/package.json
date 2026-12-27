@@ -4,7 +4,9 @@
   "description": "Say what an element is, not what it looks like: data-* intents that a Tailwind CSS v4 plugin turns into CSS, relative to where each element sits. With a toolbar to pick them on the page and an MCP server for coding agents.",
   "license": "MIT AND PolyForm-Shield-1.0.0",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/material.js"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -14,6 +16,10 @@
     "./vite": {
       "types": "./dist/vite.d.ts",
       "default": "./dist/vite.js"
+    },
+    "./material": {
+      "types": "./dist/material.d.ts",
+      "default": "./dist/material.js"
     },
     "./package.json": "./package.json"
   },
@@ -28,7 +34,7 @@
   ],
   "scripts": {
     "build": "rm -rf dist && tsup",
-    "watch": "tsup --watch src --watch ../core/src --watch ../tool --watch ../ui/src --watch ../mcp/src",
+    "watch": "tsup --watch src --watch ../core/src --watch ../material/src --watch ../tool --watch ../ui/src --watch ../mcp/src",
     "prepack": "npm run build && cp ../../README.md README.md"
   },
   "engines": {

@@ -1,0 +1,16 @@
+{
+  "name": "surfacent-material",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Draws the sheets of glass whose edge bends what's behind them, with WebGL: optional, and only what CSS can't do. TypeScript source, bundled by the app's bundler or tsup.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./engine": "./src/engine.ts",
+    "./optics": "./src/optics.ts"
+  },
+  "dependencies": {
+    "surfacent-core": "*"
+  }
+}

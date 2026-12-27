@@ -27,8 +27,9 @@ export default defineConfig({
     browser: {
       enabled: true,
       headless: true,
-      // The Chrome installed on the machine: nothing to download.
-      provider: playwright({ launchOptions: { channel: "chrome" } }),
+      // The Chrome installed on the machine: nothing to download. With no GPU
+      // (CI), it's to draw WebGL in software, which it's giving up doing unasked.
+      provider: playwright({ launchOptions: { channel: "chrome", args: ["--enable-unsafe-swiftshader"] } }),
       instances: [{ browser: "chromium" }],
       // helpers.ts puts every test back to this size.
       viewport: { width: 1024, height: 768 },

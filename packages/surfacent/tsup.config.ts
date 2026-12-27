@@ -1,6 +1,7 @@
 // The published package, built from the workspaces' sources: the toolbar for
-// the browser (its stylesheets compiled in, React left to the app), and the
-// Tailwind plugin, the Vite plugin and the CLI for Node. Only the MCP SDK and
+// the browser (its stylesheets compiled in, React left to the app), what draws
+// the glass that bends, for the browser too, and the Tailwind plugin, the Vite
+// plugin and the CLI for Node. Only the MCP SDK and
 // zod stay dependencies; everything else is bundled, but for the app's own
 // Tailwind: the engine compiles variants with its @tailwindcss/node.
 
@@ -53,6 +54,17 @@ export default defineConfig([
     esbuildPlugins: [reactForCommonJs(), toolbarStyles()],
     define: { __VERSION__: JSON.stringify(version) },
     banner: { js: '"use client";' },
+  },
+  {
+    // The engine is a chunk of its own, which this loads once a sheet bends.
+    entry: { material: "../material/src/index.ts" },
+    format: ["esm"],
+    platform: "browser",
+    target: "es2022",
+    dts: true,
+    clean: false,
+    splitting: true,
+    noExternal: [/^surfacent-/],
   },
   {
     entry: {

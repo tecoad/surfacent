@@ -22,7 +22,7 @@ try {
   const packed = run("npm", ["pack", "--json", "--pack-destination", work], pkg);
   const tarball = JSON.parse(packed.slice(packed.search(/^\[/m)))[0] as { filename: string; files: { path: string }[] };
   const files = tarball.files.map((file) => file.path);
-  check(["dist/index.js", "dist/index.d.ts", "dist/tailwind.js", "dist/vite.js", "dist/vite.d.ts", "dist/cli.js", "README.md", "LICENSE"].every((file) => files.includes(file)), `packed ${files.length} files`);
+  check(["dist/index.js", "dist/index.d.ts", "dist/tailwind.js", "dist/vite.js", "dist/vite.d.ts", "dist/material.js", "dist/material.d.ts", "dist/cli.js", "README.md", "LICENSE"].every((file) => files.includes(file)), `packed ${files.length} files`);
 
   const app = path.join(work, "app");
   fs.mkdirSync(app);
@@ -44,6 +44,10 @@ try {
 
   const toolbar = run("node", ["--input-type=module", "-e", `const { Surfacent } = await import("surfacent"); process.stdout.write(typeof Surfacent);`], app);
   check(toolbar === "function", "<Surfacent /> from surfacent");
+
+  // An app that renders on the server imports it there too, where there's nothing to draw.
+  const material = run("node", ["--input-type=module", "-e", `await import("surfacent/material"); process.stdout.write("imported");`], app);
+  check(material === "imported", "surfacent/material on a server");
 
   // `npx surfacent mcp` serves the toolbar's side.
   const port = String(40000 + Math.floor(Math.random() * 10000));

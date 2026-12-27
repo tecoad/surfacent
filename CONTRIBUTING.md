@@ -4,7 +4,7 @@
 
 ```bash
 npm install
-npm run dev             # the demo on http://localhost:5287/, the UI playground on /toolbar/
+npm run dev             # the demo on http://localhost:5287/, the materials on /material/, the UI playground on /toolbar/
 npm run mcp             # surfacent's server on :4848 for the toolbar, without an agent
 npm run css             # print the CSS the Tailwind plugin adds: the settings on `:root`, each aspect's own and every word at rest, then the easing
 npm run typecheck       # strict tsc for every package and the demo
@@ -47,7 +47,7 @@ The toolbar's Settings → Agent shows that command with this machine's path.
 | `packages/tool/dev.ts`, `styles.ts` | The toolbar's stylesheets, compiled to strings for its shadow root: SCSS modules, and the Tailwind UI (`src/design/ui.css`) as `virtual:surfacent-ui-css`. The demo compiles them on the fly with `surfacentSource()`; the package build compiles them once. |
 | `packages/mcp` (`surfacent-mcp`) | The MCP server: the toolbar's HTTP routes and the `surfacent_*` tools. Also `surfacent lint` (`src/lint.ts`). |
 | `packages/surfacent` | The published package. tsup bundles the workspaces into `dist/`: the toolbar and what draws a bent sheet for the browser (`index.js`, `material.js`), and the Tailwind plugin, the Vite plugin and the CLI for Node. The app's own Tailwind (`tailwindcss`, `@tailwindcss/node`) stays outside, as a peer dependency. |
-| `apps/demo` | Two pages: the demo at `/` (`src/demo/`), a board of cards to paint with the toolbar; `/toolbar` (the playground, `src/playground/`), every part of the toolbar's UI in every state, with its code. |
+| `apps/demo` | Three pages: the demo at `/` (`src/demo/`), a board of cards to paint with the toolbar; `/material` (`src/material/`), each material at each level, over something and cut from the side, drawn from the numbers the page has at that moment; `/toolbar` (the playground, `src/playground/`), every part of the toolbar's UI in every state, with its code. |
 
 The workspace packages are private, and only `packages/surfacent` is published. The demo uses the sources: `surfacentSource()` compiles the toolbar, and its CSS points at `packages/core/src/tailwind.ts` by relative path, because Tailwind only hot-reloads plugins imported that way. The demo's Vite config loads its own copy of the registry, though: an edit to an aspect's `rules` reaches the words at rest live, and the prefixed tokens after a dev server restart.
 

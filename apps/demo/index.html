@@ -6,11 +6,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Surfacent Demo</title>
     <script>
-      // The demo is served at the root only. /toolbar without its trailing
-      // slash lands here too: send it to its page. Any other path, like an
-      // old /demo2/ link, comes back to the root, its mode and card kept.
+      // The demo is served at the root only. /material and /toolbar without
+      // their trailing slash land here too: send them to their page. Any other
+      // path, like an old /demo2/ link, comes back to the root, its mode and
+      // card kept.
       const path = location.pathname.replace(/\/+$/, "")
-      if (path === "/toolbar") location.replace("/toolbar/" + location.search + location.hash)
+      if (path === "/material" || path === "/toolbar") location.replace(path + "/" + location.search + location.hash)
       else if (path) location.replace("/" + location.search + location.hash)
     </script>
   </head>

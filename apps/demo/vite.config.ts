@@ -7,8 +7,9 @@ import { defineConfig } from "vite";
 
 const page = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
-// Two pages: the demo at the root, a board of cards to paint with the toolbar
-// running on it (`src/demo/`); and /toolbar (the playground,
+// Three pages: the demo at the root, a board of cards to paint with the toolbar
+// running on it (`src/demo/`); /material (`src/material/`), what each material
+// does at each level, drawn from the side; and /toolbar (the playground,
 // `src/playground/`), every part of the toolbar's UI in every state.
 // surfacent-ui is a linked workspace package, so Vite only finds the ui-sdk
 // parts it imports once its files load, and a late re-bundle can load a
@@ -66,6 +67,7 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         index: page("./index.html"),
+        material: page("./material/index.html"),
         toolbar: page("./toolbar/index.html"),
       },
     },

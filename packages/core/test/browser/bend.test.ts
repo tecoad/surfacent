@@ -329,6 +329,38 @@ describe("It follows the page", () => {
     scrollTo(0, 0);
   });
 
+  test("what a field holds, and nothing that happens in the toolbar, which is over every sheet: a setting dragged there would have the page drawn again at every move", async () => {
+    dim(100);
+    const $ = mount(`<div id="box" class="p-6"><button id="card" data-surface="raised" data-material="liquid" class="h-24 w-full"></button></div><input id="field"><surfacent-toolbar id="toolbar"></surfacent-toolbar>`);
+    const inside = $("toolbar").attachShadow({ mode: "open" }).appendChild(document.createElement("input"));
+    const rules = new CSSStyleSheet();
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, rules];
+    rules.replaceSync(`#box { background: ${RED}; }`);
+    // Off its canvas, which a button has in it: a screenshot changes the page, and has it drawn.
+    const shown = () => {
+      const canvas = $("card").querySelector("canvas")!;
+      const context = new OffscreenCanvas(1, 1).getContext("2d")!;
+      context.drawImage(canvas, canvas.width / 2, canvas.height / 2, 1, 1, 0, 0, 1, 1);
+      const [r, , b] = context.getImageData(0, 0, 1, 1).data;
+      return r! > b! ? "red" : "blue";
+    };
+    await drawn();
+    await new Promise((done) => setTimeout(done, 400));
+    expect.soft(shown(), "at first").toBe("red");
+    // A rule that changes tells no one, so only what's heard next has it drawn.
+    rules.replaceSync(`#box { background: ${BLUE}; }`);
+    const heard = async (field: Element, event: Event) => {
+      field.dispatchEvent(event);
+      await new Promise((done) => setTimeout(done, 400));
+      return shown();
+    };
+    const input = () => new Event("input", { bubbles: true, composed: true });
+    expect.soft(await heard(inside, input()), "the toolbar's slider").toBe("red");
+    expect.soft(await heard(inside, new TransitionEvent("transitionrun", { bubbles: true, composed: true })), "its transition").toBe("red");
+    expect.soft(await heard($("field"), input()), "the page's field").toBe("blue");
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== rules);
+  });
+
   test("one sheet shows another behind it, bent, and one that only CSS draws", async () => {
     dim(100);
     const $ = mount(`<div style="padding: 24px; background: ${RED}">

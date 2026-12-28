@@ -88,10 +88,16 @@ interface Fragment {
   readonly entries: Entry[];
 }
 
+/** surfacent's own toolbar lies over everything, so no sheet ever shows it. */
+const TOOLBAR = "SURFACENT-TOOLBAR";
+const hostOf = (element: Element) => (element.getRootNode() as Partial<ShadowRoot>).host;
+/** Whether it's in the toolbar: nothing that happens there changes what a sheet shows. */
+export const inToolbar = (target: EventTarget | null): boolean =>
+  target instanceof Element && (target.tagName === TOOLBAR || hostOf(target)?.tagName === TOOLBAR);
+
 const skipped = new Set([
   OURS.toUpperCase(),
-  // surfacent's own toolbar lies over everything, so no sheet ever shows it.
-  "SURFACENT-TOOLBAR",
+  TOOLBAR,
   "SCRIPT",
   "STYLE",
   "LINK",

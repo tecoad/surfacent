@@ -10,7 +10,7 @@ import { SpaceMap } from "./capture/spaces.ts";
 import type { Space } from "./capture/spaces.ts";
 import { forgetFonts } from "./capture/text.ts";
 import { Tiles } from "./capture/tiles.ts";
-import { Walk } from "./capture/walk.ts";
+import { inToolbar, Walk } from "./capture/walk.ts";
 import type { Window } from "./capture/walk.ts";
 import { bentSheets } from "./find.ts";
 import { Loop } from "./loop.ts";
@@ -104,11 +104,15 @@ class Engine {
     denser();
     // Hovering, pressing and focusing restyle elements without a trace in the DOM.
     document.addEventListener("pointerover", ({ buttons }) => buttons === 0 && changed(), everywhere);
-    for (const event of ["pointerdown", "pointerup", "focusin", "focusout", "input", "change", "toggle"]) addEventListener(event, changed, everywhere);
+    // A pointer that goes to the toolbar leaves the page, which tells.
+    for (const event of ["pointerdown", "pointerup"]) addEventListener(event, changed, everywhere);
+    for (const event of ["focusin", "focusout", "input", "change", "toggle"])
+      addEventListener(event, ({ target }) => !inToolbar(target) && changed(), everywhere);
     for (const event of ["transitionrun", "animationstart", "transitionend", "transitioncancel", "animationend"])
       addEventListener(
         event,
-        () => {
+        ({ target }) => {
+          if (inToolbar(target)) return;
           this.#animating = true;
           changed();
         },
@@ -160,7 +164,7 @@ class Engine {
       const { effect } = animation;
       if (animation.playState !== "running" || !(effect instanceof KeyframeEffect)) continue;
       const { target } = effect;
-      if (!target || effect.pseudoElement || isOurs(target)) continue;
+      if (!target || effect.pseudoElement || isOurs(target) || inToolbar(target)) continue;
       this.#animating = true;
       const followed = effect
         .getKeyframes()

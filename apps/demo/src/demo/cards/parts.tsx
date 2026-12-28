@@ -56,10 +56,10 @@ function useCardAlign<T extends HTMLElement>() {
   return { trigger, align, onOpenChange };
 }
 
-/** The card: a surface a step above the board, rounded at the page's radius, or as `corner` says. `part` names it in Anatomy: a card, or the dialog it stands for; `material` is what it's made of. */
-export function Card({ children, className = "", part = "Card", material, corner = "1" }: Children & { className?: string; part?: string; material?: string; corner?: string }) {
+/** The card: a surface a step above the board, or where `surface` says, rounded at the page's radius, or as `corner` says. `part` names it in Anatomy: a card, or the dialog it stands for; `material` is what it's made of. */
+export function Card({ children, className = "", part = "Card", surface = "raised", material, corner = "1" }: Children & { className?: string; part?: string; surface?: "raised" | "sunken"; material?: string; corner?: string }) {
   return (
-    <article data-part={part} data-blank data-surface="raised" data-material={material} data-corner={corner} className={className}>
+    <article data-part={part} data-blank data-surface={surface} data-material={material} data-corner={corner} className={className}>
       {children}
     </article>
   );
@@ -121,13 +121,14 @@ export function Badge({ children, color, surface = "flat", className = "" }: Chi
 
 /**
  * How a button stands out, each token whole so it gets its CSS: outlined at
- * rest, a ghost (a close, a text action) or raised (the order book's, a
- * deposit's presets).
+ * rest, a ghost (a close, a text action), raised (a sign-in provider's, a
+ * deposit's presets) or sunken (the order book's).
  */
 const STANDS = {
   outline: "flat hover:up active:down",
   ghost: "hover:up active:down",
   raised: "raised hover:up active:down",
+  sunken: "sunken hover:up active:down",
 } as const;
 
 type Stand = keyof typeof STANDS;
@@ -174,7 +175,7 @@ export function Button({
   );
 }
 
-/** The card's one call to action: a Button filled with the accent, or the `color` its side takes (`green`, with a prefix for the other side). `material` is as Button's; `corner` gives it a radius of its own, like Polymarket's large one. */
+/** The card's one call to action: a Button filled with the accent, or the `color` its side takes (`blue`, with a prefix for the other side). `material` is what it's made of. `corner` gives it a radius of its own, like Polymarket's large one. */
 export function PrimaryButton({ children, color = "accent", material, corner = "concentric", className = "" }: Children & { color?: string; material?: string; corner?: string; className?: string }) {
   return (
     <ButtonRoot

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState, type RefObject } from "react";
-import { bendAt, bevelOf } from "surfacent-material/optics";
+import { bendAt, bevelOf, frostOf } from "surfacent-material/optics";
 
 // The page cut from the side. Every surface marked with data-cut in a stage is
 // read as surfacent has it now, its level and what its material does, so the
@@ -67,7 +67,7 @@ function slabOf(element: HTMLElement, left: number): Slab {
   const rise = number("--_surface-dz-rest") + number("--_surface-dz-move");
   const sheet = element.dataset.material !== undefined;
   const through = sheet ? number("--_material-open") * number("--_surface-through") : 0;
-  const [bend, bevel] = bevelOf(Math.min(box.width, box.height), through ? number("--_material-edge") : 0);
+  const [bend, bevel] = bevelOf(Math.min(box.width, box.height), through ? number("--_material-edge") : 0, frostOf(number("--_material-soft"), level));
   const shadow = Math.max(0, level) * number("--config-surface-shadow-distance") * Math.sign(Math.max(0, rise));
   const [behind, ink] = [number("--_surface-luminance"), luminance(style.color)];
   return {

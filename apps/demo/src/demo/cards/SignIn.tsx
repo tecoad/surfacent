@@ -24,7 +24,7 @@ export default function SignIn() {
       {/* Darker towards what's written, as Polymarket's is. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-1 bg-linear-to-b from-[transparent] to-[rgb(0_0_0/0.6)] opacity-(--config-paint)" />
       <div data-density="tight" className="absolute top-3 right-3">
-        <IconButton label="Close" material="ice" corner="pill">
+        <IconButton label="Close" variant="raised" material="glass" corner="pill">
           <X aria-hidden="true" className="size-5" />
         </IconButton>
       </div>
@@ -38,7 +38,7 @@ export default function SignIn() {
         <div data-density="loose" className="flex w-full flex-col gap-1.5">
           {signIn.providers.map((provider) => (
             <div key={provider.id} className="relative">
-              <Button material="ice" corner="1" className="w-full font-medium">
+              <Button variant="raised" material="liquid" corner="1" className="w-full font-medium">
                 {MARKS[provider.id]}
                 {provider.label}
               </Button>

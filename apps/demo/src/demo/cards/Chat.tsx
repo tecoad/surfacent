@@ -32,7 +32,7 @@ export default function Chat() {
       <header className="flex h-12 items-center justify-between gap-3 border-b pr-2 pl-4">
         <h2 className="font-medium tabular-nums">{compactCount(chat.chatting)} chatting</h2>
         <div data-density="tight">
-          <Button variant="ghost" corner="pill" className="font-medium">
+          <Button variant="ghost" material="glass" corner="pill" className="font-medium">
             Open chat
           </Button>
         </div>

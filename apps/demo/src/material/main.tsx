@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import "inter-ui/inter-variable-latin.css";
 import "@fontsource-variable/geist-mono";
 import "../index.css";
-// Bends what a material shows along its edge (liquid and ice: index.css).
+// Bends what a material shows along its edge (glass and liquid).
 import "surfacent-material";
 import Material from "./Material";
 

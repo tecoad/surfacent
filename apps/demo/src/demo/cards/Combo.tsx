@@ -31,7 +31,7 @@ export default function Combo() {
         ))}
       </ul>
       <Rule />
-      <Button variant="raised" color="violet-tint" material="glass" corner="0.5" className="mt-auto w-full">
+      <Button variant="raised" color="violet" material="glass" corner="0.5" className="mt-auto w-full">
         <span data-text="muted">{usd(combo.stake)} pays</span>
         {usd(combo.payout)}
       </Button>

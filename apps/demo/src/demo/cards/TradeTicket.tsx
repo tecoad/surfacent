@@ -20,9 +20,9 @@ const TABS = [
 // tighter than its own (12px across and 14px down): the limit price and the
 // shares as 148px steppers, the shares with steps to add, tight, that can't
 // take it under zero; the expiry; and the submit, loose like
-// Polymarket's large buttons and in the side's color (green for Yes, red for
+// Polymarket's large buttons and in the side's color (blue for Yes, red for
 // No, as on a market whose Yes and No trade apart), beside the book, which is
-// raised and made of glass.
+// sunken and made of glass.
 export default function TradeTicket() {
   const [side, setSide] = useState(ticket.sides[0]);
   const [shares, setShares] = useState<number | null>(ticket.shares);
@@ -86,10 +86,10 @@ export default function TradeTicket() {
         <Select items={EXPIRIES} label="Expires" variant="muted" />
       </div>
       <footer data-side={side} data-density="loose" data-corner="concentric" className="group/side flex gap-2 px-3 pb-3">
-        <IconButton label="Order book" variant="raised" material="glass">
+        <IconButton label="Order book" variant="sunken" material="glass">
           <BookOpen aria-hidden="true" className="size-4" />
         </IconButton>
-        <PrimaryButton color="green-tint group-data-[side=No]/side:red" material="glass" className="flex-1">
+        <PrimaryButton color="blue group-data-[side=No]/side:red" className="flex-1">
           Log in to trade
         </PrimaryButton>
       </footer>

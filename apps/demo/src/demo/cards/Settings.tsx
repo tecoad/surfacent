@@ -56,7 +56,7 @@ export default function Settings() {
       </Section>
       <Section title="Privacy & safety">
         {settings.purposes.map((purpose) => (
-          <Switch key={purpose.name} icon={icon(PURPOSE_ICONS[purpose.name])} label={purpose.name} defaultChecked={purpose.checked} disabled={purpose.alwaysActive} className="px-3 py-2.5" />
+          <Switch key={purpose.name} icon={icon(PURPOSE_ICONS[purpose.name])} label={purpose.name} defaultChecked={purpose.checked} disabled={purpose.alwaysActive} className="p-3" />
         ))}
         <LinkRow icon={<Hourglass aria-hidden="true" />} label="Responsible trading" />
       </Section>
@@ -73,7 +73,7 @@ function Section({ title, children, className = "" }: { title: string; children:
   return (
     <section className={`flex flex-col gap-2 ${className}`}>
       <h3 className="font-medium">{title}</h3>
-      <div data-part="List" data-blank data-surface="raised" data-corner="concentric" className="flex flex-col">
+      <div data-part="List" data-blank data-surface="raised" data-corner="1.5" className="flex flex-col">
         {children}
       </div>
     </section>
@@ -83,7 +83,7 @@ function Section({ title, children, className = "" }: { title: string; children:
 /** A link in a group: a row as tall as one with a control, rising when pointed at, ending in a chevron, or an arrow out where it opens outside. */
 function LinkRow({ icon: glyph, label, external = false }: { icon: ReactNode; label: string; external?: boolean }) {
   return (
-    <button type="button" data-surface="hover:up active:down" data-corner="concentric" className="box-content flex min-h-(--density-control) items-center gap-3 px-3 py-2.5 text-left">
+    <button type="button" data-surface="hover:up active:down" data-corner="concentric" className="box-content flex min-h-(--density-control) items-center gap-3 p-3 text-left">
       {icon(glyph)}
       <span className="min-w-0 flex-1">{label}</span>
       {external ? <ArrowUpRight aria-hidden="true" data-text="faint" className="size-4 shrink-0" /> : <ChevronRight aria-hidden="true" data-text="faint" className="size-4 shrink-0" />}
@@ -94,7 +94,7 @@ function LinkRow({ icon: glyph, label, external = false }: { icon: ReactNode; la
 /** A row of a group: its icon, its name and its control at its end. It pads around the control, so it's concentric too. */
 function Row({ icon: glyph, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
-    <div data-corner="concentric" className="flex items-center gap-3 px-3 py-2.5">
+    <div data-corner="concentric" className="flex items-center gap-3 p-3">
       {icon(glyph)}
       <span className="min-w-0 flex-1 whitespace-nowrap">{label}</span>
       {children}

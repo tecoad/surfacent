@@ -8,12 +8,11 @@ export const LEVELS = [
   { name: "raised-3", where: "Three levels up", surface: "raised-3 hover:up active:down" },
 ] as const;
 
-/** Surfacent's own materials, and the ones this app names (index.css). */
+/** Surfacent's own materials. */
 export const MATERIALS = [
   { value: "solid", label: "Solid", does: "Stops the light" },
-  { value: "glass", label: "Glass", does: "Lets some through, soft" },
-  { value: "liquid", label: "Liquid", does: "Lets more through, bent" },
-  { value: "ice", label: "Ice", does: "Lets the most through, sharp" },
+  { value: "glass", label: "Glass", does: "Lets it through, frosted" },
+  { value: "liquid", label: "Liquid", does: "Lets it through, clear" },
 ] as const;
 
 export type MaterialName = (typeof MATERIALS)[number]["value"];

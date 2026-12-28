@@ -56,7 +56,7 @@ export default function Deposit() {
       </div>
       <div className="flex gap-2">
         {deposit.presets.map((preset) => (
-          <Button key={preset} variant="raised" corner="pill" onClick={() => setAmount((current) => (current ?? 0) + preset)} className="min-w-0 flex-1">
+          <Button key={preset} variant="raised" material="glass" corner="0.75" onClick={() => setAmount((current) => (current ?? 0) + preset)} className="min-w-0 flex-1">
             +${preset}
           </Button>
         ))}
@@ -78,13 +78,13 @@ export default function Deposit() {
         </div>
       )}
       <div data-density="loose">
-        <PrimaryButton corner="1" className="w-full">
+        <PrimaryButton material="glass" corner="1" className="w-full">
           Continue
         </PrimaryButton>
       </div>
       <p data-text="caption-muted" className="text-center text-balance">
         By continuing you agree to the{" "}
-        <a href="#" data-text="body" className="font-medium underline underline-offset-2">
+        <a href="#" data-text="caption" className="font-medium underline underline-offset-2">
           transaction terms
         </a>
       </p>

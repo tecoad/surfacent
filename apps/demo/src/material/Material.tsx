@@ -15,7 +15,7 @@ import { useSection, type Slab } from "./section";
 // numbers; then it takes the six positions side by side over one backdrop, on
 // one line of ground; then come the surfaces that sit on it.
 export default function Material() {
-  const [material, setMaterial] = useState<MaterialName>("ice");
+  const [material, setMaterial] = useState<MaterialName>("liquid");
   const [backdrop, setBackdrop] = useState<BackdropName>("chart");
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-16 px-6 py-14 sm:py-20">
@@ -26,7 +26,7 @@ export default function Material() {
         </p>
       </header>
 
-      <RadioGroup aria-label="Material" value={material} onValueChange={(value) => setMaterial(value as MaterialName)} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:pl-20">
+      <RadioGroup aria-label="Material" value={material} onValueChange={(value) => setMaterial(value as MaterialName)} className="grid gap-3 sm:grid-cols-3 lg:pl-20">
         {MATERIALS.map((entry) => (
           <Profile key={entry.value} {...entry} />
         ))}

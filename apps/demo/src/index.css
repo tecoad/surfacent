@@ -60,17 +60,6 @@
   surface-light: 174;
   surface-shadow: 0.1;
   surface-shadow-distance: 31.5;
-  material-clarity: 1;
-  material-glass-clarity: 0.5;
-  material-glass-blur: 6.5;
-  material-glass-bend: 0.2;
-  /* The demo's own materials. Liquid is clearer than glass, less blurred, and bends what's behind its edge; ice is as clear as its text allows. */
-  material-liquid-clarity: 0.7;
-  material-liquid-blur: 1.5;
-  material-liquid-bend: 1;
-  material-ice-clarity: 1;
-  material-ice-blur: 0.5;
-  material-ice-bend: 1;
 }
 
 /*

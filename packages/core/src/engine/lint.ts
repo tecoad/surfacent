@@ -32,7 +32,7 @@ const LINTED = new Set(
  * (an unknown prefix, one that styles something else), and a value that code
  * picks or puts together. `engines` are those of every CSS file that loads
  * surfacent's plugin: a prefix any of them knows is the project's, and so is
- * a value any of them names (`material-ice-blur`). Without engines, prefixes
+ * a value any of them names (`material-fog-blur`). Without engines, prefixes
  * go unchecked. A token's problem is placed where the token
  * is written; the value's own (a condition, tokens put together), where the
  * attribute is.

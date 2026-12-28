@@ -114,7 +114,7 @@ export function themePrefix(options: PluginOptions = {}): string {
   return value;
 }
 
-/** A setting by its key: one of the aspects', or of a value an app names (`material-ice-blur`). */
+/** A setting by its key: one of the aspects', or of a value an app names (`material-fog-blur`). */
 export function getSetting(key: string): RegisteredSetting | undefined {
   const own = settings.find((setting) => setting.key === key);
   if (own) return own;

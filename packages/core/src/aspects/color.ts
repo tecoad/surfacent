@@ -1,9 +1,9 @@
 import { property } from "../chain.ts";
 import { defineAspect, keptColor } from "../define.ts";
 import { gamutCss, insideCss, type GamutCss } from "../gamut.ts";
-import { hueLift, LIGHT_FILL_Y, PAINT } from "../theme.ts";
+import { hueLift, PAINT } from "../theme.ts";
 import type { AspectValue, CssRules, ParsedValue } from "../types.ts";
-import { NEUTRAL, PIGMENT_AROUND, SURFACE_INK } from "./surface.ts";
+import { AROUND_Y, lightSide, NEUTRAL, PIGMENT_AROUND, reach, SURFACE_INK, SWITCH, SWITCH_AROUND } from "./surface.ts";
 
 // Color is an element's pigment. A pigment has a tone on the page plane and a
 // step scale: each level up moves it that many steps lighter, each level down
@@ -26,6 +26,15 @@ import { NEUTRAL, PIGMENT_AROUND, SURFACE_INK } from "./surface.ts";
 // aspect's own rules, so each value is one declaration. Without a value, the
 // number isn't set, and neither is anything that follows from it: the element
 // keeps what's around it.
+
+// The text on a solid color is white, or dark on colors an app makes light,
+// and nothing the element does changes that: which one is said by the colors'
+// tone alone, and the fill never gets as light, or as dark, as where the other
+// would take over. WCAG's formula has dark text winning from a relative
+// luminance of 0.18 up, while white reads better (APCA's measure) up to about
+// 0.36, so a tone in between has no good text: a color too light for white is
+// darkened, as little as its hue needs (`--_color-limit`), rather than given
+// dark text.
 
 /** Hue colors: fixed OKLCH hues at the shared chroma and tone, for meaning instead of a palette. */
 const HUES = [
@@ -52,6 +61,11 @@ const CHROMA = "var(--config-color-chroma)";
 const TONE = "var(--config-color-tone)";
 const SCALE = "var(--config-color-step-scale)";
 const TINT = "var(--config-color-tint)";
+
+/** Past this tone solid colors take dark text: about where it starts reading better than white, by APCA's measure (0.69 to 0.73, by hue). */
+const DARK_TEXT_TONE = 0.7;
+/** 1 where the colors take dark text, else 0. */
+const DARK_TEXT = `max(0, sign(${TONE} - ${DARK_TEXT_TONE}))`;
 
 // A pigment's number is its hue: two colors of one hue are the same pigment,
 // since they share chroma, tone and step scale. A tint is another one, its hue
@@ -132,8 +146,8 @@ const MARK_RATIO = 3 * 1.04;
 const cbrt = (value: string) => `pow(${value}, 0.333333)`;
 /** The fill an ink keeps its contrast on: a surface's own, or, off one, where the surface around lands. */
 const FILL_Y = "var(--_color-fill-y)";
-/** 1 on a fill lighter than where black and white keep the same contrast, which takes dark ink; else 0, never between. */
-const darkOn = (y: string) => `max(0, sign(${y} - ${LIGHT_FILL_Y}))`;
+/** How much of its contrast an ink keeps on it: all of it, but over a sheet, in the measure its text does. */
+const REACH = "var(--_color-reach)";
 
 /** A color's cube root of luminance at its tone where it is (`--_color-plane`). */
 const toneLevel = (gamut: Gamut) => `calc(var(--_color-plane) + ${gamut.lift} * ${chroma("var(--_color-plane)", gamut)})`;
@@ -159,6 +173,17 @@ const ink = (n: string, c: string, gamut: Gamut, hue: string) => `oklch(calc(${n
 const paint = () =>
   `color-mix(in oklab, ${ink("var(--_color-ink-n)", "var(--_color-ink-c)", OWN, "var(--_color-hue)")} calc(${neutralOf("var(--_color-painted)")} * -100% + 100%), var(--_surface-ink))`;
 
+/**
+ * The cube root of luminance of the lightest fill white text keeps 4.5:1 on,
+ * aimed 5% higher: what the model leaves out takes up to 2.5% of it, and the
+ * rest keeps the fill on its side of the ink switch (LIGHT_FILL_Y).
+ */
+const LIMIT_N = String(Number(Math.cbrt(1.05 / (4.5 * 1.05) - 0.05).toFixed(5)));
+/** How much lighter than that a fill with dark text always is: past the switch, so its ink stays dark. */
+const LIMIT_GAP = 0.02;
+/** 1 on a solid color, 0 on the neutral and on a tint, whose tone is as light as where they are. */
+const SOLID = `(1 - var(--_color-neutral)) * (1 - ${tintOf("var(--_surface-pigment)")})`;
+
 /** What each element works out as a number for what follows: registered, so their formulas aren't copied into everything that reads them. */
 const NUMBERS = [
   "_color-gamut-dark",
@@ -171,8 +196,10 @@ const NUMBERS = [
   "_color-ink-c",
   "_color-accent-n",
   "_color-accent-c",
+  "_color-ring-ratio",
   "_color-ring-n",
   "_color-ring-c",
+  "_color-limit",
 ];
 /** The accent's, worked out once on :root and inherited. */
 const ACCENT_NUMBERS = ["_color-accent-gamut-dark", "_color-accent-gamut-light", "_color-accent-gamut-curve", "_color-accent-lift"];
@@ -225,7 +252,7 @@ const values: AspectValue[] = [
     label: "Accent",
     when: "The one action or state that matters most where it sits (the primary button, a switch that is on) and links. Not decoration, and not large areas.",
     description:
-      "The brand color, lit by elevation like any surface: exactly the brand color on the page plane, lighter per level up and darker per level down by Step scale. What sits on it takes accent tones. Primary buttons, switches that are on, links.",
+      "The brand color, lit by elevation like any surface: the brand color itself on the page plane, darker where its white text needs it, lighter per level up and darker per level down by Step scale. What sits on it takes accent tones. Primary buttons, switches that are on, links.",
     swatch: swatch("var(--config-color-accent-hue)"),
   },
   {
@@ -292,7 +319,7 @@ export default defineAspect({
       group: "Color",
       label: "Tone",
       description:
-        "Lightness of the accent and the hue colors on the page plane (a flat badge on the ground). Text on a colored fill takes the ink, dark or white, that keeps more contrast there: with the default chroma and hue, a raised accent surface's text is dark from 0.5565 up, and white text keeps 4.5:1 at every dimmer up to 0.556 (0.571 on a flat one).",
+        "Lightness of the accent and the hue colors on the page plane (a flat badge on the ground). It also says which text their fills take, whatever the element does: white up to 0.7, dark past it. White text keeps 4.5:1, so a color too light for it is painted darker, as little as its hue needs: the default accent at 0.541 on a flat surface, 0.556 raised and 0.565 while it's pointed at. Up to 0.7, a lighter tone than that changes colored text and marks, not the fills.",
       min: 0,
       max: 1,
       step: 0.0001,
@@ -329,7 +356,7 @@ export default defineAspect({
       group: "Color",
       label: "Accent",
       description:
-        "The brand color. The hue colors share its chroma and tone, so they stay as vivid and as light.",
+        "The brand color. The hue colors share its chroma and tone, so they stay as vivid and as light. A fill too light for white text is painted darker than the color here, unless its tone is past 0.7, where text is dark.",
       channels: { lightness: "color-tone", chroma: "color-chroma", hue: "color-accent-hue" },
     },
   ],
@@ -354,7 +381,7 @@ export default defineAspect({
     replaces:
       "colored fills and text on the element: brand and palette backgrounds (bg-accent, bg-blue-600, bg-red-500, bg-emerald-*…) with text-white, tinted backgrounds (bg-red-500/10, bg-emerald-50…) with their colored text, the hover:/active: variants of both, or colored text and icons (text-accent, text-red-600, text-emerald-500…)",
     notes: [
-      "On a surface, data-color is the surface's color: it owns what the surface paints (fill, ink, line), and the surfaces and text inside take tones of that color relative to it. Keep data-surface for its position. Text on a colored fill takes the ink, dark or white, that keeps more contrast there: a primary button with the default accent has dark text.",
+      "On a surface, data-color is the surface's color: it owns what the surface paints (fill, ink, line), and the surfaces and text inside take tones of that color relative to it. Keep data-surface for its position. Text on a solid color is white, or dark in an app whose color-tone is past 0.7, and no hover, press, position or dimmer changes that: a color too light for white text is painted darker, as little as its hue needs.",
       "Off a surface (links, icons, labels) it owns the text color and accent-color: the ink of the color, legible first, on the fill behind it: 4.5:1 for text (muted 3:1, faint 2:1), darker on a light fill and lighter on a dark one, as little as it takes, at the color's exact hue with 90% or more of the chroma sRGB holds at that lightness (80% or more with an accent hue from 107° to 109°). Near the middle of the dimmer, where black and white only just reach 4.5:1, text is close to black or white. Marks keep 3:1 and so more of their color: a checkbox, radio, range or progress with data-color=\"red\" has a red mark, and so does SVG content with data-color. text-* and accent-* color classes do nothing there. With data-text, the text's ink is the color: data-text=\"caption-muted\" inside data-color=\"green\" is green, softened.",
       "Tinted fills (a light colored background with colored text) are the color's tint, with a hyphen: data-color=\"red-tint\" on a surface.",
       'Mark parts that stay neutral inside a color with data-color="neutral": a switch knob, a white card in a brand section.',
@@ -384,6 +411,7 @@ export default defineAspect({
     // the ink's formula reads them instead of copying theirs.
     ...property("_color-dark", { initial: "0" }),
     ...property("_color-fill-y", { initial: "1" }),
+    ...property("_color-reach", { initial: "1" }),
     // The accent's gamut and lift, worked out here once with its hue, for every element.
     ":root": {
       "--_color-hue": ACCENT_HUE,
@@ -392,20 +420,19 @@ export default defineAspect({
       "--_color-accent-gamut-curve": OWN.curve,
       "--_color-accent-lift": OWN.lift,
     },
-    // How a hue's chroma lifts its luminance, taken where its colors are most
-    // vivid for their lightness, sRGB's edge toward black (`--_color-gamut-dark`),
-    // whatever the colors' chroma and tone: the accent's on :root, a value's
-    // color on its element. With the colors' own chroma per lightness at
-    // their tone instead, a dark tone's inks fell under their floors.
-    ":root, [data-color]": {
-      "--_color-gamut-hue": "var(--_color-hue)",
-      "--_color-lift": hueLift(OWN.dark, "var(--_color-cos)", "var(--_color-sin)"),
-    },
+    // The hue: the accent's on :root, a value's color on its element.
+    ":root, [data-color]": { "--_color-gamut-hue": "var(--_color-hue)" },
     // Where its chroma stays inside sRGB at that hue, a surface's at its
     // pigment's (below, after a color's, so a colored surface takes it).
     ":root, [data-color], [data-surface]": {
       "--_color-cos": "cos(var(--_color-gamut-hue) * 1deg)",
       "--_color-sin": "sin(var(--_color-gamut-hue) * 1deg)",
+      // How the hue's chroma lifts its luminance, taken where its colors are
+      // most vivid for their lightness, sRGB's edge toward black
+      // (`--_color-gamut-dark`), whatever the colors' chroma and tone. With
+      // the colors' own chroma per lightness at their tone instead, a dark
+      // tone's inks fell under their floors.
+      "--_color-lift": hueLift(OWN.dark, "var(--_color-cos)", "var(--_color-sin)"),
       ...Object.fromEntries(Object.entries(HUE_GAMUT).map(([name, css]) => [`--_color-gamut-${name}`, css])),
       ...Object.fromEntries(CUSP.map((name, index) => [`--${name}`, cusp[index]!])),
     },
@@ -425,6 +452,11 @@ export default defineAspect({
       "--_surface-taper-curve": `calc((1 - var(--_color-neutral)) * ${OWN.curve})`,
       "--_surface-anchor": `calc(var(--_surface-ground) + var(--_color-strength) * (${TONE} - var(--_surface-ground)))`,
       "--_surface-follow": `calc(1 + var(--_color-strength) * (${SCALE} - 1))`,
+      // A solid color's fill stays on its text's side: as light as white text
+      // reads on, or, where the colors take dark text, never that dark.
+      "--_color-limit": `calc(${LIMIT_N} - ${OWN.lift} * ${inkChroma(LIMIT_N, OWN)})`,
+      "--_surface-lightest": `calc(var(--_color-limit) + 9 * (1 - ${SOLID} * (1 - ${DARK_TEXT})))`,
+      "--_surface-darkest": `calc(${SOLID} * ${DARK_TEXT} * (var(--_color-limit) + ${LIMIT_GAP}))`,
       // A color's tone on the page plane, moved by its share of how far the neutral here is from the ground.
       "--_color-plane": `calc(${TONE} + ${SCALE} * (var(--_surface-n) - var(--_surface-ground)))`,
       // The fill colored ink keeps its contrast on, and the side it takes
@@ -432,11 +464,12 @@ export default defineAspect({
       // disagree, worked out on every frame where it's placed.
       "--_color-fill-y": "var(--_surface-y-ink)",
       "--_color-dark": "var(--_surface-light)",
+      "--_color-reach": "var(--_surface-reach)",
       // The accent where each element is, for what takes it without a color
       // of its own: native controls (inherited) and outlines (on every element),
       // at 3:1 on the fill.
       "--_color-accent-tone": toneLevel(ACCENT),
-      "--_color-accent-n": inkLevel(FILL_Y, MARK_RATIO, "var(--_color-dark)", "var(--_color-accent-tone)"),
+      "--_color-accent-n": inkLevel(FILL_Y, `(${MARK_RATIO} * ${REACH})`, "var(--_color-dark)", "var(--_color-accent-tone)"),
       "--_color-accent-c": inkChroma("var(--_color-accent-n)", ACCENT),
       "--_color-accent": ink("var(--_color-accent-n)", "var(--_color-accent-c)", ACCENT, ACCENT_HUE),
       "accent-color": "var(--_color-accent)",
@@ -446,8 +479,9 @@ export default defineAspect({
     // accent at 3:1 on its parent's fill, whatever its color.
     "[data-surface]": {
       "--_color-gamut-hue": "var(--_surface-hue)",
-      "--_color-ring-dark": darkOn("var(--_surface-luminance-parent)"),
-      "--_color-ring-n": inkLevel("var(--_surface-luminance-parent)", MARK_RATIO, "var(--_color-ring-dark)", "var(--_color-accent-tone)"),
+      "--_color-ring-dark": lightSide(AROUND_Y, SWITCH_AROUND),
+      "--_color-ring-ratio": `calc(${MARK_RATIO} * ${reach(AROUND_Y, "var(--_color-ring-dark)")})`,
+      "--_color-ring-n": inkLevel(AROUND_Y, "var(--_color-ring-ratio)", "var(--_color-ring-dark)", "var(--_color-accent-tone)"),
       "--_color-ring-c": inkChroma("var(--_color-ring-n)", ACCENT),
       "outline-color": ink("var(--_color-ring-n)", "var(--_color-ring-c)", ACCENT, ACCENT_HUE),
     },
@@ -457,7 +491,7 @@ export default defineAspect({
     "[data-color]": {
       "--_color-painted": PAINTED,
       "--_color-hue": hueOf("var(--_color-painted)"),
-      "--_color-ink-n": inkLevel(FILL_Y, `var(--_color-ratio, ${TEXT_RATIO})`, "var(--_color-dark)", toneLevel(OWN)),
+      "--_color-ink-n": inkLevel(FILL_Y, `(var(--_color-ratio, ${TEXT_RATIO}) * ${REACH})`, "var(--_color-dark)", toneLevel(OWN)),
       "--_color-ink-c": inkChroma("var(--_color-ink-n)", OWN),
       "--_color-ink": paint(),
     },
@@ -480,7 +514,8 @@ export default defineAspect({
       // Off a surface, where the surface around lands, so its ink, which eases
       // as a color, eases once with it instead of after it on every frame.
       "--_color-fill-y": "var(--_surface-luminance)",
-      "--_color-dark": darkOn("var(--_surface-luminance)"),
+      "--_color-dark": lightSide(FILL_Y, SWITCH),
+      "--_color-reach": reach(FILL_Y, "var(--_color-dark)"),
       "--_surface-ink-kept": "var(--_color-ink)",
       "--_surface-ink-full": "var(--_surface-ink-kept)",
       "accent-color": "var(--_color-ink) !important",

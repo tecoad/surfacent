@@ -66,4 +66,6 @@ export interface Frame {
   readonly originX: number;
   readonly originY: number;
   readonly look: Look;
+  /** It asks how light what's behind it is (`Renderer.measured`), being on a page that's light (1) or dark (0). */
+  readonly asks: number | undefined;
 }

@@ -30,7 +30,7 @@ It's three things that work together:
 | --- | --- | --- |
 | `data-surface` | How it sits on what's below it, and how it moves | `raised`, `sunken`, `flat`, `hover:up` |
 | `data-color` | What color it is | `accent`, `red`, `green-tint` |
-| `data-material` | What it's made of | `glass`, `solid`, or one you name |
+| `data-material` | What it's made of | `glass`, `liquid`, `solid`, or one you name |
 | `data-corner` | How round it is | `concentric`, `1`, `pill` |
 | `data-density` | How much room a region takes | `tight`, `loose` |
 | `data-text` | What a piece of text is | `title`, `prose`, `caption-muted` |

@@ -123,7 +123,7 @@ test("every example in the texts is a value the lint takes without a word", () =
     ["the settings", [...settings, ...colorFields, ...rangeFields, ...lightFields].map((entry) => entry.description).join("\n")],
   ];
   // The material the texts name in their `@plugin` block, as the fixture's does.
-  const own = aspectsFor({ "material-ice-blur": 2 });
+  const own = aspectsFor({ "material-fog-blur": 30 });
   let count = 0;
   for (const [name, text] of texts) {
     for (const [, key, value] of text.matchAll(/data-(surface|color|material|corner|density|text)="([^"]*)"/g)) {
@@ -306,7 +306,7 @@ test("D14: a surface's ink is found on every frame for the fill painted then; ne
   assert.ok(limits.length < painted.length, "Painted for you lists the limits left");
   assert.match(limits, /resting ghost[^\n]*about 200ms[^\n]*1\.00:1[^\n]*muted and faint/);
   assert.match(limits, /`data-color`[^\n]*marks?[^\n]*for about a frame|`data-color`[^\n]*for about a frame[^\n]*marks?/);
-  for (const part of [/solid colored ghost[^\n]*4\.40:1/, /new dimmer[^\n]*1\.65:1/, /ring[^\n]*2\.43:1/, /new color behind a prefix[^\n]*4\.22:1[^\n]*2\.96:1/, /leave sRGB[^\n]*0\.045/, /`surface-step` 0\.15/, /press on flat or a ghost[^\n]*shallow recess/]) {
+  for (const part of [/new dimmer[^\n]*1\.65:1/, /ring[^\n]*2\.43:1/, /leave sRGB[^\n]*0\.045/, /`surface-step` 0\.15/, /press on flat or a ghost[^\n]*shallow recess/]) {
     assert.match(limits, part);
   }
   for (const [name, text] of [
@@ -347,6 +347,17 @@ test("ink: the threshold is where contrast turns, not Ariakit's lightness", () =
     ["the surface's texts", SURFACE],
   ] as const) {
     assert.ok(text.includes(String(LIGHT_FILL_L)), `${name}: the ground below which the page is dark`);
+  }
+});
+
+test("text on a solid color: white, or dark past a tone of 0.7, and nothing the element does changes it", () => {
+  for (const [name, text] of [
+    ["AGENTS.md", section(AGENTS, "### Color")],
+    ["the color's notes", notes("color")],
+    ["color-tone's description", described("color-tone")],
+  ] as const) {
+    assert.match(text, /white[^.]*(?:up to|past)[^.]*0\.7|white, or dark[^.]*past 0\.7/, name);
+    assert.doesNotMatch(text, /takes the ink, dark or white|accent has dark text/, name);
   }
 });
 
@@ -518,8 +529,8 @@ test("the numbers the texts quote are the ones measured: the badge's least contr
   // X1: the badge dips to 4.5823:1 at dimmer 49.3215, not 4.67:1 or 4.585:1: a sampled least is no bound, so it's rounded down.
   assert.doesNotMatch(AGENTS, /4\.67:1|4\.585:1/);
   assert.match(section(AGENTS, "### Color"), /status badge[^\n]*4\.58:1 or more, its least near dimmer 49\.32/);
-  // A primary button's ring in a raised red card: 3.1367:1 at least.
-  assert.match(section(AGENTS, "## Painted for you"), /ring in a raised red card keeps 3\.13:1 or more/);
+  // A primary button's ring in a raised red card: 3.1492:1 at least.
+  assert.match(section(AGENTS, "## Painted for you"), /ring in a raised red card keeps 3\.14:1 or more/);
   // A red checkbox on the page is compared with red text on the page, not with red text in a raised card.
   assert.doesNotMatch(AGENTS, /where red text has 0\.050, 0\.025, 0 and 0\.079/);
   assert.match(section(AGENTS, "### Color"), /checkbox on the page[^\n]*?red text on the page/);
@@ -623,8 +634,8 @@ test("the lint reads attributes as the runtime does, and points out only a :visi
 test("glass: what the texts say of its settings, its level and its import is what the code does", () => {
   const material = section(AGENTS, "### Material");
   // The settings a material an app names can have.
-  const ice = aspectsFor({ "material-ice-blur": 2, "material-ice-clarity": 1, "material-ice-bend": 1 }).find((aspect) => aspect.key === "material")!;
-  const parts = ice.settings.filter((setting) => setting.key.startsWith("material-ice-")).map((setting) => setting.key.slice("material-ice-".length));
+  const fog = aspectsFor({ "material-fog-blur": 30, "material-fog-clarity": 1, "material-fog-bend": 1 }).find((aspect) => aspect.key === "material")!;
+  const parts = fog.settings.filter((setting) => setting.key.startsWith("material-fog-")).map((setting) => setting.key.slice("material-fog-".length));
   assert.deepEqual(parts.toSorted(), ["bend", "blur", "clarity"]);
   for (const part of parts) {
     assert.match(material, new RegExp(`three settings[^.]*\`${part}\``), part);

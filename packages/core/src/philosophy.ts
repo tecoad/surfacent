@@ -27,7 +27,7 @@ You get candidates from one page: elements that still carry classes an aspect re
 - text: pick the role by what the text is, then its ink (-muted, -faint) by how much it should stand out: "caption-muted", or "muted" alone to keep the role around it.
 - density: set it on regions (a toolbar, a sidebar, a form), never on each control inside them.
 - color: only for meaning: the accent for the main action, hues for status. Never decoration.
-- material: glass only on what floats over content that moves or shows under it (a sticky header, a toolbar over a map or a photo, a menu), beside its position. Never on a card on a plain page, where nothing shows through.
+- material: glass only on what floats over content that moves or shows under it (a sticky header, a toolbar over a map or a photo, a menu), liquid on a few controls over a picture or a video, beside its position. Never on a card on a plain page, where nothing shows through.
 - corner: concentric on a shape inside a rounded one (a button in a card, a field, a tab in its list), a radius of its own only where a shape starts a tree (a card on the page, a dialog). An element without data-corner has no radius from surfacent.
 - Keep each reason to one line: what the element is, and why these intents fit it.
 

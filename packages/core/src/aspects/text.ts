@@ -153,9 +153,8 @@ function inkColor(share: string, ratio: string): string {
   return `color(from var(--_surface-ink-full) srgb r g b / calc(alpha * min(1, max(${share}, ${lighter} * ${up} + (1 - ${lighter}) * ${down}))))`;
 }
 
-/** The floor of an element's ink, as a ratio. */
-const FLOOR = `var(--_text-floor) * ${FLOOR_MARGIN}`;
-const FAINT = String(Number((INKS.faint!.floor * FLOOR_MARGIN).toFixed(4)));
+/** The floor of an element's ink, as a ratio: over a sheet, as much less as the full ink has there. */
+const floor = (of: string | number) => `${of} * ${FLOOR_MARGIN} * var(--_surface-reach)`;
 
 /** A role's size at a density's text scale: the scale, rounded to whole pixels. */
 const roleSize = (scale: string) => `round(var(--config-text-size) * pow(var(--config-text-hierarchy), var(--_text-step)) * ${scale}, 1px)`;
@@ -328,9 +327,9 @@ export default defineAspect({
     // prefixed values, it's the role and ink around it until one applies.
     [S]: {
       ...type(" !important"),
-      color: `${inkColor("var(--_text-ink)", FLOOR)} !important`,
+      color: `${inkColor("var(--_text-ink)", floor("var(--_text-floor)"))} !important`,
     },
     // Placeholders take the faint ink where they are, at its floor.
-    "::placeholder": { color: inkColor(String(INKS.faint!.share), FAINT) },
+    "::placeholder": { color: inkColor(String(INKS.faint!.share), floor(INKS.faint!.floor)) },
   }),
 });

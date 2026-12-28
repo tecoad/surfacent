@@ -1,8 +1,9 @@
 /**
  * The shaders. The glass is one pass: the page behind a sheet, bent along its
- * edge, softened, held to the tone the sheet promised, and lit. The optics
- * follow Apple's (QuartzCore's `glassBackground`), as documented by ktiays in
- * IPR (MIT, github.com/ktiays/IPR). Distances are CSS pixels, negative inside.
+ * edge, softened, toned, held to the tone the sheet promised, and lit. All but
+ * that promise follows Apple's (QuartzCore's `glassBackground` and the
+ * highlight over it), as documented by ktiays in IPR (MIT,
+ * github.com/ktiays/IPR). Distances are CSS pixels, negative inside.
  */
 
 /** One rectangle, given in the target's pixels. */
@@ -103,10 +104,16 @@ uniform vec4 uRadii;
 uniform float uLean;
 uniform vec2 uInner;
 uniform vec4 uOuter;
-uniform vec4 uSoft;
+uniform vec4 uBlur;
+uniform vec4 uFrost;
+uniform vec4 uFace;
+uniform vec2 uRange;
+uniform vec4 uBleed;
 uniform vec4 uFill;
-uniform vec2 uPromise;
-uniform vec4 uLit;
+uniform vec3 uPromise;
+uniform vec2 uRim;
+uniform vec3 uLit;
+uniform vec3 uGlint;
 uniform float uShown;
 
 out vec4 color;
@@ -146,24 +153,62 @@ float bend(float depth, vec2 ray) {
   return ray.x * (1.0 - sqrt((2.0 - s) * s));
 }
 
-// How soft it is at a distance from the edge: less towards one that bends, where it shows what's right behind it.
+// How soft it is at a distance from the edge: less towards it, more past it.
 float softness(float distance) {
-  float share = mix(1.0, 0.5, unit((distance + uSoft.y) / max(uSoft.y - 1.0, 1e-3))) - 0.38 * unit(distance + 1.0);
-  if (distance >= 0.0) share += 0.18;
-  return uSoft.x * mix(1.0, share, uSoft.z);
+  float share = mix(uBlur.z, uBlur.w, unit((distance + uBlur.y) / max(uBlur.y - 1.0, 1e-3)));
+  share += (0.5 - uBlur.w) * unit(distance + 1.0);
+  if (distance >= 0.0) share += 0.5;
+  return uBlur.x * share;
 }
 
-vec3 vivid(vec3 c) { return mix(vec3(dot(c, LUMA)), c, uSoft.w); }
+// Black and white become the ones given, with everything between them, as vivid as told.
+vec3 toned(vec3 c, float white, float black, float vivid) {
+  return dot(c, LUMA) * (white - black - vivid) + vivid * c + black;
+}
+vec3 tone(vec3 c) {
+  float luma = dot(c, LUMA);
+  float scale = unit(1.0 - luma * (1.0 - uRange.x));
+  c = mix(vec3(scale * luma), scale * c, 1.0 + 0.3 * (1.0 - scale));
+  return mix(toned(c, uFace.x, uFace.y, uFace.z), vec3(1.0), uFace.w);
+}
+
+// How much of a soft edge is behind a point this many blurs away from it.
+float falloff(float z) {
+  z = clamp(z, -2.0, 2.0);
+  float s = z * z;
+  return unit(0.5 + z * ((((-0.0005269 * s + 0.0076296) * s - 0.0482727) * s + 0.1836938) * s - 0.565899));
+}
 
 vec3 through(vec2 p, vec3 shape) {
   float inner = bend(-shape.x, uInner);
   vec3 c = page(p + inner * shape.yz, softness(shape.x + inner));
+  if (uFrost.w > 0.0) {
+    // Not bent and softer, over the bent one: it evens out what's darker than it on a dark sheet, lighter on a light one.
+    vec3 soft = page(p, uFrost.x);
+    c = uFrost.z * max(c, soft) + uFrost.y * min(c, soft) + (1.0 - uFrost.y - uFrost.z) * c;
+    c = mix(c, soft, uFrost.w);
+  }
   float edge = uOuter.z * unit(shape.x + 1.0);
   if (edge > 0.0) {
     float outer = bend(-shape.x, uOuter.xy);
     c = mix(c, page(p + outer * shape.yz, softness(shape.x + outer)), edge);
   }
-  return clamp(vivid(c), 0.0, 1.0);
+  c = tone(c);
+  if (uBleed.z > 0.0) {
+    // What's beyond the edge shows in a large sheet, all along it.
+    vec3 beyond = page(p + bend(-shape.x, uBleed.xx) * shape.yz, uBleed.y);
+    beyond = toned(beyond, mix(0.5, 1.0, uBleed.w), mix(0.125, 0.9, uBleed.w), mix(1.0, 1.2, uBleed.w));
+    float luma = unit(dot(c, LUMA));
+    float amount = mix(1.0 - luma, luma, uBleed.w);
+    amount *= amount;
+    c = mix(c, beyond, amount * amount * uBleed.z);
+  }
+  if (uOuter.w > 0.0) {
+    // A soft shade inside the edge, thicker at the top.
+    float d = field(p - vec2(0.0, 8.0)).x / 5.0;
+    c *= 1.0 - uOuter.w * unit(falloff(d * 0.70710678) - falloff((d + 0.8) * 0.70710678));
+  }
+  return clamp(c + uRange.y, 0.0, 1.0);
 }
 
 // ---- The tone it promised ----
@@ -171,24 +216,35 @@ vec3 through(vec2 p, vec3 shape) {
 vec3 decoded(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 vec3 encoded(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 
+// A color, linear, at another luminance: as vivid as it was, and past what sRGB has of it, with white.
+vec3 at(vec3 light, float y, float target) {
+  light = max(light, vec3(1e-5));
+  vec3 c = light * min(target / max(y, 1e-5), 1.0 / max(light.r, max(light.g, light.b)));
+  float now = dot(c, LUMA);
+  return mix(c, vec3(1.0), unit((target - now) / max(1.0 - now, 1e-4)));
+}
+
 /**
  * Holds each point to the tone every ink on the sheet was found for: black
- * behind a light fill, and white behind a dark one, land on it exactly, and
- * what's already on its good side passes almost as it is. One opacity for the
+ * behind a light sheet, and white behind a dark one, land on it exactly, and
+ * what's within most of the way there passes as it is. One opacity for the
  * whole sheet has to be the one for its worst point; here each has its own.
  */
+const float FREE = 0.92;
 vec3 kept(vec3 c) {
   vec3 light = decoded(c);
   float y = dot(light, LUMA);
-  float fill = encoded(vec3(dot(decoded(uFill.rgb), LUMA))).x;
   bool up = uPromise.y > 0.5;
-  // How far a point is from the good end, the farthest one can be, and how far it may be.
+  // How far a point is from the good end, and how far it may be.
   float from = up ? 1.0 - encoded(vec3(y)).x : encoded(vec3(y)).x;
-  float most = up ? 1.0 - uFill.a * fill : uFill.a * fill + 1.0 - uFill.a;
   float limit = up ? 1.0 - uPromise.x : uPromise.x;
-  float to = from / (1.0 + from * max(0.0, 1.0 / max(limit, 1e-4) - 1.0 / max(most, 1e-4)));
+  float free = FREE * limit;
+  float past = max(0.0, from - free);
+  float to = from - past + past / (1.0 + past * max(0.0, 1.0 / max(limit - free, 1e-4) - 1.0 / max(uPromise.z - free, 1e-4)));
+  to = min(to, limit);
+  if (to >= from) return c;
   float target = decoded(vec3(up ? 1.0 - to : to)).x;
-  return clamp(encoded(up ? mix(light, vec3(1.0), unit((target - y) / max(1.0 - y, 1e-4))) : light * (target / max(y, 1e-5))), 0.0, 1.0);
+  return encoded(at(light, y, target));
 }
 
 // What light adds inside the sheet stops at the same tone.
@@ -196,25 +252,28 @@ vec3 held(vec3 c) {
   vec3 light = decoded(c);
   float y = dot(light, LUMA);
   float limit = decoded(vec3(uPromise.x)).x;
-  if (uPromise.y > 0.5) return y < limit ? encoded(mix(light, vec3(1.0), (limit - y) / max(1.0 - y, 1e-4))) : c;
-  return y > limit ? encoded(light * (limit / y)) : c;
+  if (uPromise.y > 0.5) return y < limit ? encoded(at(light, y, limit)) : c;
+  return y > limit ? encoded(at(light, y, limit)) : c;
 }
 
 // ---- The light on its edge ----
 
-// A lit band along the edge that faces the light, as wide as its height.
+// A light's strength from its coverage: the amount, where that's half.
+float shine(float value, float amount) { return value / ((1.0 - value) * (1.0 / amount - 2.0) + 1.0); }
+
+// A lit band along the top (up 1) or the bottom (-1), as wide as its height.
 float lobe(float depth, float height, float cosine, float facing) {
   return unit(depth / uPixel + 0.5) * unit((height - depth) / uPixel + 0.5) * unit((facing - cosine) / (1.0 - cosine));
 }
 
-// The hairline just outside it, on the sides the light passes by.
+// The dark hairline just outside it, strongest on its left and right: a pixel of the display, and more of one on a finer display.
 float rim(float distance, vec2 normal) {
-  const float COSINE = -0.27564;
-  float across = dot(normal, vec2(-uLit.y, uLit.x));
-  vec2 lobes = clamp((vec2(across, -across) - COSINE) / (1.0 - COSINE), 0.0, 1.0);
-  return uLit.w * (lobes.x + lobes.y) * unit(0.5 + distance / uPixel) * unit(2.1 - distance / uPixel);
+  float wide = uPixel < 0.5 ? 1.6 : 1.0;
+  vec2 lobes = clamp((vec2(normal.x, -normal.x) - uRim.x) / (1.0 - uRim.x), 0.0, 1.0);
+  lobes *= unit(0.5 + distance / uPixel) * unit(wide + 0.5 - distance / uPixel);
+  return uRim.y * (shine(lobes.x, 0.4) + shine(lobes.y, 0.4));
 }
-vec3 deepen(vec3 c, float hairline) { return c * (1.0 - 0.3 * hairline * (3.0 - 2.0 * c)); }
+vec3 deepen(vec3 c, float hairline) { return c * (1.0 - (uPixel < 0.5 ? 0.3 : 0.25) * hairline * (3.0 - 2.0 * c)); }
 
 void main() {
   vec2 p = gl_FragCoord.xy * uFragment.xy + uFragment.zw;
@@ -231,30 +290,28 @@ void main() {
     vec3 c = deepen(result.rgb, hairline);
     if (result.a < 1.0) {
       behind = page(p, 0.0);
-      c += deepen(mix(behind, min(vivid(behind), behind), hairline), hairline) * (1.0 - result.a);
+      c += deepen(mix(behind, min(tone(behind), behind), hairline), hairline) * (1.0 - result.a);
     }
     float a = result.a + (1.0 - result.a) * unit(hairline);
     result = vec4(c - (1.0 - a) * behind, a);
   }
 
-  if (uLit.w > 0.0 && distance < uPixel) {
+  if (uLit.z > 0.0 && distance < uPixel) {
     float wide = 0.0;
     float line = 0.0;
     for (float up = -1.0; up < 2.0; up += 2.0) {
-      float facing = dot(shape.yz, uLit.xy) * up;
-      float given = up > 0.0 ? 1.0 : uLit.z;
+      float facing = shape.z * up;
       float inwards = unit(-distance);
-      line += given * lobe(-distance, 1.0, 0.17365, facing) * (inwards < 1.0 ? 1.0 - 0.75 * inwards : 0.0);
-      float band = lobe(-distance, 8.0, 0.61566, facing) * (1.0 - unit(-distance / 8.0));
-      wide += given * band / ((1.0 - band) * 11.3333 + 1.0);
+      line += lobe(-distance, 1.0, uLit.x, facing) * (inwards < 1.0 ? 1.0 - 0.75 * inwards : 0.0);
+      wide += shine(lobe(-distance, 8.0, uLit.y, facing) * (1.0 - unit(-distance / 8.0)), 0.075);
     }
     // It brightens what's there and deepens its color, rather than laying white over it.
     float luma = dot(result.rgb, LUMA);
-    vec3 bright = clamp(1.3333 * (result.rgb - luma) + 1.2667 * luma + 0.2 * result.a, 0.0, result.a);
-    vec3 lit = mix(result.rgb, bright, unit(wide * uLit.w));
+    vec3 bright = clamp(uGlint.x * (result.rgb - luma) + uGlint.y * luma + uGlint.z * result.a, 0.0, result.a);
+    vec3 lit = mix(result.rgb, bright, unit(wide * uLit.z));
     // Only the line on the very edge, where nothing is read, may be past the tone it promised.
     if (distance < -uPixel) lit = held(lit);
-    result.rgb = mix(lit, bright, unit(line * uLit.w));
+    result.rgb = mix(lit, bright, unit(line * uLit.z));
   }
 
   color = clamp(result, 0.0, 1.0) * uShown;

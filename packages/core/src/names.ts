@@ -2,7 +2,7 @@ import type { Aspect, AspectSetting, AspectValue } from "./types.ts";
 
 // Values an app names itself, for an aspect that takes them (`named`): a
 // material of its own, by the settings it changes from the one it's like.
-// `material-ice-blur: 2` in the `@plugin` block names the material ice, which
+// `material-fog-blur: 30` in the `@plugin` block names the material fog, which
 // is glass but for its blur. There's no list to keep: a name exists while the
 // block has a setting of it.
 
@@ -15,7 +15,7 @@ function settingsLike({ key, named, settings }: Aspect): [part: string, setting:
   return settings.filter((setting) => setting.key.startsWith(start)).map((setting) => [setting.key.slice(start.length), setting]);
 }
 
-/** `thick-ice` as the toolbar shows it: "Thick ice". */
+/** `thick-fog` as the toolbar shows it: "Thick fog". */
 const label = (name: string) => `${name[0]!.toUpperCase()}${name.slice(1).replaceAll("-", " ")}`;
 
 /** Whether an app could name `word`: well formed, and not one of the aspect's own values. */
@@ -23,12 +23,12 @@ export function canName(aspect: Aspect, word: string): boolean {
   return aspect.named !== undefined && NAME.test(word) && !aspect.values.some(({ value }) => value === word);
 }
 
-/** The option that would name `word`: `material-ice-clarity`. */
+/** The option that would name `word`: `material-fog-clarity`. */
 export function namingOption(aspect: Aspect, word: string): string {
   return `${aspect.key}-${word}-${settingsLike(aspect)[0]![0]}`;
 }
 
-/** The setting a key is of a value the app names, like the one of the value it's like, or undefined: `material-ice-blur` is ice's blur. */
+/** The setting a key is of a value the app names, like the one of the value it's like, or undefined: `material-fog-blur` is fog's blur. */
 export function namedSetting(aspect: Aspect, key: string): { name: string; setting: AspectSetting } | undefined {
   if (aspect.named === undefined || !key.startsWith(`${aspect.key}-`)) return undefined;
   const rest = key.slice(aspect.key.length + 1);

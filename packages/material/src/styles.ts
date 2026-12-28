@@ -7,6 +7,9 @@ export const OURS = "surfacent-sheet";
 /** On an element whose sheet is drawn: its CSS leaves the fill, the filter and the light to the drawing. */
 export const DRAWN = "data-surfacent-drawn";
 
+/** On a small one that is as light, or as dark, as what's behind it, on a page that is the other way round. */
+export const TURNED = "data-surfacent-turned";
+
 /** Whether a node is one this added. */
 export const isOurs = (node: Node): boolean => node instanceof Element && node.closest(OURS) !== null;
 
@@ -30,10 +33,17 @@ ${OURS} > i { --_surface-edge: ${SHEET_EDGE}; inset: 0; border-radius: inherit; 
 }
 `;
 
+/** From the darkest ground to the lightest. A sheet that turned has the ground of a page as light as this one is dark. */
+const RANGE = "(var(--config-surface-ground-max) - var(--config-surface-ground-min))";
+
 /** Outside any layer, so it wins over the plugin's, which is in `base`. On paper the CSS draws every sheet. */
 export const pageCss = `
 @media screen {
   [${DRAWN}] { --_material-fill: transparent; --_material-filter: none; }
+  [${TURNED}]:not([${TURNED}] *) {
+    --_surface-ground: calc(var(--config-surface-ground-max) - ${RANGE} * var(--config-surface-dimmer) / 100);
+    --_surface-turn: calc(${RANGE} * (1 - var(--config-surface-dimmer) / 50));
+  }
   [${DRAWN}]::before { --_surface-rim: transparent; --_surface-line: 0; --_surface-lip: transparent; }
 }
 ${layerCss}`;

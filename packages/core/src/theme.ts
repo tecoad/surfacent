@@ -16,6 +16,9 @@ export const PAINT = "--config-paint";
 /** The page's ground tone now, from the ground settings and the dimmer. Internal: the toolbar reads it to keep `dark` in step. */
 export const GROUND = "--_surface-ground";
 
+/** The pigment of the page and of whatever has no color of its own (`--_surface-pigment`): a color's is its hue. */
+export const NEUTRAL_ID = -1;
+
 /** A dark theme set the usual way, a `dark` class or `data-theme="dark"` on <html>: the dimmer at 0. */
 export const DARK_SELECTOR = ':root:where(.dark, [data-theme="dark"])';
 

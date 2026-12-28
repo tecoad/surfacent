@@ -54,15 +54,15 @@ for (const namespace of strictTheme) {
  *   surface-ground-min: 0.17;
  *   surface-ground-max: 0.97;
  *   surface-step: 0.03;
- *   material-ice-clarity: 1;
+ *   material-fog-clarity: 0.4;
  *   strict: 1;
  * }
  * ```
  *
  * Settings become CSS variables on :root (`--config-surface-step`), so the
  * toolbar can preview changes live before writing them back to this block. A
- * setting of a value the block names (`material-ice-clarity`) makes it one of
- * the attribute's words (`data-material="ice"`).
+ * setting of a value the block names (`material-fog-clarity`) makes it one of
+ * the attribute's words (`data-material="fog"`).
  * `strict: 1` turns off Tailwind's scales that the aspects replace (colors,
  * radii, text sizes, shadows), so their classes can't come back. `prefix: tw`
  * repeats the import's `prefix(tw)`, which a plugin can't see, so density

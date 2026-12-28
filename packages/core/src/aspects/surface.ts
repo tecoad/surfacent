@@ -3,7 +3,7 @@ import { defineAspect, easesVariable, keptColor } from "../define.ts";
 import { away, fade, HIGHLIGHT, INK_ON_DARK_L, INK_ON_LIGHT_L, layers, LINE, LINE_ALPHA, LIP, RIM } from "../edge.ts";
 import { restToken, withRest } from "../syntax.ts";
 import { ENCODED_GAP, insideCss, SRGB } from "../gamut.ts";
-import { CONES, DARK_SELECTOR, DIMMER, LIGHT_FILL_L, LIGHT_FILL_Y, luminance, PAINT } from "../theme.ts";
+import { CONES, DARK_SELECTOR, DIMMER, LIGHT_FILL_L, LIGHT_FILL_Y, luminance, NEUTRAL_ID, PAINT } from "../theme.ts";
 import type { AspectValue, CssRules, ParsedValue } from "../types.ts";
 
 // A surface has two parts. Its position (flat, raised, sunken, ground) is
@@ -30,7 +30,7 @@ const VISIBLE_L_FLOOR = 0.13;
 // little of it away. Black or white still reach 4.58:1 on any fill. Near the
 // switch between the two inks (edge.ts), where neither keeps it, the ink moves
 // toward black or white until it does.
-export const INK_RATIO = 4.68;
+const INK_RATIO = 4.68;
 // The ink is found on every frame for what's painted then, so it can change
 // side only where the fill crosses the switch, and black or white keep 4.58:1
 // there. A move doesn't take it across: it takes the fill toward the switch
@@ -105,11 +105,12 @@ const MOTIONS = [
  * them too, whatever its pigment. The color aspect brings the others and
  * derives from the number what every pigment is: its hue and chroma
  * (`--_surface-hue`, `--_surface-chroma`), their tapers, its tone on the page
- * plane (`--_surface-anchor`) and how much a level moves it
- * (`--_surface-follow`, a share of Step). What light does to a surface,
+ * plane (`--_surface-anchor`), how much a level moves it
+ * (`--_surface-follow`, a share of Step) and how light and how dark it gets
+ * (`--_surface-lightest` and `-darkest`). What light does to a surface,
  * whether it stops there or goes through, is its material (material.ts).
  */
-export const NEUTRAL = { id: -1, taperLight: 0.46, taperDark: 0.168 } as const;
+export const NEUTRAL = { id: NEUTRAL_ID, taperLight: 0.46, taperDark: 0.168 } as const;
 
 /**
  * A surface's pigment without a color of its own: its parent's, or the
@@ -124,23 +125,37 @@ const samePigment = (a: string, b: string) => `max(0, 1 - max(${a} - ${b}, ${b} 
 const levelDelta = (base: string) =>
   `calc(var(--_surface-dz) * var(--config-surface-step) + max(0, ${VISIBLE_L_FLOOR} - ${base}) * clamp(0, var(--_surface-dz) * 1000, 1))`;
 
-// 1 when the parent has the same pigment.
+/** The share of its distance a move travels without `/`, so every element moves alike: 60% of a level. */
+const SHARE = 60;
+
+/** How far `levels` take the pigment's tone. */
+const rise = (levels: string | number) => `${levels} * var(--_surface-follow) * var(--config-surface-step)`;
+
+// Where an element starts from: its parent, or the page plane for ground
+// (`--_surface-from-ground` 1), where the ground tone and elevation 0 are. A
+// sheet that turns light or dark with what's behind it (surfacent/material)
+// starts as much lighter or darker (`--_surface-turn`) as the page would be.
+const FROM_GROUND = "var(--_surface-from-ground)";
+const TURN = "var(--_surface-turn)";
+const N_FROM = `calc((1 - ${FROM_GROUND}) * (var(--_surface-n-parent) + ${TURN}) + ${FROM_GROUND} * var(--_surface-ground))`;
+
+// 1 when it starts from a parent of the same pigment.
 const SAME_PIGMENT = "var(--_surface-same)";
 // What the element starts from before its own level: on the same pigment,
 // the parent's tone; where the pigment changes, the new one's tone in the
 // parent's light (its page-plane tone, moved by its share of how far the
-// neutral there is from the ground).
-const BASE_L = `calc(${SAME_PIGMENT} * var(--_surface-l-parent) + (1 - ${SAME_PIGMENT}) * (var(--_surface-anchor) + var(--_surface-follow) * (var(--_surface-n-parent) - var(--_surface-ground))))`;
+// neutral there is from the ground), or from the ground its page-plane tone.
+// A pigment that only gets so light starts a level and a move under that, so
+// what's raised on it and pointed at still lightens.
+const BASE_L = `calc(${SAME_PIGMENT} * (var(--_surface-l-parent) + ${TURN}) + (1 - ${SAME_PIGMENT}) * min(var(--_surface-anchor) + var(--_surface-follow) * (${N_FROM} - var(--_surface-ground)), var(--_surface-lightest) - ${rise(1 + SHARE / 100)}))`;
 
-/** Where a surface's tone heads: its base, moved by its level. */
-const SURFACE_L_TARGET = "clamp(0, calc(var(--_surface-base) + var(--_surface-delta)), 1)";
-
-// Where an element starts from: its parent, or the page plane for ground
-// (`--_surface-from-ground` 1), where the ground tone and elevation 0 are.
-const FROM_GROUND = "var(--_surface-from-ground)";
-/** `parent`, or `page` from the ground. */
-const from = (parent: string, page: string) => `calc((1 - ${FROM_GROUND}) * ${parent} + ${FROM_GROUND} * ${page})`;
-const N_FROM = from("var(--_surface-n-parent)", "var(--_surface-ground)");
+/**
+ * Where a surface's tone heads: its base, moved by its level, as light and as
+ * dark as its pigment gets. At rest it stops a move under the lightest, or on
+ * its base where a parent of its pigment is past that, pointed at, and a move
+ * goes on from there.
+ */
+const SURFACE_L_TARGET = `clamp(var(--_surface-darkest), min(var(--_surface-base) + var(--_surface-delta), max(var(--_surface-base), var(--_surface-lightest) - ${rise(SHARE / 100)}) + ${rise("var(--_surface-dz-move)")}), min(1, var(--_surface-lightest)))`;
 
 /**
  * How much of its paint a surface shows, 0 or 1: all of it with a position or
@@ -215,9 +230,6 @@ const EASES = ["background-color", "color", "border-color", "box-shadow"];
 
 /** The positions that take steps, and the way each one goes. */
 const STEPPED: Record<string, number> = { raised: 1, sunken: -1 };
-
-/** The share of its distance a move travels without `/`, so every element moves alike: 60% of a level. */
-const SHARE = 60;
 
 const STEPS: AspectValue[] = [
   {
@@ -315,7 +327,7 @@ function inspect(element: Element): string[] {
 }
 
 /** A surface's tone at rest: where it is, without what a move does to it now. */
-const REST_L = "calc(var(--_surface-l-target) - var(--_surface-follow) * var(--_surface-dz-move) * var(--config-surface-step))";
+const REST_L = `calc(var(--_surface-l-target) - ${rise("var(--_surface-dz-move)")})`;
 
 /** The page's luminance, exact, worked out on :root: what's behind a surface that sits on the page. */
 const PAGE_Y = "var(--_surface-luminance-page)";
@@ -331,10 +343,23 @@ const chromaAt = (l: string) => `max(0, min(var(--_surface-chroma), ${insideCss(
 
 /**
  * 1 on a fill whose luminance `y` reads as light, which takes dark ink, 0 on
- * one that reads as dark: the side where an ink reaches more contrast on it.
- * One or the other, never between.
+ * one that reads as dark: the side where an ink reaches more contrast on it,
+ * or, over a sheet, the sheet's own (`at` is then where that ends). One or the
+ * other, never between.
  */
-export const lightSide = (y: string) => `max(0, sign(${y} - ${LIGHT_FILL_Y}))`;
+export const lightSide = (y: string, at: string | number = LIGHT_FILL_Y) => `max(0, sign(${y} - ${at}))`;
+
+/** The luminance past which what shows behind what sits on a surface reads as light, there and on its parent. */
+export const SWITCH = "var(--_surface-switch)";
+export const SWITCH_AROUND = "var(--_surface-switch-parent)";
+
+/**
+ * How much of the contrast that every solid fill has room for is left on a
+ * tone of luminance `y`, whose ink is dark where `light` is 1: all of it (1)
+ * but over a sheet, whose text keeps less. Every floor is kept in that measure.
+ */
+export const reach = (y: string, light: string) =>
+  `min(1, (${light} * (${y} + 0.05) / 0.05 + (1 - ${light}) * 1.05 / (${y} + 0.05)) / ${((LIGHT_FILL_Y + 0.05) / 0.05).toFixed(4)})`;
 
 // The browser composites a fill that fades in or out, or lets light through,
 // over what's behind it channel by channel, in sRGB's encoding: luminance
@@ -363,7 +388,7 @@ export const FILL_ENCODED = `(${WEIGHTS.map((weight, k) => `${weight} * var(--_s
 const CHROMA_SHOWN = "var(--_surface-c-shown)";
 
 /** What's behind it where it shows no paint: its parent's luminance, and that in sRGB's encoding. */
-const AROUND_Y = "var(--_surface-luminance-parent)";
+export const AROUND_Y = "var(--_surface-luminance-parent)";
 export const AROUND = "var(--_surface-around)";
 
 /** Of what's behind it and a fill, in sRGB's encoding, the one that leaves less contrast to the ink on the side it rests on. */
@@ -387,8 +412,8 @@ const tokens: Record<string, string> = {
   "--_surface-fill": "oklch(var(--_surface-l-now) var(--_surface-c) var(--_surface-hue))",
   // The tone of the fill that shows now: the one painted, or, while it fades
   // in or out, the tone it has where it's opaque, as its paint eases (from or
-  // to the one it has where it shows none, on its parent's level).
-  "--_surface-l-shown": `clamp(0, (var(--_surface-l-now) - (1 - ${SHOWN_NOW}) * (var(--_surface-l-target) - var(--_surface-follow) * var(--_surface-dz) * var(--config-surface-step))) / max(0.001, ${SHOWN_NOW}), 1)`,
+  // to the one it starts from, where it shows none).
+  "--_surface-l-shown": `clamp(0, (var(--_surface-l-now) - (1 - ${SHOWN_NOW}) * var(--_surface-base)) / max(0.001, ${SHOWN_NOW}), 1)`,
   "--_surface-c-shown": chromaAt("var(--_surface-l-shown)"),
   // Its cone responses, cubed, its luminance, exact, which its ink keeps its
   // contrast against, and its channels in sRGB's encoding.
@@ -436,7 +461,11 @@ const tokens: Record<string, string> = {
   // lands elsewhere; and the side that ink takes: what shows now reads as, or
   // the side of what's behind it at rest, which a move keeps its fill on.
   "--_surface-y-ink": `calc(${PLACED} * var(--_surface-luminance-now) + (1 - ${PLACED}) * var(--_surface-luminance))`,
-  "--_surface-light": `calc(${PLACED} * ${lightSide("var(--_surface-luminance-now)")} + (1 - ${PLACED}) * ${lightSide(AROUND_Y)})`,
+  "--_surface-light": `calc(${PLACED} * ${lightSide("var(--_surface-luminance-now)", SWITCH)} + (1 - ${PLACED}) * ${lightSide(AROUND_Y, SWITCH_AROUND)})`,
+  // Where that side ends: at the ink switch on a solid fill; on a part of a
+  // sheet, and on what fades in over one, where the sheet's does (material.ts).
+  "--_surface-switch": `calc(${SWITCH_AROUND} + ${ALPHA_NOW} * (1 - sign(var(--_surface-through))) * (${LIGHT_FILL_Y} - ${SWITCH_AROUND}))`,
+  "--_surface-reach": reach("var(--_surface-y-ink)", "var(--_surface-light)"),
   // Its ink on that side.
   "--_surface-ink-l": inkLevel("var(--_surface-y-ink)", "var(--_surface-light)"),
   "--_surface-ink-c": `max(0, min(var(--_surface-chroma) * 1.5, (1 - var(--_surface-ink-l)) * ${NEUTRAL.taperLight}, var(--_surface-ink-l) * ${NEUTRAL.taperDark}))`,
@@ -475,7 +504,7 @@ const tokens: Record<string, string> = {
   // whose fill, where a move takes it, is across the switch from what's behind
   // it at rest, while it moves and while its fill fades. Its ink changes side
   // where what shows does, where both keep 4.5:1, instead of easing across.
-  "--_surface-placed": `max(var(--_surface-position), sign(var(--_surface-position-now)), abs(var(--_surface-light-rest) - ${lightSide(AROUND_Y)}) * max(${SHOWN}, sign(${SHOWN_NOW})))`,
+  "--_surface-placed": `max(var(--_surface-position), sign(var(--_surface-position-now)), abs(var(--_surface-light-rest) - ${lightSide(AROUND_Y, SWITCH_AROUND)}) * max(${SHOWN}, sign(${SHOWN_NOW})))`,
   // Whether its shadows show, from its level, whatever moved it: above its
   // parent its top edge is lit and it casts (a raised surface; flat, sunken or
   // a ghost a move takes up), as far as its height, so pushed in it casts less
@@ -757,12 +786,16 @@ const surface = defineAspect({
     // 1 with a position, at rest or behind a prefix; 0 for a ghost.
     ...property("_surface-position", { inherits: false, initial: "0" }),
     ...property("_surface-from-ground", { inherits: false, initial: "0" }),
+    ...property("_surface-turn", { inherits: false, initial: "0" }),
     ...property("_surface-dz-rest", { inherits: false, initial: "0" }),
     ...property("_surface-dz-move", { inherits: false, initial: "0" }),
     ...property("_surface-n", { initial: "1" }),
     ...property("_surface-pigment", { initial: String(NEUTRAL.id) }),
     // How far a level moves its pigment's tone: a number, which the toolbar's check reads.
     ...property("_surface-follow", { initial: "1" }),
+    // How light and how dark its pigment gets: the neutral, as light and dark as its level.
+    ...property("_surface-lightest", { inherits: false, initial: "9" }),
+    ...property("_surface-darkest", { inherits: false, initial: "0" }),
     ...property("_surface-y", { inherits: false, initial: "1" }),
     ...property("_surface-y-rest", { inherits: false, initial: "1" }),
     ...Object.assign({}, ...CONES.map((_, index) => property(`_surface-cone-${index + 1}`, { inherits: false, initial: "1" }))),
@@ -782,6 +815,8 @@ const surface = defineAspect({
     ...property("_surface-luminance", { initial: "1" }),
     ...property("_surface-luminance-now", { initial: "1" }),
     ...property("_surface-encoded", { initial: "1" }),
+    ...property("_surface-switch", { initial: String(LIGHT_FILL_Y) }),
+    ...property("_surface-reach", { initial: "1" }),
     ...property("_surface-y-landed", { inherits: false, initial: "1" }),
     ...property("_surface-y-ink", { inherits: false, initial: "1" }),
     // The full ink a ghost keeps inside, which eases with its text.
@@ -816,6 +851,7 @@ const surface = defineAspect({
       // (gamut.ts).
       "--_surface-encoded-page": `calc(${encoded(PAGE_Y)} - ${ENCODED_GAP} * var(--_surface-c-rest) * var(--_surface-c-rest))`,
       "--_surface-encoded-parent": "var(--_surface-encoded-page)",
+      "--_surface-switch-parent": String(LIGHT_FILL_Y),
       "--_surface-n": "var(--_surface-ground)",
       "--_surface-z": "0",
       // The full ink, which text takes: the page's ink, until a surface or a color changes it.
@@ -845,6 +881,7 @@ const surface = defineAspect({
         "_surface-luminance-now": PAGE_Y,
         "_surface-encoded": "var(--_surface-encoded-page)",
         "_surface-through": "0",
+        "_surface-switch": String(LIGHT_FILL_Y),
       },
     }),
 
@@ -857,9 +894,9 @@ const surface = defineAspect({
       "--_surface-pigment": PIGMENT_AROUND,
       // The neutral tone here: the light at this spot, for any pigment that starts on it.
       "--_surface-n": `clamp(0, calc(${N_FROM} + ${levelDelta(N_FROM)}), 1)`,
-      "--_surface-same": samePigment("var(--_surface-pigment)", "var(--_surface-pigment-parent)"),
+      "--_surface-same": `calc((1 - ${FROM_GROUND}) * ${samePigment("var(--_surface-pigment)", "var(--_surface-pigment-parent)")})`,
       // On the page plane, ground takes its pigment's tone there: the page's, unless data-color is on it.
-      "--_surface-base": from(BASE_L, "var(--_surface-anchor)"),
+      "--_surface-base": BASE_L,
       "--_surface-delta": `calc(var(--_surface-follow) * ${levelDelta("var(--_surface-base)")})`,
       "--_surface-l-target": SURFACE_L_TARGET,
       // The ink it has at rest.

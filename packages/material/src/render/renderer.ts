@@ -13,7 +13,7 @@
  * the elements it belongs to.
  */
 
-import { areaOf, densityOf } from "../optics.ts";
+import { areaOf, densityOf, softestOf } from "../optics.ts";
 import type { Box, Look } from "../optics.ts";
 import { createTarget, deleteTarget, Program, TargetPool } from "./gl.ts";
 import type { Target } from "./gl.ts";
@@ -53,6 +53,16 @@ interface Piece {
   readonly frost?: Frost | undefined;
 }
 
+/** How light what's behind a sheet is, on its way back from the GPU. */
+interface Reading {
+  readonly id: number;
+  /** The page around it was light (1) or dark (0) as it asked. */
+  readonly page: number;
+  readonly buffer: WebGLBuffer;
+  readonly bytes: number;
+  readonly done: WebGLSync;
+}
+
 /** Draws after which a picture of a sheet that nothing lies over any more is let go of. */
 const keptFor = 240;
 
@@ -78,6 +88,7 @@ export class Renderer {
   #pool!: TargetPool;
   readonly #images = new Map<number, Image>();
   readonly #drawings = new Map<number, Drawing>();
+  #readings: Reading[] = [];
   readonly #changed: () => void;
   #layers: readonly Layer[] = [];
   #version = 0;
@@ -109,6 +120,7 @@ export class Renderer {
     const gl = this.#gl;
     this.#compiled = false;
     this.#images.clear();
+    this.#readings = [];
     for (const drawing of this.#drawings.values()) {
       drawing.signature = [];
       drawing.output = null;
@@ -315,7 +327,7 @@ export class Renderer {
     const gl = this.#gl;
     const { look } = frame;
     const density = densityOf(look, pixelRatio);
-    const softest = Math.max(look.soft[0], ...pieces.map(({ frost: it }) => (it ? 1.2 * it.radius : 0)));
+    const softest = Math.max(softestOf(look), ...pieces.map(({ frost: it }) => (it ? 1.2 * it.radius : 0)));
     const levels = softest > 0 ? Math.max(2, Math.ceil(Math.log2(softest * density * 1.6)) + 1) : 1;
     // Sizes come in steps, so a sheet that grows a little keeps its texture.
     const step = Math.max(64, 2 ** (levels - 1));
@@ -344,17 +356,14 @@ export class Renderer {
     this.#soften(behind);
 
     const pixel = 1 / pixelRatio;
-    const uniforms = {
-      ...uniformsOf(look),
-      uPixel: pixel,
-      uDensity: density * frame.scaleX,
-      uMap: [
-        (frame.scaleX * density) / width,
-        (frame.scaleY * density) / height,
-        ((frame.x + frame.originX * frame.scaleX - area.x) * density) / width,
-        ((frame.y + frame.originY * frame.scaleY - area.y) * density) / height,
-      ],
-    };
+    const map = [
+      (frame.scaleX * density) / width,
+      (frame.scaleY * density) / height,
+      ((frame.x + frame.originX * frame.scaleX - area.x) * density) / width,
+      ((frame.y + frame.originY * frame.scaleY - area.y) * density) / height,
+    ] as const;
+    if (frame.asks !== undefined) this.#measure({ id: frame.id, page: frame.asks }, behind, look.shape, map);
+    const uniforms = { ...uniformsOf(look), uPixel: pixel, uDensity: density * frame.scaleX, uMap: map };
     const outWidth = Math.round(frame.width * pixelRatio);
     const outHeight = Math.round(frame.height * pixelRatio);
 
@@ -381,6 +390,55 @@ export class Renderer {
     } else {
       gl.bindTexture(gl.TEXTURE_2D, behind.texture);
       this.#glass.draw({ ...uniforms, ...target, uFragment: [pixel, -pixel, -frame.originX, (bottom + outHeight) * pixel - frame.originY] });
+    }
+  }
+
+  /** Asks how light what's right behind a sheet is, from its softest level. */
+  #measure(asked: Pick<Reading, "id" | "page">, { framebuffers, width, height, levels }: Target, [centreX, centreY, halfX, halfY]: Look["shape"], [scaleX, scaleY, x, y]: readonly [number, number, number, number]): void {
+    const gl = this.#gl;
+    const level = levels - 1;
+    const wide = width >> level || 1;
+    const tall = height >> level || 1;
+    const within = (value: number, size: number) => Math.min(size - 1, Math.max(0, Math.round(value * size)));
+    const column = within(x + (centreX - halfX) * scaleX, wide);
+    const row = within(y + (centreY - halfY) * scaleY, tall);
+    const columns = Math.max(1, Math.min(wide, Math.round((x + (centreX + halfX) * scaleX) * wide)) - column);
+    const rows = Math.max(1, Math.min(tall, Math.round((y + (centreY + halfY) * scaleY) * tall)) - row);
+    const bytes = columns * rows * 4;
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes, gl.STREAM_READ);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffers[level]!);
+    gl.readPixels(column, row, columns, rows, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    this.#readings.push({ ...asked, buffer, bytes, done: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)! });
+  }
+
+  /** Whether an answer is still to come. */
+  get measuring(): boolean {
+    return this.#readings.length > 0;
+  }
+
+  /** How light what's behind the sheets that asked is, 0 to 1 in sRGB's encoding, as the answers come in. */
+  *measured(): Generator<{ readonly id: number; readonly luma: number; readonly page: number }> {
+    const gl = this.#gl;
+    for (let next = this.#readings[0]; next; next = this.#readings[0]) {
+      const { id, page, buffer, bytes, done } = next;
+      if (gl.getSyncParameter(done, gl.SYNC_STATUS) !== gl.SIGNALED) return;
+      this.#readings.shift();
+      const pixels = new Uint8Array(bytes);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+      gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, pixels);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      gl.deleteBuffer(buffer);
+      gl.deleteSync(done);
+      let sum = 0;
+      let covered = 0;
+      for (let index = 0; index < bytes; index += 4) {
+        sum += 0.2126 * pixels[index]! + 0.7152 * pixels[index + 1]! + 0.0722 * pixels[index + 2]!;
+        covered += pixels[index + 3]!;
+      }
+      if (covered > 0) yield { id, page, luma: sum / covered };
     }
   }
 
@@ -426,10 +484,16 @@ const uniformsOf = (look: Look) => ({
   uLean: look.lean,
   uInner: look.inner,
   uOuter: look.outer,
-  uSoft: look.soft,
+  uBlur: look.blur,
+  uFrost: look.frost,
+  uFace: look.face,
+  uRange: look.range,
+  uBleed: look.bleed,
   uFill: look.fill,
   uPromise: look.promise,
+  uRim: look.rim,
   uLit: look.lit,
+  uGlint: look.glint,
   uShown: look.shown,
 });
 

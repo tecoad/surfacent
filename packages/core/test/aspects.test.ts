@@ -362,7 +362,7 @@ test("the attribute wins on what it owns, and only there", () => {
   // D14: off a surface, its ink is found for where the surface around lands, so it eases once with it.
   assert.match(
     color,
-    /\[data-color\]:not\(\[data-surface\]\) \{\n\s+--_color-fill-y: var\(--_surface-luminance\);\n\s+--_color-dark: max\(0, sign\(var\(--_surface-luminance\) - 0\.179129\)\);\n\s+--_surface-ink-kept: var\(--_color-ink\);\n\s+--_surface-ink-full: var\(--_surface-ink-kept\);\n\s+accent-color: var\(--_color-ink\) !important;/,
+    /\[data-color\]:not\(\[data-surface\]\) \{\n\s+--_color-fill-y: var\(--_surface-luminance\);\n\s+--_color-dark: max\(0, sign\(var\(--_color-fill-y\) - var\(--_surface-switch\)\)\);\n\s+--_color-reach: [^;]+;\n\s+--_surface-ink-kept: var\(--_color-ink\);\n\s+--_surface-ink-full: var\(--_surface-ink-kept\);\n\s+accent-color: var\(--_color-ink\) !important;/,
   );
   // On a surface it's its pigment: the surface paints it.
   assert.match(color, /\[data-color\]\[data-surface\] \{\n\s+--_surface-pigment: var\(--_color-painted, calc\(/);

@@ -8,7 +8,8 @@
     ".": "./src/index.ts",
     "./tailwind": "./src/tailwind.ts",
     "./engine": "./src/engine/index.ts",
-    "./edge": "./src/edge.ts"
+    "./edge": "./src/edge.ts",
+    "./theme": "./src/theme.ts"
   },
   "peerDependencies": {
     "@tailwindcss/node": "^4.0.0",

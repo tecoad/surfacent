@@ -26,15 +26,15 @@ const ice = () => pageSettings().filter((setting) => setting.key.startsWith("mat
 
 describe("the values a page names", () => {
   it("are the attribute's own, beside the one they're like, with their settings", () => {
-    expect(materials()).toEqual(["glass", "solid"]);
+    expect(materials()).toEqual(["glass", "liquid", "solid"]);
     expect(ice()).toEqual([]);
     page(NAMED);
-    expect(materials()).toEqual(["glass", "ice", "solid"]);
+    expect(materials()).toEqual(["glass", "ice", "liquid", "solid"]);
     expect(ice()).toEqual(["material-ice-clarity", "material-ice-blur"]);
     // The same ones until the names change, so what's kept by aspect holds.
     expect(pageAspects()).toBe(pageAspects());
     page(":root { --_material-named: material-frost-blur; }");
-    expect(materials()).toEqual(["glass", "frost", "solid"]);
+    expect(materials()).toEqual(["glass", "frost", "liquid", "solid"]);
   });
 
   it("aren't read again while a setting moves", () => {
@@ -52,7 +52,7 @@ describe("the values a page names", () => {
     const labels = panelGroups("surface")
       .find(({ group }) => group === "Material")!
       .entries.map((entry) => ("setting" in entry ? entry.setting.label : null));
-    expect(labels).toEqual(["Clarity", "Glass clarity", "Glass blur", "Glass bend", "Ice clarity", "Ice blur"]);
+    expect(labels).toEqual(["Clarity", "Glass clarity", "Glass blur", "Glass bend", "Liquid clarity", "Liquid blur", "Liquid bend", "Ice clarity", "Ice blur"]);
     document.documentElement.style.setProperty("--config-material-ice-blur", "5px");
     expect(readVars()["material-ice-blur"]).toBe(5);
     expect(readPersisted()["material-ice-blur"]).toBe(2);
@@ -67,6 +67,6 @@ describe("the values a page names", () => {
     document.body.innerHTML = '<div data-material="ice"></div><div data-material="frost"></div>';
     const [named, unknown] = document.body.children;
     expect(lintNotes(named!)).toEqual([]);
-    expect(lintNotes(unknown!)).toEqual([expect.stringContaining('"frost" isn\'t a value. Use glass, ice or solid, or name it in the @plugin block, like "material-frost-clarity"')]);
+    expect(lintNotes(unknown!)).toEqual([expect.stringContaining('"frost" isn\'t a value. Use glass, ice, liquid or solid, or name it in the @plugin block, like "material-frost-clarity"')]);
   });
 });

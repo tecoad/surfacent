@@ -259,6 +259,7 @@ class Engine {
       this.#restyle = restyle;
       return !this.#renderer.lost;
     }
+    for (const { id, luma, page } of this.#renderer.measured()) sheets.find((sheet) => sheet.id === id)?.learn(luma, page);
     for (const sheet of sheets) sheet.measure();
     if (animating) this.#findAnimated();
 
@@ -302,7 +303,7 @@ class Engine {
     this.#live.send();
     this.#renderer.draw(pixelRatio, spaces, this.#layers, frames);
     this.#settle();
-    return this.#animating || this.#live.restless || performance.now() < this.#awakeUntil;
+    return this.#animating || this.#live.restless || this.#renderer.measuring || sheets.some((sheet) => sheet.changing) || performance.now() < this.#awakeUntil;
   }
 
   #settle(): void {

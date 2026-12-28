@@ -2,22 +2,28 @@ import { property } from "../chain.ts";
 import { defineAspect } from "../define.ts";
 import { fade, SHEET_EDGE, VIVID } from "../edge.ts";
 import type { CssRules } from "../types.ts";
-import { ALPHA, ALPHA_NOW, AROUND, encoded, FILL_ENCODED, INK_RATIO, INSIDE, lightSide, OUTSIDE, SHOWN, SHOWN_NOW } from "./surface.ts";
+import { LIGHT_FILL_Y } from "../theme.ts";
+import { ALPHA, ALPHA_NOW, AROUND, AROUND_Y, encoded, FILL_ENCODED, INSIDE, lightSide, OUTSIDE, SHOWN, SHOWN_NOW, SWITCH_AROUND } from "./surface.ts";
 
 // Material is what light does at a surface: it stops there (solid), or goes
-// through (glass), so what's behind it shows. A material is three numbers: how
-// much it lets through (clarity), how much it softens it (blur) and how much
-// its edge bends it (bend). An app can name others in its `@plugin` block.
+// through, so what's behind it shows: frosted (glass) or clear (liquid). A
+// material is three numbers: how much it lets through (clarity), how much it
+// softens it (blur) and how much its edge bends it (bend). Glass and liquid
+// have the ones that make them, drawn by surfacent/material, Apple's regular
+// and clear glass. An app can name others in its `@plugin` block.
 //
 // Legibility comes first. Anything can be behind glass, from black to white, so
 // nothing on it counts on what's there. Glass keeps as much of its own fill as
 // its text needs over the worst of it, and clarity is the share it lets go of
 // the rest: at 1 it's as clear as its text allows, at 0 solid. That depends on
-// its tone alone, so near the middle of the dimmer, where no ink has contrast
-// to spare, it closes by itself. Then it tells what sits on it the tone it has
-// over the worst of what could be behind it (`--_surface-luminance-now` and
-// what comes with it), and every ink, line, color and ring is found for that
-// tone, as on any surface.
+// its tone alone. Then it tells what sits on it the tone it has over the worst
+// of what could be behind it (`--_surface-luminance-now` and what comes with
+// it), and every ink, line, color and ring is found for that tone, as on any
+// surface, but for two thirds of the contrast it keeps on a solid one
+// (`--_surface-reach`): 3:1 for text, which is as close to Apple's glass, that
+// keeps none, as text that always reads allows. Which ink that is, white or
+// black, is up to the sheet's own fill (`--_surface-switch`), never to the
+// worst behind it, so no move of the element changes its text's side.
 //
 // The surface's level does the rest. It's how far the sheet is from what's
 // behind it, which already says where its shadow falls: the further, the
@@ -34,12 +40,23 @@ import { ALPHA, ALPHA_NOW, AROUND, encoded, FILL_ENCODED, INK_RATIO, INSIDE, lig
 
 /** The material an app's own ones are like: what they don't set is its. */
 const GLASS = "glass";
+const LIQUID = "liquid";
 const SOLID = "solid";
 
+/**
+ * The contrast text keeps on glass over the worst that could be behind it:
+ * WCAG's for large text. Apple's glass keeps none, so this is as close to it
+ * as text that always reads allows. Aimed 4% higher.
+ */
+const FLOOR = 3;
+const RATIO = FLOOR * 1.04;
+/** The darkest luminance where black ink keeps `ratio`, and the lightest where white ink does. */
+const darkest = (ratio: number) => 0.05 * ratio - 0.05;
+const lightest = (ratio: number) => 1.05 / ratio - 0.05;
 const encodedNumber = (y: number) => 1.055 * y ** (1 / 2.4) - 0.055;
-/** In sRGB's encoding, the darkest tone where black ink keeps INK_RATIO, and how far from white the lightest one is where white ink does. */
-const LIGHT_LEAST = encodedNumber(0.05 * INK_RATIO - 0.05);
-const DARK_LEAST = 1 - encodedNumber(1.05 / INK_RATIO - 0.05);
+/** In sRGB's encoding, the first, and how far from white the second is. */
+const LIGHT_LEAST = encodedNumber(darkest(RATIO));
+const DARK_LEAST = 1 - encodedNumber(lightest(RATIO));
 
 /**
  * The most a fill can let through and keep its text legible: over black where
@@ -57,6 +74,8 @@ const LIGHT_NOW = "var(--_material-light-now)";
 const LANDED = "var(--_surface-encoded-landed)";
 /** The share of what's behind the sheet that reaches what sits there: a part of it passes on what it gets. */
 const THROUGH = "var(--_surface-through)";
+/** 1 where the sheet lets anything through, or still does. */
+const GLASSY = `sign(${THROUGH} + var(--_material-clarity-now) * var(--_surface-position-now))`;
 /** What shows of what's behind it: the worst that could be there where the sheet lets it through, what it sits on where it paints nothing. */
 const behind = (shown: string, alpha: string, light: string, around: string) => `(${shown} - ${alpha}) * (1 - ${light}) + (1 - ${shown}) * ${around}`;
 
@@ -76,11 +95,9 @@ const LAYERED = `${SHEET}:not(${PLAIN})`;
 
 const filter = { "-webkit-backdrop-filter": "var(--_material-filter) !important", "backdrop-filter": "var(--_material-filter) !important" };
 
-/** A material's number `what`, from the page's settings: its own, or glass's where it sets none. */
-const setting = (name: string, what: string) => {
-  const like = `var(--config-material-${GLASS}-${what})`;
-  return name === GLASS ? like : `var(--config-material-${name}-${what}, ${like})`;
-};
+/** A material's number `what`, from the page's settings: its own, or glass's where an app's own sets none. */
+const setting = (name: string, what: string) =>
+  name === GLASS || name === LIQUID ? `var(--config-material-${name}-${what})` : `var(--config-material-${name}-${what}, var(--config-material-${GLASS}-${what}))`;
 
 // Toolbar check: a sheet that isn't one, and one that its place or its content takes away.
 function inspect(element: Element): string[] {
@@ -119,14 +136,20 @@ export default defineAspect({
   label: "Material",
   why: "A translucent fill with a blur (bg-white/70 backdrop-blur-md) reads over what it was tried on and nowhere else, needs another one for the dark page, and every bar picks its own blur. A material says what light does at the surface: glass keeps as much of its own tone as its text needs over anything, from black to white, and its blur and its shadow follow from how high it sits.",
   description:
-    "What the surface is made of: solid stops the light, glass lets it through, so what's behind it shows, softened. The further it is from what's behind it, the softer that looks, as its shadow is longer. An app can name more in its `@plugin` block.",
+    "What the surface is made of: solid stops the light, glass lets it through, frosted, and liquid, clear. The further it is from what's behind it, the softer that looks, as its shadow is longer. An app can name more in its `@plugin` block.",
   values: [
     {
       value: GLASS,
       label: "Glass",
       when: "What floats over content that moves or shows under it, where a glimpse of it helps: a sticky header, a toolbar over a map or a photo, a menu, a player's controls. Not a card on a plain page, which has nothing to show, nor a page of text.",
       description:
-        "Shows what's behind it, blurred, and more so the higher it sits. It keeps as much of its own tone as the text on it needs over anything, so near the middle of the dimmer it closes by itself. Its shadow falls where a solid one's does, lighter, since light goes through it.",
+        "Frosted: shows what's behind it, softened, and more so the higher it sits, with its edge bending it like a lens. It keeps as much of its own tone as the text on it needs over anything: the least on a light page, the most near the middle of the dimmer. Its shadow falls where a solid one's does, lighter, since light goes through it.",
+    },
+    {
+      value: LIQUID,
+      label: "Liquid",
+      when: "A few controls over a picture, a video or a map that is the point of the screen: a player's buttons, a close button on a photo, a price on a team's art. Where text sits over other text, glass.",
+      description: "Clear: shows what's behind it almost as sharp as it is, and bends it more at its edge. It lets through as much as the text on it can spare, as glass does.",
     },
     {
       value: SOLID,
@@ -159,21 +182,21 @@ export default defineAspect({
       group: "Material",
       label: "Glass clarity",
       description:
-        "How much of what's behind it glass lets through, as a share of the most that keeps the text on it legible over anything, from black to white: 0 is solid, 1 all of it. That most depends on its tone: a lot on a light or a dark page, nothing near the middle of the dimmer.",
+        "How much of what's behind it glass lets through, as a share of the most that keeps the text on it legible over anything, from black to white: 0 is solid, 1 all of it. That most depends on its tone: more on a light or a dark page than near the middle of the dimmer.",
       min: 0,
       max: 1,
       step: 0.01,
-      default: 0.5,
+      default: 1,
     },
     {
       key: "material-glass-blur",
       group: "Material",
       label: "Glass blur",
-      description: "How soft what's behind glass looks where it sits on the ground, and as much again for each level above it: twice as soft on a raised surface on the page.",
+      description: "How soft what's behind glass looks where it sits on the ground, and as much again for each level above it: twice as soft on a raised surface on the page. From 2.5px it's frosted, under 0.75px clear.",
       min: 0,
       max: 40,
       step: 0.5,
-      default: 12,
+      default: 4,
       unit: "px",
     },
     {
@@ -181,11 +204,42 @@ export default defineAspect({
       group: "Material",
       label: "Glass bend",
       description:
-        "How much the edge of glass bends what's behind it, like a lens: outwards where it rises from what it sits on, more the higher it is, inwards where it sinks, not at all where it's flat. 0 is a plain sheet. It takes surfacent/material in the app; without it, glass is the same, unbent.",
+        "How much the edge of glass bends what's behind it, like a lens: outwards where it rises from what it sits on, more the higher it is, inwards where it sinks, not at all where it's flat. 0 is a plain sheet. It takes surfacent/material in the app; without it, glass is a plain blur.",
       min: 0,
       max: 2,
       step: 0.05,
-      default: 0,
+      default: 1,
+    },
+    {
+      key: "material-liquid-clarity",
+      group: "Material",
+      label: "Liquid clarity",
+      description: "How much of what's behind it liquid lets through, as a share of the most that keeps the text on it legible over anything: 0 is solid, 1 all of it.",
+      min: 0,
+      max: 1,
+      step: 0.01,
+      default: 1,
+    },
+    {
+      key: "material-liquid-blur",
+      group: "Material",
+      label: "Liquid blur",
+      description: "How soft what's behind liquid looks where it sits on the ground, and as much again for each level above it. Under 0.75px it's clear, from 2.5px as frosted as glass.",
+      min: 0,
+      max: 40,
+      step: 0.5,
+      default: 0.5,
+      unit: "px",
+    },
+    {
+      key: "material-liquid-bend",
+      group: "Material",
+      label: "Liquid bend",
+      description: "How much the edge of liquid bends what's behind it, as glass's does: outwards where it rises, inwards where it sinks, not at all where it's flat. It takes surfacent/material in the app; without it, liquid is a plain, clear sheet.",
+      min: 0,
+      max: 2,
+      step: 0.05,
+      default: 1,
     },
   ],
   // Its fill, its filter and its bend ease through the numbers they're made of, on the element.
@@ -200,13 +254,14 @@ export default defineAspect({
     find: "\\bbackdrop-(blur|brightness|contrast|filter|grayscale|hue-rotate|invert|opacity|saturate|sepia)\\b",
     replaces: "backdrop filters (backdrop-blur-*, backdrop-saturate-* and the like) on a surface, with the translucent fill they came with (bg-white/70, dark:bg-black/50), which data-surface already owns",
     notes: [
-      "It goes on a surface, beside data-surface, which still gives its position, its tone, its line and its shadow; without data-surface it does nothing.",
-      "Text on glass reads over anything, and nothing has to be done for it: glass keeps enough of its own tone for the ink on it to have 4.5:1 over the worst that could be behind it, black or white, and every ink, line and color there is found for that. So never add a scrim, a text shadow or a darker fill, and never set how clear one element is.",
-      'How much glass lets through depends on its tone, and near the middle of the dimmer it closes by itself. A solid color sits there, so glass of one is as good as solid: colored glass is a tint, data-color="accent-tint".',
+      "It goes on a surface, beside data-surface, which still gives its position, its ink and its shadow; without data-surface it does nothing.",
+      "Text on glass reads over anything, and nothing has to be done for it: glass keeps enough of its own tone for the ink on it to have 3:1 over the worst that could be behind it, black or white, and every ink, line and color there is found for that. That's two thirds of what text keeps on a solid surface, so what's small and has to be read (a paragraph, a caption, a price) sits on a `raised` piece on the sheet, or not on glass. Never add a scrim, a text shadow or a darker fill, and never set how clear one element is.",
+      "Text in a color has no contrast to spare for it on glass, so it comes out black or white, whatever its data-color; an icon keeps some of its color. A status that has to show its color sits on a `raised` piece on the sheet.",
+      'How much glass lets through depends on its tone. A solid color sits where it lets the least through, so glass of one is nearly solid: colored glass is a tint, data-color="accent-tint".',
       "What doesn't stand out of a sheet is part of it: on glass, `flat` is a line, `sunken` a recess and a ghost's hover a tone of it. A `raised` surface, one with another data-color and `ground` are solid pieces, and so is everything on them. `data-material` on one of them makes it a sheet of its own, and `solid` closes a part.",
       "How high it sits says how soft what's behind it looks: its material's blur, and as much again for each level above the ground, so `hover:up` softens it a little more. Its shadow falls where a solid surface's does, as dark as the sheet is opaque.",
-      "An app names more materials in its `@plugin` block, each by what it changes from glass: `material-ice-clarity: 1; material-ice-blur: 2;` makes data-material=\"ice\". Use the ones the app has, and never name one for a single element.",
-      "`material-glass-bend` bends what's behind the sheet along its edge, like a lens. That takes `import \"surfacent/material\"` once in the app's client entry: without it, or without WebGL, glass is the same, unbent.",
+      "An app names more materials in its `@plugin` block, each by what it changes from glass: `material-fog-clarity: 0.4; material-fog-blur: 30;` makes data-material=\"fog\". Use the ones the app has, and never name one for a single element.",
+      "Glass and liquid bend what's behind them along their edge, like a lens, and take their light there (`material-glass-bend`, `material-liquid-bend`). That takes `import \"surfacent/material\"` once in the app's client entry: without it, or without WebGL, they are a plain blur. With it, a small neutral sheet (a bar, a button) also turns dark or light, its text with it, where what's behind it is too dark or too light for the page's side.",
       "The sheet is painted on the element's ::before, so before:* classes do nothing on it. The element is `relative` unless a class places it (fixed, sticky, absolute), it needs no border class (the surface draws its line), and one that scrolls takes its overflow from a class (overflow-y-auto).",
       "Under prefers-reduced-transparency and in forced colors every material is solid.",
     ],
@@ -244,10 +299,14 @@ export default defineAspect({
       "--_surface-cover": `calc(1 - var(--_material-open) * ${THROUGH})`,
       "--_surface-behind": `calc(${behind(SHOWN, ALPHA, LIGHT, AROUND)})`,
       "--_material-clarity-now": "var(--_material-clarity)",
-      "--_material-light-now": lightSide("var(--_surface-y)"),
+      // Before any of its fill shows, the side it lands on.
+      "--_material-light-now": `max(${lightSide("var(--_surface-y)")}, (1 - sign(${SHOWN_NOW})) * ${LIGHT})`,
       "--_surface-alpha-now": `calc(${SHOWN_NOW} * (1 - ${open(LIGHT_NOW, FILL_ENCODED, encoded("var(--_surface-y)"))} * var(--_material-clarity-now) * var(--_surface-position-now)))`,
       "--_surface-behind-now": `calc(${behind(SHOWN_NOW, ALPHA_NOW, LIGHT_NOW, AROUND)})`,
       "--_surface-encoded": `calc(${ALPHA_NOW} * ${FILL_ENCODED} + ${behind(SHOWN_NOW, ALPHA_NOW, LIGHT_NOW, "var(--_surface-encoded-parent)")})`,
+      // Its ink is the one its own fill takes, whatever is behind it, while
+      // that keeps FLOOR: over the worst, the tone may be past the ink switch.
+      "--_surface-switch": `calc(${GLASSY} * (${lightest(FLOOR).toFixed(4)} - ${(lightest(FLOOR) - darkest(FLOOR)).toFixed(4)} * ${LIGHT_NOW}) + (1 - ${GLASSY}) * (${SWITCH_AROUND} + ${SHOWN_NOW} * (${LIGHT_FILL_Y} - ${SWITCH_AROUND})))`,
       // How soft what shows through is, and how far its edge bends it: the
       // material's, by how far the sheet is from the ground, and the way it
       // leaves its parent's level. Nothing where nothing goes through.
@@ -261,7 +320,8 @@ export default defineAspect({
     // shows its tone, as opaque as a sheet of it would be, which eases with its
     // fill. Its ink is found on every frame for what shows through it then.
     [PART]: {
-      "--_surface-through": "calc(var(--_surface-same) * (1 - var(--_surface-raised)) * (1 - var(--_surface-from-ground)) * var(--_surface-through-parent))",
+      "--_material-light": lightSide(AROUND_Y, SWITCH_AROUND),
+      "--_surface-through": "calc(var(--_surface-same) * (1 - var(--_surface-raised)) * var(--_surface-through-parent))",
       "--_surface-cover": `calc(1 - sign(${THROUGH}) * (1 - sign(abs(var(--_surface-dz))) * (1 - var(--_material-open) * ${THROUGH})))`,
       "--_surface-alpha-now": ALPHA,
       "--_surface-behind-now": `calc((1 - ${ALPHA_NOW}) * ${encoded("var(--_surface-luminance-now-parent)")})`,

@@ -234,8 +234,8 @@ export interface AspectDefinition {
   ordered?: boolean;
   /**
    * An app can name more values, each like this one but for the settings it
-   * changes: with `glass`, `material-ice-blur: 2` in the `@plugin` block is
-   * the material ice, `glass` with a blur of its own (names.ts). This value's
+   * changes: with `glass`, `material-fog-blur: 30` in the `@plugin` block is
+   * the material fog, `glass` with a blur of its own (names.ts). This value's
    * settings, `<key>-<value>-<name>`, are the ones a named value can have, and
    * `rules` takes any name.
    */

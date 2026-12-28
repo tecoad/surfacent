@@ -445,8 +445,8 @@ test("a value the @plugin block names is the project's: its words at rest, its t
   );
   const [index, admin] = await Promise.all(["src/index.css", "src/admin.css"].map((file) => loadEngine(path.join(root, file))));
   const values = (from: Engine) => from.aspects.find(({ key }) => key === "material")!.values.map(({ value }) => value);
-  assert.deepEqual(values(index), ["glass", "ice", "solid"]);
-  assert.deepEqual(values(admin), ["glass", "solid"]);
+  assert.deepEqual(values(index), ["glass", "ice", "liquid", "solid"]);
+  assert.deepEqual(values(admin), ["glass", "liquid", "solid"]);
 
   // The build finds its tokens for the CSS that names it, and writes them.
   const code = fs.readFileSync(path.join(root, "src/App.tsx"), "utf8");
@@ -463,7 +463,7 @@ test("a value the @plugin block names is the project's: its words at rest, its t
     assert.deepEqual(
       lintProject({ root, engines }).map(({ line, column, message }) => `${line}:${column} ${message}`),
       [
-        '3:19 data-material: "frost" isn\'t a value. Use glass, ice or solid, or name it in the @plugin block, like "material-frost-clarity".',
+        '3:19 data-material: "frost" isn\'t a value. Use glass, ice, liquid or solid, or name it in the @plugin block, like "material-frost-clarity".',
         '3:25 data-material: "iced" isn\'t a value. Did you mean "ice"?',
       ],
     );

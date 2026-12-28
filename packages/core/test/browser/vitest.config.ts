@@ -24,6 +24,8 @@ export default defineConfig({
     setupFiles: ["./setup.ts"],
     // One file at a time: emulated media (a dark system, print, forced colors) is the whole page's.
     fileParallelism: false,
+    // CI's machines take twice as long as a laptop, and a sweep over every dimmer some 20s there.
+    testTimeout: 60_000,
     browser: {
       enabled: true,
       headless: true,

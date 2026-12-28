@@ -205,6 +205,17 @@ const NUMBERS = [
 const ACCENT_NUMBERS = ["_color-accent-gamut-dark", "_color-accent-gamut-light", "_color-accent-gamut-curve", "_color-accent-lift"];
 /** A color's tone where each surface is, inherited by the colors on it. */
 const PLANE = "_color-plane";
+/** The hue its gamut is found at, and each surface's pigment, with its hue, chroma, tapers and tone on the page plane: numbers what's inside reads too. */
+const PIGMENT = [
+  "_color-hue",
+  "_color-gamut-hue",
+  "_color-cos",
+  "_color-sin",
+  "_color-neutral",
+  "_color-strength",
+  "_color-ring-dark",
+  ...["hue", "chroma", "taper-light", "taper-dark", "taper-curve", "anchor"].map((name) => `_surface-${name}`),
+];
 
 /**
  * SVG content and native controls' marks: graphics, which keep 3:1 (WCAG
@@ -406,7 +417,7 @@ export default defineAspect({
     // Numbers, worked out once on each element: what follows from them reads
     // a number, not their whole formula again.
     ...Object.assign({}, ...NUMBERS.map((name) => property(name, { inherits: false, initial: "0" }))),
-    ...Object.assign({}, ...[...ACCENT_NUMBERS, PLANE].map((name) => property(name, { initial: "0" }))),
+    ...Object.assign({}, ...[...ACCENT_NUMBERS, PLANE, ...PIGMENT].map((name) => property(name, { initial: "0" }))),
     // Which side its ink takes and what it's found for: inherited numbers, so
     // the ink's formula reads them instead of copying theirs.
     ...property("_color-dark", { initial: "0" }),

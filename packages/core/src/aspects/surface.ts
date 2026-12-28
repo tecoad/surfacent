@@ -520,6 +520,14 @@ const tokens: Record<string, string> = {
     "calc(var(--_surface-shown) * (1 - var(--_surface-raised) * (1 - var(--_surface-light))) * (1 - var(--_surface-from-ground)))",
 };
 
+/** What each surface works out as a number, once, for what it and what's in it read: its light and ink, its level, its rest, where the light falls and the page's own tone. */
+const NUMBERS = [
+  "light", "ink-l", "ink-c", "line", "base", "delta", "ink-l-rest", "limit",
+  "same", "dz", "zpos", "height", "shown", "placed", "l-shown", "l-rest", "light-rest",
+  "rising", "sinking", "lit", "below", "raised", "shade", "away-x", "away-y",
+  "luminance-page", "encoded-page",
+];
+
 const surface = defineAspect({
   key: "surface",
   label: "Surface",
@@ -821,15 +829,13 @@ const surface = defineAspect({
     ...property("_surface-y-ink", { inherits: false, initial: "1" }),
     // The full ink a ghost keeps inside, which eases with its text.
     ...property("_surface-ink-kept", { syntax: "<color>", initial: "black" }),
-    // Its ink and edge and what they're found from, worked out once on each
-    // surface. Unregistered, their formulas would be copied into everything
+    // Its light, level, rest and ink and what they're found from, worked out
+    // once on each surface. Unregistered, their formulas would be copied into everything
     // that reads them (the edge into every element's border color) and worked
     // out again there, on every element, each time a setting changes.
     ...Object.assign(
       {},
-      ...["_surface-light", "_surface-ink-l", "_surface-ink-c", "_surface-line", "_surface-base", "_surface-delta", "_surface-ink-l-rest", "_surface-limit"].map(
-        (name) => property(name, { initial: "0" }),
-      ),
+      ...NUMBERS.map((name) => property(`_surface-${name}`, { initial: "0" })),
     ),
     ...property("_surface-ink", { syntax: "<color>", initial: "black" }),
     ...property("_surface-edge", { syntax: "<color>", initial: "transparent" }),

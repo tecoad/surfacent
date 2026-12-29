@@ -23,6 +23,16 @@ export const NEUTRAL_ID = -1;
 export const DARK_SELECTOR = ':root:where(.dark, [data-theme="dark"])';
 
 /**
+ * A region with a theme of its own, a light or a dark one, whatever the page
+ * has: the same class or attribute below <html>, and where the dimmer starts
+ * there. `data-surface="ground"` paints it.
+ */
+export const REGIONS = [
+  { scheme: "light", selector: ':not(:root):where(.light, [data-theme="light"])', dimmer: "100" },
+  { scheme: "dark", selector: ':not(:root):where(.dark, [data-theme="dark"])', dimmer: "0" },
+] as const;
+
+/**
  * The setting every eased change takes, surface-motion: a duration and an
  * easing. Whatever a prefix changes, on any attribute, eases over it.
  */

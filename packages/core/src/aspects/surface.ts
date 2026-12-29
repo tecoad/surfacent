@@ -3,7 +3,7 @@ import { defineAspect, easesVariable, keptColor } from "../define.ts";
 import { away, fade, HIGHLIGHT, INK_ON_DARK_L, INK_ON_LIGHT_L, layers, LINE, LINE_ALPHA, LIP, RIM } from "../edge.ts";
 import { restToken, withRest } from "../syntax.ts";
 import { ENCODED_GAP, insideCss, SRGB } from "../gamut.ts";
-import { CONES, DARK_SELECTOR, DIMMER, LIGHT_FILL_L, LIGHT_FILL_Y, luminance, NEUTRAL_ID, PAINT } from "../theme.ts";
+import { CONES, DARK_SELECTOR, DIMMER, LIGHT_FILL_L, LIGHT_FILL_Y, luminance, NEUTRAL_ID, PAINT, REGIONS } from "../theme.ts";
 import type { AspectValue, CssRules, ParsedValue } from "../types.ts";
 
 // A surface has two parts. Its position (flat, raised, sunken, ground) is
@@ -328,6 +328,9 @@ function inspect(element: Element): string[] {
 
 /** A surface's tone at rest: where it is, without what a move does to it now. */
 const REST_L = `calc(var(--_surface-l-target) - ${rise("var(--_surface-dz-move)")})`;
+
+/** The ground's tone where the dimmer is now, between the darkest ground and the lightest. */
+const GROUND_NOW = `calc(var(--config-surface-ground-min) + (var(--config-surface-ground-max) - var(--config-surface-ground-min)) * var(${DIMMER}) / 100)`;
 
 /** The page's luminance, exact, worked out on :root: what's behind a surface that sits on the page. */
 const PAGE_Y = "var(--_surface-luminance-page)";
@@ -745,6 +748,7 @@ const surface = defineAspect({
       "Outlined groups, rows and chips that keep the tone of what they sit on: `flat`. Remove their border-gray-* (the hairline is drawn for them).",
       "Inputs, wells, tracks and code blocks, darker and recessed: `sunken`.",
       "Page regions and full-bleed sections back on the page tone: `ground`. Layout-only wrappers get nothing.",
+      "A region that keeps one theme whatever the page has (a dark footer on a light page, a preview pinned to light): `ground`, with the `dark` or `light` class (or data-theme) on the same element. Everything in it follows that ground.",
       "Hover, focus and press styling becomes moves after the position: buttons, clickable cards and rows `hover:up active:down` (data-surface=\"raised hover:up active:down\"), fields `sunken focus:up`, a field's wrapper around an input `focus-within:up`. Ghost buttons, menu items and list rows, with no fill at rest, take the moves alone: data-surface=\"hover:up active:down\". Remove hover:bg-*, active:bg-*, focus:bg-*, hover:shadow-*, active:scale-* and hover:-translate-y-*, and the transition-*, duration-*, ease-* and delay-* classes that timed them: the surface eases its own paint over surface-motion, and a transition class on it would take that away. A transition-transform or transition-opacity stays while the element still animates a transform or opacity (the toolbar's instruction adds a line: while it's there, the surface's changes don't ease); it goes with the active:scale-* that active:down replaces.",
       "A surface owns box-shadow whole: a ring or an inset shadow (ring-*, inset-ring-*, ring-offset-*, inset-shadow-*) doesn't show on it. A focus or selection ring there is an outline, which takes the accent by itself: focus-visible:ring-2 becomes focus-visible:outline-2, and a selected card's aria-selected:ring-2 becomes aria-selected:outline-2. A ring-1 drawn as a card's border goes: the surface draws its line.",
       "A surface that changes with a state takes the state's Tailwind variant as a prefix in the attribute: data-surface={selected ? \"raised\" : undefined} becomes data-surface=\"aria-selected:raised\" (aria-[current=page]:, data-checked:, data-[state=open]: and any other variant work the same), and a breakpoint is md:sunken. Never choose the value in JSX.",
@@ -765,6 +769,7 @@ const surface = defineAspect({
       "It eases its own paint (background-color, color, border-color, box-shadow) over surface-motion when it changes (a move, a new value behind a prefix, the dimmer), and what sits on it moves with it; nothing eases under prefers-reduced-motion. What its classes change otherwise doesn't ease, as without the attribute. A transition, transition-all, transition-colors or transition-shadow class on it would replace that easing, and so would the duration-*, ease-* and delay-* classes timing them: remove them. A transition-transform or transition-opacity stays while the element animates a transform or opacity, but while it's there the surface's changes don't ease.",
       "Its color is neutral unless data-color is on the same element. A brand fill or text color on it (bg-indigo-600 text-white) does nothing, since it owns the fill, ink and line: the brand becomes data-color on the same element (accent, a hue, or its -tint), or goes. It owns no radius: corners come from data-corner.",
       "What sits on it takes its color: text its ink, borders and dividers without a color class (border, divide-y) its hairline, placeholders the faint ink there. Never write a neutral color, as a gray class or a variable: secondary text is data-text=\"muted\".",
+      "A `light` or `dark` class (or data-theme) on a data-surface=\"ground\" gives that region a ground of its own, whatever theme the page has, and everything in it follows; style=\"--config-surface-dimmer: 40\" beside the class puts it anywhere between. Something portaled out of the region to <body> follows the page: give it the same class and ground, or portal it into the region.",
       "It's relative to where it is in the DOM: a menu or popover portaled to <body> sits on the ground, not on the dialog that opened it. Portal it into its opener (libraries take a `container`), or, where that can't be done, give it one more step: data-surface=\"raised-2\".",
       "Never repeat a surface on wrappers that are only layout: a new surface is a new level.",
       "flat, raised, sunken and a moving ghost draw their edge line inside their box (a raised surface on a dark fill only where its top-edge light falls); only the shadows of a surface above its parent fall outside, and ground draws none. A child flush with the edge that paints its own background (a sticky header) covers the line: inset it by 1px (mx-px mt-px).",
@@ -844,7 +849,7 @@ const surface = defineAspect({
       "color-scheme": "light",
       [DIMMER]: "100",
       [PAINT]: "1",
-      "--_surface-ground": `calc(var(--config-surface-ground-min) + (var(--config-surface-ground-max) - var(--config-surface-ground-min)) * var(${DIMMER}) / 100)`,
+      "--_surface-ground": GROUND_NOW,
       "--_surface-l": "var(--_surface-ground)",
       "--_surface-l-target": "var(--_surface-ground)",
       "--_surface-l-now": "var(--_surface-ground)",
@@ -868,6 +873,9 @@ const surface = defineAspect({
     // the usual way. A value on <html> (style="--config-surface-dimmer: 40") wins.
     "@media (prefers-color-scheme: dark)": { ":root": { "color-scheme": "dark", [DIMMER]: "0" } },
     [DARK_SELECTOR]: { "color-scheme": "dark", [DIMMER]: "0" },
+    // A region with a theme of its own has a ground of its own, which
+    // `ground` starts from and everything on it follows.
+    ...Object.fromEntries(REGIONS.map(({ scheme, selector, dimmer }) => [selector, { "color-scheme": scheme, [DIMMER]: dimmer, "--_surface-ground": GROUND_NOW }])),
 
     // Each surface reads what it sits on: its tone, the neutral tone there, its
     // elevation, its pigment, what shows behind what sits on it (where it lands

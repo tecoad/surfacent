@@ -308,6 +308,7 @@ Written once for the page, never read in a component. Each setting is a `@plugin
 - **A material an app names** has the same three settings, `material-<name>-clarity`, `material-<name>-blur` and `material-<name>-bend`, with glass's ranges, and what the block leaves out is glass's. One of them in the block is what makes the name: `material-fog-blur: 30` makes `data-material="fog"`, and its variable is `--config-material-fog-blur`.
 - **On `<html>`.** A setting's variable holds its CSS value, which `<html style>` can set for the page over the block, as the toolbar does while it previews: a number as the option takes it (`--config-surface-step: 0.04`), with its unit where it has one (`--config-corner-radius: 12px`, `--config-text-size: 14px`, `--config-surface-light: 90deg`, `--config-surface-shadow-distance: 16px`, `--config-material-glass-blur: 4px`, `--config-material-liquid-blur: 0.5px`), and for `surface-motion` a duration and an easing (`--config-surface-motion: 240ms ease-out`), not the option's number, which would turn every transition off. `--config-strict` only says what the build did, since Tailwind reads `strict` when it builds the CSS: on `<html>` it changes nothing.
 - **The dimmer.** There's no light and dark theme: the page sits anywhere between its darkest ground (0, `surface-ground-min`) and its lightest (100, `surface-ground-max`), and every other tone follows it. `<html style="--config-surface-dimmer: 40">` sets it, and wins over a dark system and a `dark` class. An app that also uses `dark:` utilities sets the `dark` class and `color-scheme` while the ground is below 0.5637, where the page's ink turns light, as the toolbar's dimmer does.
+- **A region's own theme.** `data-surface="ground"` with a `light` or `dark` class (or `data-theme`) on the same element has a ground of its own, whatever theme the page has: the lightest or the darkest, or anywhere between with `style="--config-surface-dimmer: 40"` beside the class. Everything in it follows that ground, and so does its `color-scheme`. A region without the class follows the page. What a library portals out of it to `<body>` follows the page too: portal it into the region, or give it the same class and ground.
 - **Paint.** `<html style="--config-paint: 0">` turns off what surfaces, colors and corners paint, for the whole page: a wireframe of it, its attributes kept. Every surface rests like a ghost on its parent's level, with no fill, line or shadow, every color is the neutral and every corner is square. Text keeps its roles and inks, legible on the ground behind it; density keeps its scale, borders and dividers without a color class the hairline, and the page its ground and dimmer. Focus rings and the marks of native controls without `data-color` keep the accent. At 1, the default, everything paints again, easing over `surface-motion`.
 - **A Tailwind prefix.** With `@import "tailwindcss" prefix(tw)`, Tailwind's scale is `--tw-spacing`, and a plugin can't see the import: write `prefix: tw;` in the `@plugin` block too, so density rescales it and `tw:p-4` follows. Without it, `--density-control`, `--density-inset` and concentric corners still work, but Tailwind's own classes keep their size in a dense region. The Vite plugin and `surfacent lint` say when the block's prefix isn't Tailwind's. The attributes never take it.
 
@@ -419,6 +420,12 @@ Whole elements, with every situation in the attribute. Classes only lay out: siz
 
 ```html
 <html style="--config-surface-dimmer: 40">
+```
+
+**A region that stays dark**, whatever theme the page has.
+
+```html
+<footer class="dark" data-surface="ground"><p data-text="muted">Everything here follows the dark ground.</p></footer>
 ```
 
 ## Setup

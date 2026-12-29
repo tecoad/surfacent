@@ -26,7 +26,7 @@ const plugin = path.join(repo, "packages/core/src/tailwind.ts");
 
 /**
  * The plugin's CSS at default settings, minified and gzipped at level 9, a
- * little above what it weighs now (79,456 B and 9,153 B). Each word at rest has
+ * little above what it weighs now (79,967 B and 9,192 B). Each word at rest has
  * CSS; prefixed tokens add only their own rules, from the build. Raise it on
  * purpose, with the reason, when new behavior needs the bytes: `--config-paint`
  * took 589 B (60 gzipped), every position's numbers following it,
@@ -36,9 +36,10 @@ const plugin = path.join(repo, "packages/core/src/tailwind.ts");
  * Apple's, whose text keeps two thirds of its contrast and its own side,
  * 3,113 B (350 gzipped), and every number left whose formula was copied into
  * what reads it registered, which restyles a page in a third less time,
- * 2,435 B (136 gzipped).
+ * 2,435 B (136 gzipped), and a region's own theme, whose ground is worked out
+ * again there, 511 B (39 gzipped).
  */
-const BUDGET = { minified: 79_500, gzip: 9_180 };
+const BUDGET = { minified: 80_000, gzip: 9_220 };
 
 async function build(source: string): Promise<string> {
   const compiler = await compile(source, { base: repo, onDependency: () => {} });

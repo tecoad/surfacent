@@ -9,6 +9,8 @@ import { cdp, page, userEvent } from "vitest/browser";
 export const SETTINGS = {
   /** surface-ground-min: the ground with the dimmer at 0. */
   groundMin: 0.17,
+  /** surface-ground-max: the ground with the dimmer at 100. */
+  groundMax: 0.97,
   /** color-chroma: how vivid the accent and the hue colors are. */
   colorChroma: 0.19,
   /** surface-step: a level, in tone. */
